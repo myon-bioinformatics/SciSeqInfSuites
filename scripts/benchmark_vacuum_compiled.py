@@ -7,8 +7,6 @@ import argparse
 from dataclasses import replace
 import math
 import json
-from statistics import median
-from time import perf_counter
 from pathlib import Path
 import sys
 
@@ -17,6 +15,7 @@ sys.path.insert(0, str(ROOT))
 from seqlib.structure_tools import Atom
 from seqlib.vacuum_model import vacuum_evaluate
 from seqlib.vacuum_problem import prepare_vacuum
+from scripts.benchmark_evaluation import environment, measure_sample, planned_order, summarize_comparison, timed_call
 
 
 def benchmark(n=32, iterations=40, *, angular=False):
@@ -47,11 +46,10 @@ def benchmark(n=32, iterations=40, *, angular=False):
                                "k_kj_mol": 2} for i in range(n-3)]
         params["impropers"] = [{"atoms": [0, 2, 1, 3], "phi0_deg": 0,
                                 "k_kj_mol_rad2": 20}]
-    start = perf_counter()
-    problem = prepare_vacuum(structure, params)
-    prepare_ms = (perf_counter() - start) * 1000
+    facts = environment()
+    problem, prepare_ns = timed_call(lambda: prepare_vacuum(structure, params))
     initial = list(problem.initial_coordinates_nm)
-    baseline, optimized, objectives = [], [], []
+    samples = []
     # Pre-build shifted input objects outside timing; measure just evaluation.
     inputs = []
     for i in range(iterations):
@@ -65,27 +63,35 @@ def benchmark(n=32, iterations=40, *, angular=False):
             for k, atom in enumerate(atoms)
         ]
         inputs.append((coords, {**structure, "atoms": changed_atoms}))
-    for coords, shifted in inputs:
-        start = perf_counter()
-        old = vacuum_evaluate(shifted, params)
-        baseline.append((perf_counter() - start)*1000)
-        start = perf_counter()
-        new = problem.evaluate_at(coords)
-        optimized.append((perf_counter() - start)*1000)
-        start = perf_counter()
-        energy, gradient = problem.objective(coords)
-        objectives.append((perf_counter() - start)*1000)
+    for turn, (coords, shifted) in enumerate(inputs):
+        calls = {"canonical_report": lambda: vacuum_evaluate(shifted, params),
+                 "prepared_report": lambda: problem.evaluate_at(coords),
+                 "prepared_objective": lambda: problem.objective(coords)}
+        sample, results = measure_sample(str(turn + 1), planned_order(tuple(calls), turn), calls)
+        old, new = results["canonical_report"], results["prepared_report"]
+        energy, gradient = results["prepared_objective"]
         if (energy != old["energy_kj_mol"]["total"] or
                 gradient != [-v for row in old["forces_kj_mol_nm"] for v in row]):
             raise AssertionError("compiled objective changed canonical energy/forces")
         if old != new:
             raise AssertionError("compiled vacuum changed canonical energy/force report")
-    base_ms, prepared_ms, obj_ms = median(baseline), median(optimized), median(objectives)
-    return {"atoms": n, "iterations": iterations, "angular": angular,
-            "prepare_ms": prepare_ms,
+        samples.append(sample)
+    report = summarize_comparison(samples, "canonical_report", "prepared_report")
+    objective = summarize_comparison(samples, "canonical_report", "prepared_objective")
+    base_ms = report["paired"]["baseline"]["median"] / 1_000_000
+    prepared_ms = report["paired"]["candidate"]["median"] / 1_000_000
+    obj_ms = objective["paired"]["candidate"]["median"] / 1_000_000
+    return {"schema": "ssis.vacuum-paired/1",
+            "atoms": n, "iterations": iterations, "angular": angular,
+            "environment": facts, "warmup_calls_per_method": 0,
+            "prepare_ns": prepare_ns, "prepare_ms": prepare_ns / 1_000_000,
+            "samples": samples, "report_comparison": report,
+            "objective_comparison": objective,
+            "objective_scope": "energy_and_gradient_only_not_full_report",
             "canonical_report_median_ms": base_ms,
             "prepared_report_median_ms": prepared_ms,
             "prepared_objective_median_ms": obj_ms,
+            "speedup_basis": "ratio_of_marginal_medians",
             "report_speedup": base_ms / prepared_ms if prepared_ms > 0 else None,
             "objective_speedup": base_ms / obj_ms if obj_ms > 0 else None,
             "exact_reports_equal": True, "exact_gradients_equal": True}
@@ -98,7 +104,7 @@ def main(argv=None):
     parser.add_argument("--angular", action="store_true",
                         help="include explicit angle, torsion and improper terms")
     args = parser.parse_args(argv)
-    print(json.dumps(benchmark(args.atoms, args.iterations, angular=args.angular), sort_keys=True))
+    print(json.dumps(benchmark(args.atoms, args.iterations, angular=args.angular), sort_keys=True, allow_nan=False))
     return 0
 
 

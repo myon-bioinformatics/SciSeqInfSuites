@@ -2,10 +2,12 @@
 
 Load a fixed pre-change reference using git; compare complete outputs before timing.
 """
-import json, platform, random, statistics, subprocess, sys, time, types
+import argparse, json, random, subprocess, sys, types
+from pathlib import Path
 
 from seqlib import anchor_matcher
 from seqlib import streaming_matcher
+from scripts.benchmark_evaluation import environment, measure_sample, planned_order, summarize_comparison
 
 BASELINE = '5ab1885919c52c46a255c7944ef475ae8061c46d'
 
@@ -35,7 +37,52 @@ def reference(name, anchor_reference=None):
 
 
 
-def main():
+def replay_iupac(document):
+    """Re-evaluate the historical arrays; preserve the original observations and provenance.
+
+    The documented alternating protocol is a plan, not a per-sample execution receipt.
+    Nulls are explicit missing values; shortened arrays cannot establish pairing.
+    """
+    repeats = document["repeats"]
+    if type(repeats) is not int or repeats < 1:
+        raise ValueError("repeats must be a positive integer")
+    cases = set()
+    rows = []
+    known_protocol = (document.get("baseline") == BASELINE and
+                      document.get("seed") == 20261104 and
+                      document.get("sequence_length") == 20000 and repeats == 9)
+    for row in document["measurements"]:
+        name = row["case"]
+        if name in cases:
+            raise ValueError("duplicate IUPAC case")
+        cases.add(name)
+        before, after = row["before_ns"], row["after_ns"]
+        if len(before) != repeats or len(after) != repeats:
+            raise ValueError("ambiguous sample positions; use explicit nulls")
+        has_plan = known_protocol and name in ("whole", "chunks_1024")
+        samples = [{"id": str(i + 1), "order": None,
+                    "planned_order": list(planned_order(("before", "after"), i)) if has_plan else None,
+                    "ns": {"before": before[i], "after": after[i]}}
+                   for i in range(repeats)]
+        rows.append({"case": name, "output_equal": row.get("output_equal"),
+                     "order_evidence": "documented_plan_only" if has_plan else "unknown",
+                     "samples": samples,
+                     "comparison": summarize_comparison(samples, "before", "after",
+                                                        include_planned=has_plan)})
+    return {"schema": "ssis.iupac-paired/1", "evidence": "historical_reanalysis",
+            "source_metadata": {k: v for k, v in document.items() if k != "measurements"},
+            "measurements": rows}
+
+
+def main(argv=()):
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--replay", type=Path, help="re-evaluate stored historical measurement JSON")
+    args = parser.parse_args(argv)
+    if args.replay is not None:
+        print(json.dumps(replay_iupac(json.loads(args.replay.read_text(encoding="utf-8"))),
+                         indent=2, allow_nan=False))
+        return
+    facts = environment()
     old_anchor = reference("anchor_matcher")
     old_stream = reference("streaming_matcher", old_anchor)
     rng = random.Random(20261104)
@@ -52,19 +99,24 @@ def main():
     ):
         if before() != after():
             raise SystemExit(f"output mismatch: {name}")
-        times = [[], []]
+        samples = []
+        calls = {"before": before, "after": after}
         for turn in range(9):
-            for index in ((0, 1) if turn % 2 == 0 else (1, 0)):
-                start = time.perf_counter_ns()
-                (before, after)[index]()
-                times[index].append(time.perf_counter_ns() - start)
-        rows.append(dict(case=name, before_ns=times[0], after_ns=times[1],
-                         before_median_ns=statistics.median(times[0]),
-                         after_median_ns=statistics.median(times[1]), output_equal=True))
-    print(json.dumps(dict(baseline=BASELINE, python=platform.python_version(),
-                         platform=platform.platform(), seed=20261104, sequence_length=len(text),
-                         repeats=9, measurements=rows), indent=2))
+            order = planned_order(tuple(calls), turn)
+            sample, results = measure_sample(str(turn + 1), order, calls)
+            if results["before"] != results["after"]:
+                raise SystemExit(f"output mismatch: {name} sample {turn + 1}")
+            samples.append(sample)
+        rows.append({"case": name, "output_equal": True, "order_evidence": "recorded",
+                     "samples": samples,
+                     "comparison": summarize_comparison(samples, "before", "after")})
+    print(json.dumps({"schema": "ssis.iupac-paired/1", "evidence": "new_measurement",
+                      "baseline": BASELINE, "environment": facts,
+                      "seed": 20261104, "sequence_length": len(text), "repeats": 9,
+                      "conditions": options, "anchors": ["ACR", "YGT"],
+                      "warmup_calls_per_method": 1, "measurements": rows},
+                     indent=2, allow_nan=False))
 
 
 if __name__ == '__main__':
-    main()
+    main(sys.argv[1:])

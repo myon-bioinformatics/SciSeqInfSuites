@@ -312,3 +312,21 @@ complete assignments at or below its existing atom limit. Both retain
 idealized status. The regression uses synthetic, deliberately nonphysical
 parameters and an independent Coulomb calculation. No production force
 field is bundled, and actual p53 parameterization/energy is unverified.
+
+### Paired benchmark evidence
+
+The compiled-vacuum benchmark records each trial's raw elapsed nanoseconds
+and method order. All six permutations of canonical report, prepared report,
+and prepared objective are cycled; each complete cycle balances positions.
+Preparation time is separate and not included in evaluation timings.
+The prepared objective produces energy and gradient only, not a full report;
+its comparison is labeled separately. Every trial checks exact report,
+energy and gradient parity outside the measured intervals. The fixture is
+synthetic and is not a 3KMD or GPU timing. No speed threshold is asserted.
+
+SakAnalytics provides matched summaries, empirical nearest-rank quantiles,
+missing sample IDs, positive and negative difference masses, order-conditioned
+observed proportions and an explicitly exponent-2 descriptive balance.
+Yourself records environment conditions, xprobe measures raw time, and
+PythDRagoras evaluates predicates. SSIS chooses workloads and exactness
+requirements. Counts and descriptive scores do not predict future speed.

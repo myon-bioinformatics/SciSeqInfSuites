@@ -51,3 +51,25 @@ and verifies a nonzero exit with a mismatch diagnostic and no success JSON:
 ```sh
 python -S -m unittest discover -s tests -p test_fleet.py -k benchmark -v
 ```
+
+## Paired evidence (reanalysis; no new measurements)
+
+`python -S -m scripts.benchmark_iupac_masks --replay docs/iupac-mask-measurement.json`
+replays the preserved original arrays by their explicit positions; unequal
+lengths are rejected, and null values represent missing observations. The
+historic document does not record actual per-sample execution order. Its
+documented alternating protocol is therefore reported separately as planned
+order, not as observed order. New measurements record the actual method order,
+raw nanoseconds, output parity at every pair, and Yourself environment facts.
+
+| Workload | Pairs improved | Median paired difference (ns) | P25 | P75 | P95 | Total improvement (ns) | Total adverse (ns) |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Whole | 9/9 | -15939901 | -16629191 | -13851706 | -6910419 | 136666867 | 0 |
+| Chunks 1024 | 9/9 | -14114842 | -18430944 | -13516811 | -5502971 | 146176622 | 0 |
+
+SakAnalytics computes the nearest-rank percentiles and matched distribution;
+PythDRagoras evaluates condition predicates, xprobe observes elapsed ns, and
+SSIS owns workload comparability and output equality. Conditional proportions
+are observed frequencies with missing-outcome identification bounds (not
+confidence intervals). The explicit exponent-2 magnitude balance is descriptive,
+not a calibrated probability; zero total magnitude is undefined.
