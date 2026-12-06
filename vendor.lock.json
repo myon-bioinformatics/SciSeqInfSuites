@@ -85,20 +85,20 @@
     {
       "repository": "myon-bioinformatics/SakAnalytics",
       "ref": "main",
-      "commit": "2a357a29bbd3033c1add723ef6c04cb81b9199b2",
+      "commit": "9695020cdffe9ffe59f8ef1dc70ad3d6f3fa63e1",
       "source": "sakanalytics.py",
       "destination": "vendor/sakanalytics.py",
-      "blob_sha": "4f0f1cffb5f5fa82935da6927bfdb5af8fae6ddb",
-      "sha256": "4981cb3fa780f81cbf92aa0eb90d4253ca9d336aed2f94f2ffd831e250962775"
+      "blob_sha": "22b64bb8fc7f9747abb9cf77dccf102ca6f3af39",
+      "sha256": "10eb4253af1b0028a5f8299ea60961b0a05229db83c6a7f90c99119a85b8d644"
     },
     {
       "repository": "myon-bioinformatics/yourself",
       "ref": "main",
-      "commit": "3c33c52abb73ae3aa6b8360be755eb573b6c7476",
+      "commit": "89162cdef4707f67e616073d0602c21e088c0420",
       "source": "yourself.py",
       "destination": "vendor/yourself.py",
-      "blob_sha": "7d61910fe4f6ec79336245dd851a6c47d9d675e1",
-      "sha256": "6a20cef37c2b3e6a319a3987d716df1bb0510720be04d5f098bd823f88c2118e"
+      "blob_sha": "f8f7f23d8278ca606d86c89118c5d160031d5c0e",
+      "sha256": "f1454b6a2bd9b05838ec9d14d6ab41b1c68f17951ac4e3ce25de64cca5485823"
     },
     {
       "repository": "myon-bioinformatics/PythDRagoras",
@@ -112,7 +112,7 @@
     {
       "repository": "myon-bioinformatics/SakAnalytics",
       "ref": "main",
-      "commit": "2a357a29bbd3033c1add723ef6c04cb81b9199b2",
+      "commit": "9695020cdffe9ffe59f8ef1dc70ad3d6f3fa63e1",
       "source": "LICENSE",
       "destination": "vendor/sakanalytics-LICENSE",
       "blob_sha": "4ec4989b801bf1a3df6184d21f79e6e7ed5931f6",
@@ -121,7 +121,7 @@
     {
       "repository": "myon-bioinformatics/yourself",
       "ref": "main",
-      "commit": "3c33c52abb73ae3aa6b8360be755eb573b6c7476",
+      "commit": "89162cdef4707f67e616073d0602c21e088c0420",
       "source": "LICENSE",
       "destination": "vendor/yourself-LICENSE",
       "blob_sha": "4ec4989b801bf1a3df6184d21f79e6e7ed5931f6",
