@@ -91,11 +91,32 @@ def _storage_sizes(output, *, source_bytes, parsed_atoms, tnr1_bytes,
                 preview_ccz_and_manifest=preview_ccz+manifest_bytes)
 
 
+def _measure_manifest_storage(raw, *, coordinate_ccz_bytes):
+    """Compare complete CCZ storage without altering the preserved evidence."""
+    from tempfile import TemporaryDirectory
+    from cacherecycle import BinaryCache
+
+    digest = sha256(raw).hexdigest()
+    with TemporaryDirectory() as directory:
+        root = Path(directory)
+        cache = BinaryCache(root)
+        cache[digest] = raw
+        restored = cache.restore_verified(digest, sha256=digest, size=len(raw))
+        _require(restored == raw, 'manifest roundtrip mismatch')
+        compressed = _cache_bytes(root)
+    return dict(raw_sha256=digest, raw_bytes=len(raw), ccz_bytes=compressed,
+                coordinate_ccz_bytes=coordinate_ccz_bytes,
+                raw_total_bytes=coordinate_ccz_bytes+len(raw),
+                ccz_total_bytes=coordinate_ccz_bytes+compressed,
+                preferred='ccz' if compressed < len(raw) else 'raw-json')
+
+
 def verify_saved_structure(directory, *, expected_source_sha256):
     """Read-only scientific verification of a separately verified, expanded artifact.
 
     Caller verifies archive identity/member integrity before expansion. No
-    network, renderer, browser measurement, cache population or repair here.
+    network, renderer, browser measurement, input cache population or repair here.
+    The storage comparison uses only a disposable private cache.
     CCZ1 restoration, numeric codecs and error metrics remain provider APIs.
     """
     from cacherecycle import BinaryCache
@@ -109,7 +130,8 @@ def verify_saved_structure(directory, *, expected_source_sha256):
         return strict_json((root/name).read_text(encoding='utf-8'))
 
     benchmark = read('benchmark.json')
-    manifest = read('preview.json')
+    manifest_raw = (root/'preview.json').read_bytes()
+    manifest = strict_json(manifest_raw.decode('utf-8'))
     stored_graph = read('graph.json')
     _require(benchmark['schema'] == 'ssis-structure-benchmark/1'
              and benchmark['source_sha256'] == expected_source_sha256
@@ -177,6 +199,8 @@ def verify_saved_structure(directory, *, expected_source_sha256):
                 preview_atoms=len(points), exact_max_error_angstrom=0.,
                 exact_rms_error_angstrom=0., preview_max_error_angstrom=errors['max_distance'],
                 preview_rms_error_angstrom=errors['rms_distance'], sizes_bytes=measured,
+                manifest_storage=_measure_manifest_storage(
+                    manifest_raw, coordinate_ccz_bytes=measured['preview_ccz']),
                 browser_render_status='not measured or verified by this scientific adapter')
 
 

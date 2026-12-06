@@ -273,3 +273,23 @@ This is a version-bound domain adapter, not a generic verify.py. xprobe cases
 exercise corrupt identity, missing cache, point errors and size disagreement.
 The historical original ZIP and its original independent verification script
 remain unchanged.
+
+### Manifest storage comparison
+
+The same offline scientific verification receipt now includes `manifest_storage`.
+It measures the complete CCZ1 file for the original `preview.json` bytes using
+the pinned CaChereCyCle `BinaryCache` in a disposable private directory, restores
+with the expected size and digest, and requires byte-for-byte equality. It
+reports raw and CCZ manifest bytes, raw SHA-256, and totals with the existing
+coordinate CCZ. The comparison includes CCZ framing but excludes any separate
+provenance receipt/ZIP overhead. `preferred` is a measured storage recommendation
+(raw JSON wins ties); it does not change the report or archive representation.
+All scientific identity, point errors and the historical benchmark schema are
+unchanged; no input cache is created, repaired or modified.
+
+For the preserved 3KMD artifact 15834983015, a separate local provider-excerpt
+experiment measured 220518 B raw manifest, 43546 B full manifest CCZ and
+40696 B coordinate CCZ: 261214 B vs 84242 B before separate receipt overhead.
+This is one archived input, not a guarantee of identical zlib output or savings
+for other structures. The historical CI timing and GPU status are unchanged.
+No new codec, renderer, dependency, workflow or benchmark input is introduced.

@@ -381,6 +381,30 @@ class StructureReportTest(unittest.TestCase):
         self.assertEqual(len(built['ccd_sources']),len(set(p53)))
 
 class StructureBenchmarkTest(unittest.TestCase):
+    def test_manifest_storage_uses_complete_ccz_and_fallback(self):
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+        from cacherecycle import BinaryCache
+        from structure_benchmark import _measure_manifest_storage
+
+        for raw in (b'{}\n', ('{"ids":[' + ','.join('"原子"' for _ in range(100)) +
+                             ']}\n').encode('utf-8')):
+            with self.subTest(size=len(raw)), TemporaryDirectory() as directory:
+                root = Path(directory)
+                digest = hashlib.sha256(raw).hexdigest()
+                cache = BinaryCache(root)
+                cache[digest] = raw
+                actual = sum(p.stat().st_size for p in root.glob('*.ccz'))
+                result = _measure_manifest_storage(raw, coordinate_ccz_bytes=100)
+                self.assertEqual(result['raw_sha256'], digest)
+                self.assertEqual(result['raw_bytes'], len(raw))
+                self.assertEqual(result['ccz_bytes'], actual)
+                self.assertEqual(result['raw_total_bytes'], 100+len(raw))
+                self.assertEqual(result['ccz_total_bytes'], 100+actual)
+                self.assertEqual(result['preferred'],
+                                 'ccz' if actual < len(raw) else 'raw-json')
+                self.assertEqual(result['preferred'], 'raw-json' if raw == b'{}\n' else 'ccz')
+
     def test_cold_warm_benchmark_with_real_providers(self):
         from pathlib import Path
         from tempfile import TemporaryDirectory
@@ -433,6 +457,11 @@ class StructureBenchmarkTest(unittest.TestCase):
             self.assertEqual(verified['sizes_bytes'], result['sizes_bytes'])
             self.assertEqual(verified['preview_atoms'], result['preview_atoms'])
             self.assertEqual(verified['preview_max_error_angstrom'], result['preview_max_error_angstrom'])
+            storage = verified['manifest_storage']
+            self.assertEqual(storage['raw_sha256'], hashlib.sha256(before[Path('preview.json')]).hexdigest())
+            self.assertEqual(storage['raw_bytes'], result['sizes_bytes']['preview_manifest'])
+            self.assertEqual(storage['raw_total_bytes'], result['sizes_bytes']['preview_ccz_and_manifest'])
+            self.assertEqual(storage['ccz_total_bytes'], storage['ccz_bytes']+result['sizes_bytes']['preview_ccz'])
             self.assertEqual(before, {p.relative_to(out): p.read_bytes()
                                       for p in out.rglob('*') if p.is_file()})
 
