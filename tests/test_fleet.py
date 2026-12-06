@@ -40,7 +40,7 @@ class FleetTests(unittest.TestCase):
             "vendor/pythdragoras-LICENSE": ("myon-bioinformatics/PythDRagoras", "LICENSE"),
         })
         for name in ("vendor/xprobe.py", "vendor/xprobe_pytest.py", "vendor/xprobe-LICENSE"):
-            self.assertEqual(rows[name]["ref"], rows[name]["commit"])
+            self.assertEqual(rows[name]["ref"], "main")  # 🔁 own sources follow main
             self.assertEqual(rows[name]["commit"], rows["vendor/xprobe.py"]["commit"])
 
     def test_pinned_runtime_helper(self):

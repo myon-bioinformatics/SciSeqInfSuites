@@ -137,7 +137,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: myon-bioinformatics/PythDRagoras
-          ref: ccdc4a5ad3d9708d8755979342980cfdcadb1757
+          ref: main
           path: .test-deps/structure/PythDRagoras
           persist-credentials: false
           sparse-checkout-cone-mode: false
@@ -150,7 +150,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: myon-bioinformatics/DRAgoWing
-          ref: 5dc3d1c6f3544f9c1c9a797e121a036185c7b026
+          ref: main
           path: .test-deps/structure/DRAgoWing
           persist-credentials: false
           sparse-checkout-cone-mode: false
@@ -161,7 +161,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: myon-bioinformatics/ascii_artist
-          ref: 8a949281b74a78c6f8f11d828cf1c2bbac787a94
+          ref: main
           path: .test-deps/structure/ascii_artist
           persist-credentials: false
           sparse-checkout-cone-mode: false
@@ -172,7 +172,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: myon-bioinformatics/PySaiyanWeBoo
-          ref: 73afd827d88a08e9d1fa4913c9de37dfc136be32
+          ref: main
           path: .test-deps/structure/PySaiyanWeBoo
           persist-credentials: false
           sparse-checkout-cone-mode: false
@@ -183,7 +183,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: myon-bioinformatics/TalkCompress
-          ref: 46c7e1541e9d375802c0f6d2bf19df93926c763a
+          ref: main
           path: .test-deps/structure/TalkCompress
           persist-credentials: false
           sparse-checkout-cone-mode: false
@@ -197,7 +197,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: myon-bioinformatics/CaChereCyCle
-          ref: 90f892ad1dcb52e374f761723f8990ccf4dcb647
+          ref: main
           path: .test-deps/structure/CaChereCyCle
           persist-credentials: false
           sparse-checkout-cone-mode: false
@@ -239,7 +239,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: myon-bioinformatics/BrowserTestKit
-          ref: 2b94a3baaebc56bbae2ebdf7da0d0d1fe24367d1
+          ref: main
           path: .test-deps/BrowserTestKit
           persist-credentials: false
           sparse-checkout-cone-mode: false

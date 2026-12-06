@@ -3,7 +3,7 @@
   "files": [
     {
       "repository": "myon-bioinformatics/xprobe",
-      "ref": "8acf02ff872ef51761c356146986ddf6fd9abafb",
+      "ref": "main",
       "commit": "8acf02ff872ef51761c356146986ddf6fd9abafb",
       "source": "xprobe.py",
       "destination": "vendor/xprobe.py",
@@ -12,7 +12,7 @@
     },
     {
       "repository": "myon-bioinformatics/xprobe",
-      "ref": "8acf02ff872ef51761c356146986ddf6fd9abafb",
+      "ref": "main",
       "commit": "8acf02ff872ef51761c356146986ddf6fd9abafb",
       "source": "scripts/xprobe_pytest.py",
       "destination": "vendor/xprobe_pytest.py",
@@ -21,7 +21,7 @@
     },
     {
       "repository": "myon-bioinformatics/xprobe",
-      "ref": "8acf02ff872ef51761c356146986ddf6fd9abafb",
+      "ref": "main",
       "commit": "8acf02ff872ef51761c356146986ddf6fd9abafb",
       "source": "LICENSE",
       "destination": "vendor/xprobe-LICENSE",
@@ -48,7 +48,7 @@
     },
     {
       "repository": "myon-bioinformatics/PythDRagoras",
-      "ref": "14356ff7c8755e9cddf03c96932b2c99b7fbfbbb",
+      "ref": "main",
       "commit": "14356ff7c8755e9cddf03c96932b2c99b7fbfbbb",
       "source": "pythdragoras.py",
       "destination": "vendor/pythdragoras.py",
@@ -57,7 +57,7 @@
     },
     {
       "repository": "myon-bioinformatics/PythDRagoras",
-      "ref": "14356ff7c8755e9cddf03c96932b2c99b7fbfbbb",
+      "ref": "main",
       "commit": "14356ff7c8755e9cddf03c96932b2c99b7fbfbbb",
       "source": "LICENSE",
       "destination": "vendor/pythdragoras-LICENSE",
@@ -84,7 +84,7 @@
     },
     {
       "repository": "myon-bioinformatics/SakAnalytics",
-      "ref": "2a357a29bbd3033c1add723ef6c04cb81b9199b2",
+      "ref": "main",
       "commit": "2a357a29bbd3033c1add723ef6c04cb81b9199b2",
       "source": "sakanalytics.py",
       "destination": "vendor/sakanalytics.py",
@@ -93,7 +93,7 @@
     },
     {
       "repository": "myon-bioinformatics/yourself",
-      "ref": "3c33c52abb73ae3aa6b8360be755eb573b6c7476",
+      "ref": "main",
       "commit": "3c33c52abb73ae3aa6b8360be755eb573b6c7476",
       "source": "yourself.py",
       "destination": "vendor/yourself.py",
@@ -102,7 +102,7 @@
     },
     {
       "repository": "myon-bioinformatics/PythDRagoras",
-      "ref": "14356ff7c8755e9cddf03c96932b2c99b7fbfbbb",
+      "ref": "main",
       "commit": "14356ff7c8755e9cddf03c96932b2c99b7fbfbbb",
       "source": "pythlib/conditions.py",
       "destination": "vendor/pyth_conditions.py",
@@ -111,7 +111,7 @@
     },
     {
       "repository": "myon-bioinformatics/SakAnalytics",
-      "ref": "2a357a29bbd3033c1add723ef6c04cb81b9199b2",
+      "ref": "main",
       "commit": "2a357a29bbd3033c1add723ef6c04cb81b9199b2",
       "source": "LICENSE",
       "destination": "vendor/sakanalytics-LICENSE",
@@ -120,7 +120,7 @@
     },
     {
       "repository": "myon-bioinformatics/yourself",
-      "ref": "3c33c52abb73ae3aa6b8360be755eb573b6c7476",
+      "ref": "main",
       "commit": "3c33c52abb73ae3aa6b8360be755eb573b6c7476",
       "source": "LICENSE",
       "destination": "vendor/yourself-LICENSE",
