@@ -333,3 +333,19 @@ observed proportions and an explicitly exponent-2 descriptive balance.
 Yourself records environment conditions, xprobe measures raw time, and
 PythDRagoras evaluates predicates. SSIS chooses workloads and exactness
 requirements. Counts and descriptive scores do not predict future speed.
+
+
+### Scientific validation: rigid motion
+
+`ssislib.vacuum_validation.verify_vacuum_rigid_motion(problem)` checks a
+prepared isolated vacuum model using three deterministic rigid transformations:
+translation, a proper 90-degree rotation, and cyclic-axis rotation with
+translation. Every reported energy term must remain invariant, and every
+force component must transform covariantly. The report includes the
+transformation, expected and observed components, separate absolute tolerances
+for energy and force, and explicit pass/fail results. Malformed and nonfinite
+reports raise; no missing component is silently accepted. This checks the
+SSIS-specific physical symmetry contract and complements the independent
+radial oracle and numerical gradient checks. These synthetic probes do not
+establish experimental accuracy or validate external fields, periodic
+boundaries, arbitrary rotations, or real molecular parameter quality.

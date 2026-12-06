@@ -16,6 +16,16 @@ def _finite(value, name, *, positive=False, nonnegative=False):
     return float(value)
 
 
+def _verification_coordinates(problem, coordinates_nm):
+    source = problem.initial_coordinates_nm if coordinates_nm is None else coordinates_nm
+    if type(source) not in (list, tuple) or not 1 <= len(source) <= 768:
+        raise ValueError("expected 1..768 flat Cartesian coordinates")
+    if len(source) % 3:
+        raise ValueError("coordinate count must be divisible by three")
+    coords = tuple(_finite(v, f"coordinates_nm[{i}]") for i, v in enumerate(source))
+    return coords
+
+
 def verify_vacuum_gradient(problem, coordinates_nm=None, *, step_nm=1e-6,
                            abs_tol=2e-4, rel_tol=1e-5, indices=None):
     """Verify selected flat Cartesian derivatives for a prepared SSIS model.
@@ -33,12 +43,7 @@ def verify_vacuum_gradient(problem, coordinates_nm=None, *, step_nm=1e-6,
         raise ValueError("step_nm must be within [1e-10, 1e-2]")
     atol = _finite(abs_tol, "abs_tol", nonnegative=True)
     rtol = _finite(rel_tol, "rel_tol", nonnegative=True)
-    source = problem.initial_coordinates_nm if coordinates_nm is None else coordinates_nm
-    if type(source) not in (list, tuple) or not 1 <= len(source) <= 768:
-        raise ValueError("expected 1..768 flat Cartesian coordinates")
-    if len(source) % 3:
-        raise ValueError("coordinate count must be divisible by three")
-    coords = tuple(_finite(v, f"coordinates_nm[{i}]") for i, v in enumerate(source))
+    coords = _verification_coordinates(problem, coordinates_nm)
     if indices is None:
         selected = tuple(range(len(coords)))
     else:
@@ -173,3 +178,68 @@ def multibody_radial_reference(structure, parameters, *, model=None):
         "energy_kj_mol": {**energies, "total": total},
         "forces_kj_mol_nm": forces,
     }
+
+
+def verify_vacuum_rigid_motion(problem, coordinates_nm=None, *,
+                               energy_abs_tol=1e-8, force_abs_tol=1e-7, rel_tol=1e-10):
+    """Check the physical symmetry of an isolated, prepared vacuum force field.
+
+    Energy terms must be invariant under rigid translations and proper
+    rotations; Cartesian forces must rotate covariantly. Use fixed, exact
+    signed-axis permutations, not a second geometry solver or force field.
+    The three transforms are probes, not a proof for all possible poses.
+    Coordinates are nm, energy kJ/mol and forces kJ/(mol nm). External
+    fields/restraints are not part of the SSIS vacuum model.
+    """
+    energy_atol = _finite(energy_abs_tol, "energy_abs_tol", nonnegative=True)
+    force_atol = _finite(force_abs_tol, "force_abs_tol", nonnegative=True)
+    rtol = _finite(rel_tol, "rel_tol", nonnegative=True)
+    coords = _verification_coordinates(problem, coordinates_nm)
+    points = tuple(coords[k:k+3] for k in range(0, len(coords), 3))
+
+    def read_report(position):
+        report = problem.evaluate_at(position)
+        energy = report.get("energy_kj_mol")
+        forces = report.get("forces_kj_mol_nm")
+        if not isinstance(energy, dict) or "total" not in energy:
+            raise ValueError("missing full SSIS energy terms")
+        if (type(forces) not in (list, tuple) or len(forces) != len(points)
+                or any(type(row) not in (tuple, list) or len(row) != 3 for row in forces)):
+            raise ValueError("force vectors do not match coordinates")
+        return ({key: _finite(value, key) for key, value in energy.items()},
+                [tuple(_finite(value, "force") for value in row) for row in forces])
+
+    def rotate(vector, axes):
+        # Positive axis indices are one-based, negative indices flip the sign.
+        return tuple(vector[axis-1] if axis > 0 else -vector[-axis-1] for axis in axes)
+
+    before_energy, before_force = read_report(coords)
+    cases = []
+    for name, axes, offset in (
+            ("translation", (1, 2, 3), (0.25, -0.5, 0.75)),
+            ("rotation_z_90", (-2, 1, 3), (0.0, 0.0, 0.0)),
+            ("cyclic_rotation_translation", (2, 3, 1), (-0.25, 0.5, 0.125))):
+        moved = tuple(v + shift for point in points
+                      for v, shift in zip(rotate(point, axes), offset, strict=True))
+        after_energy, after_force = read_report(moved)
+        if before_energy.keys() != after_energy.keys():
+            raise ValueError("energy term set changed under rigid motion")
+        energy_checks = [
+            {"term": key, "expected_kj_mol": value, "observed_kj_mol": after_energy[key],
+             "passed": math.isclose(value, after_energy[key], rel_tol=rtol, abs_tol=energy_atol)}
+            for key, value in before_energy.items()
+        ]
+        force_checks = [
+            {"atom_index": index, "axis": axis, "expected_kj_mol_nm": value,
+             "observed_kj_mol_nm": observed,
+             "passed": math.isclose(value, observed, rel_tol=rtol, abs_tol=force_atol)}
+            for index, (original, actual) in enumerate(zip(before_force, after_force, strict=True))
+            for axis, (value, observed) in enumerate(zip(rotate(original, axes), actual, strict=True))
+        ]
+        cases.append({"case": name, "signed_axes": list(axes), "translation_nm": list(offset),
+                      "energy_checks": energy_checks, "force_checks": force_checks,
+                      "passed": all(row["passed"] for row in energy_checks + force_checks)})
+    return {"schema": "vacuum-rigid-motion-verification/1", "atom_count": len(points),
+            "energy_abs_tol_kj_mol": energy_atol, "force_abs_tol_kj_mol_nm": force_atol,
+            "rel_tol": rtol, "cases": cases,
+            "passed": all(case["passed"] for case in cases)}

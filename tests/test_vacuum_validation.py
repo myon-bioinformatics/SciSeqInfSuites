@@ -13,6 +13,7 @@ from ssislib.vacuum_model import vacuum_evaluate
 from ssislib.vacuum_problem import prepare_vacuum
 from ssislib.vacuum_validation import (
     multibody_radial_reference, verify_vacuum_gradient, verify_vacuum_structure,
+    verify_vacuum_rigid_motion,
 )
 
 
@@ -190,6 +191,59 @@ class NumericalGradientTests(unittest.TestCase):
             self.assertEqual(report["schema"], "vacuum-validated-evaluation/1")
             self.assertTrue(report["gradient_validation"]["passed"])
             self.assertEqual(report["gradient_validation"]["coordinates_checked"], 6)
+
+
+class RigidMotionTests(unittest.TestCase):
+    def test_mixed_forcefield_is_invariant_and_forces_rotate(self):
+        structure, params = structure_and_forcefield(
+            [(0.,0.,0.), (1.5,0.,0.), (2.5,1.,0.), (3.8,1.2,1.2), (6.,3.,2.)]
+        )
+        params["bonds"] = [
+            {"atoms": [i,j], "r0_nm": 0.15, "k_kj_mol_nm2": 20}
+            for i,j in ((0,1),(1,2),(2,3),(1,3))
+        ]
+        params["angles"] = [
+            {"atoms": [0,1,2], "theta0_deg": 110, "k_kj_mol_rad2": 80}
+        ]
+        params["torsions"] = [
+            {"atoms": [0,1,2,3], "periodicity": 3, "phase_deg": 20, "k_kj_mol": 3}
+        ]
+        params["impropers"] = [
+            {"atoms": [0,1,2,3], "phi0_deg": 0, "k_kj_mol_rad2": 5}
+        ]
+        problem = prepare_vacuum(structure, params)
+        coords = list(problem.initial_coordinates_nm)
+        snapshot = copy.deepcopy((structure, params, coords))
+        result = verify_vacuum_rigid_motion(problem, coords)
+        self.assertTrue(result["passed"], result)
+        self.assertEqual(len(result["cases"]), 3)
+        for case in result["cases"]:
+            self.assertEqual(len(case["force_checks"]), 15)
+            self.assertEqual({row["term"] for row in case["energy_checks"]},
+                             set(problem.initial_report["energy_kj_mol"]))
+        self.assertEqual((structure, params, coords), snapshot)
+
+    def test_origin_dependent_energy_and_unrotated_force_fail(self):
+        class Wrong:
+            initial_coordinates_nm = (0.2, 0.3, 0.4)
+            def evaluate_at(self, coordinates):
+                return {"energy_kj_mol": {"total": coordinates[0]},
+                        "forces_kj_mol_nm": [(1., 2., 3.)]}
+        report = verify_vacuum_rigid_motion(Wrong())
+        self.assertFalse(report["passed"])
+        self.assertFalse(report["cases"][0]["energy_checks"][0]["passed"])
+        self.assertTrue(any(not row["passed"] for row in report["cases"][1]["force_checks"]))
+
+    def test_invalid_tolerances_and_malformed_report_fail_closed(self):
+        class WrongShape:
+            initial_coordinates_nm = (0.2, 0.3, 0.4)
+            def evaluate_at(self, coordinates):
+                return {"energy_kj_mol": {"total": 0.}, "forces_kj_mol_nm": []}
+        with self.assertRaisesRegex(ValueError, "force vectors"):
+            verify_vacuum_rigid_motion(WrongShape())
+        for options in ({"energy_abs_tol": -1}, {"force_abs_tol": math.nan}, {"rel_tol": True}):
+            with self.subTest(options=options), self.assertRaises(ValueError):
+                verify_vacuum_rigid_motion(WrongShape(), **options)
 
 
 if __name__ == "__main__":
