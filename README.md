@@ -106,6 +106,14 @@ geometry; bounded HTTP/MCP adapters and an optional Jev routing boundary.
 External services, scientific model quality and Docker deployment need their
 own operational validation. FASTA↔TSV conversion remains out of scope.
 
+## Independent shallow-water reference
+
+`ssislib.shallow_water_reference` owns the Ritter dry-bed depth and signed
+isoline-speed reference transferred from FFSS. Its scientific assumptions,
+units and acceptance checks are documented in
+[the shallow-water reference](docs/shallow-water-reference.md).
+FFSS retains its flow engine, experiment measurements and model-limit checks.
+
 ## Scientific waveform sampling
 
 `ssislib.wave.sample_wave(components, sample_rate_hz=..., samples=..., offset=0)` generates a bounded numerical sinusoidal superposition. Each component declares `frequency_hz`, `amplitude`, and optional `phase_rad`. Samples start at time zero and use `t = n / sample_rate_hz`; frequencies must be nonnegative and strictly below Nyquist. No plotting, audio playback, animation, or physical propagation model is implied.
