@@ -7,7 +7,7 @@ from pathlib import Path
 
 from seqlib import anchor_matcher
 from seqlib import streaming_matcher
-from scripts.benchmark_evaluation import environment, measure_sample, planned_order, summarize_comparison
+from tools.benchmark_evaluation import environment, measure_sample, planned_order, summarize_comparison
 
 BASELINE = '5ab1885919c52c46a255c7944ef475ae8061c46d'
 

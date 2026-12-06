@@ -54,6 +54,9 @@ python -S -m unittest discover -s tests -p test_fleet.py -k benchmark -v
 
 ## Paired evidence (reanalysis; no new measurements)
 
+The reusable benchmark protocol is in `tools/benchmark_evaluation.py`; the
+workload-specific command remains in `scripts/`.
+
 `python -S -m scripts.benchmark_iupac_masks --replay docs/iupac-mask-measurement.json`
 replays the preserved original arrays by their explicit positions; unequal
 lengths are rejected, and null values represent missing observations. The

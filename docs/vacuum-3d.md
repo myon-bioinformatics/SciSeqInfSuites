@@ -315,6 +315,9 @@ field is bundled, and actual p53 parameterization/energy is unverified.
 
 ### Paired benchmark evidence
 
+The reusable benchmark protocol is in `tools/benchmark_evaluation.py`; the
+workload-specific command remains in `scripts/`.
+
 The compiled-vacuum benchmark records each trial's raw elapsed nanoseconds
 and method order. All six permutations of canonical report, prepared report,
 and prepared objective are cycled; each complete cycle balances positions.

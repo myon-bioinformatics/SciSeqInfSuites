@@ -2,7 +2,7 @@
 import io, json, unittest
 from contextlib import redirect_stdout; from pathlib import Path; from types import SimpleNamespace; from unittest.mock import patch
 
-from scripts import benchmark_evaluation as evaluation
+from tools import benchmark_evaluation as evaluation
 from scripts import benchmark_iupac_masks as iupac
 
 

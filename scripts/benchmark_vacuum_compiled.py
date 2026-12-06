@@ -15,7 +15,7 @@ sys.path.insert(0, str(ROOT))
 from seqlib.structure_tools import Atom
 from seqlib.vacuum_model import vacuum_evaluate
 from seqlib.vacuum_problem import prepare_vacuum
-from scripts.benchmark_evaluation import environment, measure_sample, planned_order, summarize_comparison, timed_call
+from tools.benchmark_evaluation import environment, measure_sample, planned_order, summarize_comparison, timed_call
 
 
 def benchmark(n=32, iterations=40, *, angular=False):
