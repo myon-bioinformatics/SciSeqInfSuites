@@ -82,9 +82,9 @@ class UnifiedCIProducerTests(unittest.TestCase):
         self.assertIn('testpaths = ["tests"]', (ROOT / "pyproject.toml").read_text(encoding="utf-8"))
         runtime = fleet.workflow_job(ROOT, "runtime", "ci.yml")
         self.assertIn("reusable-stdlib-runtime.yml@main", runtime)
-        self.assertIn('python-versions: \'["3.10"]\'', runtime)
-        self.assertIn('"os":"windows-latest","python":"3.10"', runtime)
-        self.assertIn('"os":"macos-latest","python":"3.10"', runtime)
+        self.assertIn('python-versions: \'["3.12"]\'', runtime)
+        self.assertIn('"os":"windows-latest","python":"3.12"', runtime)
+        self.assertIn('"os":"macos-latest","python":"3.12"', runtime)
         self.assertNotIn("3.15", runtime)
         job = fleet.workflow_job(ROOT, "test", "ci.yml")
         self.assertIn("runs-on: ${{ matrix.os }}", job)
@@ -121,7 +121,7 @@ class UnifiedCIProducerTests(unittest.TestCase):
         self.assertEqual([(row["os"], row["python-version"]) for row in pr],
                          [("ubuntu-latest", "3.15")])
         self.assertCountEqual([(row["os"], row["python-version"]) for row in full],
-                              [("ubuntu-latest", "3.11"), ("ubuntu-latest", "3.12"),
+                              [("ubuntu-latest", "3.12"),
                                ("ubuntu-latest", "3.15"), ("windows-latest", "3.15"),
                                ("macos-latest", "3.15")])
         for rows, reports in ((pr, pr_reports), (full, full_reports)):

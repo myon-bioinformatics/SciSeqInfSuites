@@ -110,7 +110,7 @@ jobs:
       fail-fast: false
       matrix:
         # One declaration for all locked pytest producers. Keep report names stable.
-        include: ${{ fromJSON(github.event_name == 'pull_request' && '[{"os":"ubuntu-latest","python-version":"3.15","artifact":"py3.15","report":"pytest-3.15.xml","name":"unittest (Python 3.15, stdlib only)"}]' || '[{"os":"ubuntu-latest","python-version":"3.15","artifact":"py3.15","report":"pytest-3.15.xml","name":"unittest (Python 3.15, stdlib only)"},{"os":"ubuntu-latest","python-version":"3.11","artifact":"py3.11","report":"pytest-3.11.xml","name":"unittest (Python 3.11, stdlib only)"},{"os":"ubuntu-latest","python-version":"3.12","artifact":"py3.12","report":"pytest-3.12.xml","name":"unittest (Python 3.12, stdlib only)"},{"os":"windows-latest","python-version":"3.15","artifact":"portability-windows-latest","report":"portability-windows-latest.xml","name":"Locked development (windows-latest, Python 3.15)"},{"os":"macos-latest","python-version":"3.15","artifact":"portability-macos-latest","report":"portability-macos-latest.xml","name":"Locked development (macos-latest, Python 3.15)"}]') }}
+        include: ${{ fromJSON(github.event_name == 'pull_request' && '[{"os":"ubuntu-latest","python-version":"3.15","artifact":"py3.15","report":"pytest-3.15.xml","name":"unittest (Python 3.15, stdlib only)"}]' || '[{"os":"ubuntu-latest","python-version":"3.15","artifact":"py3.15","report":"pytest-3.15.xml","name":"unittest (Python 3.15, stdlib only)"},{"os":"ubuntu-latest","python-version":"3.12","artifact":"py3.12","report":"pytest-3.12.xml","name":"unittest (Python 3.12, stdlib only)"},{"os":"windows-latest","python-version":"3.15","artifact":"portability-windows-latest","report":"portability-windows-latest.xml","name":"Locked development (windows-latest, Python 3.15)"},{"os":"macos-latest","python-version":"3.15","artifact":"portability-macos-latest","report":"portability-macos-latest.xml","name":"Locked development (macos-latest, Python 3.15)"}]') }}
     env:
       PYTHONDONTWRITEBYTECODE: "1"
     steps:
@@ -276,7 +276,7 @@ jobs:
     with:
       producer-failed: ${{ contains(needs.*.result, 'failure') }}
       commit-sha: ${{ github.event.pull_request.head.sha || github.sha }}
-      expected-reports: ${{ github.event_name == 'pull_request' && '["junit-py3.15/pytest-3.15.xml"]' || '["junit-py3.11/pytest-3.11.xml","junit-py3.12/pytest-3.12.xml","junit-py3.15/pytest-3.15.xml","junit-portability-windows-latest/portability-windows-latest.xml","junit-portability-macos-latest/portability-macos-latest.xml"]' }}
+      expected-reports: ${{ github.event_name == 'pull_request' && '["junit-py3.15/pytest-3.15.xml"]' || '["junit-py3.12/pytest-3.12.xml","junit-py3.15/pytest-3.15.xml","junit-portability-windows-latest/portability-windows-latest.xml","junit-portability-macos-latest/portability-macos-latest.xml"]' }}
       artifact-pattern: "junit-*"
       output-artifact: "failure-identity"
 
@@ -285,8 +285,8 @@ jobs:
     if: github.event_name != 'pull_request'
     uses: myon-bioinformatics/myon-bioinformatics/.github/workflows/reusable-stdlib-runtime.yml@main
     with:
-      python-versions: '["3.10"]'
-      extra-runners: '[{"os":"windows-latest","python":"3.10"},{"os":"macos-latest","python":"3.10"}]'
+      python-versions: '["3.12"]'
+      extra-runners: '[{"os":"windows-latest","python":"3.12"},{"os":"macos-latest","python":"3.12"}]'
       commands: python -S -m unittest discover -s tests -p test_sequence_readers.py -v
       timeout-minutes: 15
 

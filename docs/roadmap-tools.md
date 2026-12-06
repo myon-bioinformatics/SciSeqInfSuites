@@ -1,7 +1,7 @@
 # Sequence roadmap tools
 
 This increment addresses open issues #29 and #30 and implements the executable
-baseline across roadmap #2. Runtime remains Python 3.10+ standard library only;
+baseline across roadmap #2. Runtime remains Python 3.12+ standard library only;
 all existing protein golden files and historical batch inputs/outputs are retained; the obsolete batch launcher is removed.
 
 ## Delivery map

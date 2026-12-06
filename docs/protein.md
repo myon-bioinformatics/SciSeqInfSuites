@@ -1,6 +1,6 @@
 # Protein sequence tools
 
-Standard-library-only tools (Python 3.11+) that compute descriptive values
+Standard-library-only tools (Python 3.12+) that compute descriptive values
 from a protein sequence and point to regions worth a closer look. Every
 value is labelled with where it comes from. Nothing here predicts
 structure, binding or function.
