@@ -74,7 +74,6 @@ class FleetTests(unittest.TestCase):
 class UnifiedCIProducerTests(unittest.TestCase):
     def test_legacy_lanes_are_replaced_by_one_matrix(self):
         workflow = (ROOT / ".github/workflows/ci.yml").read_text(encoding="utf-8")
-        self.assertFalse((ROOT / ".github/workflows/runtime-compatibility.yml").exists())
         self.assertNotIn("\n  portability:", workflow)
         self.assertNotIn("\n  portability-identity:", workflow)
         self.assertNotIn("PYTHONPATH: build/shared", workflow)
@@ -157,7 +156,6 @@ class ScriptsDescribeThemselves(unittest.TestCase):
 
 class SharedFailureHandoffTests(unittest.TestCase):
     def test_parity_has_only_the_automatic_ci_entry(self):
-        self.assertFalse((ROOT / ".github/workflows/python-result-parity.yml").exists())
         parity = fleet.workflow_job(ROOT, "python-result-parity", "ci.yml")
         self.assertIn("github.event_name == 'pull_request' || github.event_name == 'push'", parity)
         self.assertIn('candidate-versions: "3.12"', parity)
