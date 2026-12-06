@@ -4,12 +4,15 @@
 """
 from __future__ import annotations
 
-import io, math, struct, sys, tempfile, tracemalloc, unittest
+import io, math, struct, sys, tempfile, unittest
 from pathlib import Path
+from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-from seqlib import signal  # noqa: E402
+from seqlib import load_vendored, signal  # noqa: E402
+
+resource_probe = load_vendored("ssis_xprobe", "vendor/xprobe.py").resource_probe
 
 
 SAMPWIDTHS = (1, 2, 3, 4)
@@ -431,30 +434,73 @@ class AudioIoTests(unittest.TestCase):
             self.assertLess(len(blob), 64)
             path = self._path(name)
             path.write_bytes(blob)
-            tracemalloc.start()
-            try:
-                with self.assertRaises(ValueError):
-                    signal.read_wav(path)
-                _current, peak = tracemalloc.get_traced_memory()
-            finally:
-                tracemalloc.stop()
-            peaks[name] = peak
             with self.subTest(name=name):
-                self.assertLess(peak, 1024 * 1024)
+                report = resource_probe(
+                    lambda: self._wav_rejected(lambda: signal.read_wav(path)),
+                    check=lambda rejected: rejected is True,
+                    input_bytes=len(blob), max_peak_bytes=(1 << 20) - 1,
+                )
+                self.assertTrue(report["semantic_passed"], report)
+                self.assertTrue(report["budget_passed"], report)
+                peaks[name] = report["tracemalloc_peak_bytes"]
         # Keep the measured peaks on the test object for the report.
         self.__class__.huge_size_peaks = peaks
 
+    @staticmethod
+    def _wav_rejected(call):
+        try:
+            call()
+        except ValueError:
+            return True
+        return False
+
+    def _nonseekable_rejection_probe(self, blob):
+        return resource_probe(
+            lambda: self._wav_rejected(
+                lambda: signal._parse_pcm_wav(_NonSeekable(blob))),
+            check=lambda rejected: rejected is True,
+            input_bytes=len(blob), max_peak_bytes=(1 << 20) - 1,
+        )
+
     def test_parse_rejects_huge_declared_sizes_on_nonseekable(self):
         blob = _huge_declared_wav(b"JUNK", 0xFFFFFFF0, with_fmt=True)
-        tracemalloc.start()
-        try:
-            with self.assertRaises(ValueError):
-                signal._parse_pcm_wav(_NonSeekable(blob))
-            _current, peak = tracemalloc.get_traced_memory()
-        finally:
-            tracemalloc.stop()
-        self.assertLess(peak, 1024 * 1024)
-        self.__class__.nonseekable_huge_peak = peak
+        report = self._nonseekable_rejection_probe(blob)
+        self.assertTrue(report["semantic_passed"], report)
+        self.assertTrue(report["budget_passed"], report)
+        self.__class__.nonseekable_huge_peak = report["tracemalloc_peak_bytes"]
+
+    def test_nonseekable_wav_resource_probe_detects_bounded_allocation_mutant(self):
+        # The older 0xFFFFFFF0 fixture exceeds the remaining RIFF length
+        # after the fmt and JUNK headers. Keep that boundary regression,
+        # but use an in-container declaration here so the skip is reached.
+        size = 0xFFFFFF00
+        blob = _huge_declared_wav(b"JUNK", size, with_fmt=True)
+        skip = signal._skip_stepped
+
+        with patch.object(signal, "_skip_stepped", wraps=skip) as observed:
+            baseline = self._nonseekable_rejection_probe(blob)
+        self.assertEqual([call.args[1] for call in observed.call_args_list], [size])
+        self.assertTrue(baseline["passed"], baseline)
+        reached = []
+
+        def inflated_skip(handle, count):
+            reached.append(count)
+            # Model an eager allocation using a safe cap rather than trusting
+            # the untrusted 32-bit chunk size. Preserve the real rejection.
+            scratch = bytearray(min(count, 2 << 20))
+            try:
+                return skip(handle, count)
+            finally:
+                del scratch
+
+        with patch.object(signal, "_skip_stepped", inflated_skip):
+            mutant = self._nonseekable_rejection_probe(blob)
+        self.assertEqual(reached, [size], "allocation mutant was not executed")
+        self.assertTrue(mutant["semantic_passed"], mutant)
+        self.assertFalse(mutant["budget_passed"], mutant)
+        self.assertFalse(mutant["passed"], mutant)
+        self.assertGreaterEqual(mutant["tracemalloc_peak_bytes"], 2 << 20)
+        self.assertTrue(self._nonseekable_rejection_probe(blob)["passed"])
 
     def test_parse_accepts_valid_wav_on_nonseekable(self):
         body = _pcm_wav_bytes(bits=16, data=bytes([0x00, 0x80]))
