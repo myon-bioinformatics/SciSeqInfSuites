@@ -470,12 +470,21 @@ class AudioIoTests(unittest.TestCase):
         self.__class__.nonseekable_huge_peak = report["tracemalloc_peak_bytes"]
 
     def test_nonseekable_wav_resource_probe_detects_bounded_allocation_mutant(self):
-        blob = _huge_declared_wav(b"JUNK", 0xFFFFFFF0, with_fmt=True)
-        baseline = self._nonseekable_rejection_probe(blob)
-        self.assertTrue(baseline["passed"], baseline)
+        # The older 0xFFFFFFF0 fixture exceeds the remaining RIFF length
+        # after the fmt and JUNK headers. Keep that boundary regression,
+        # but use an in-container declaration here so the skip is reached.
+        size = 0xFFFFFF00
+        blob = _huge_declared_wav(b"JUNK", size, with_fmt=True)
         skip = signal._skip_stepped
 
+        with patch.object(signal, "_skip_stepped", wraps=skip) as observed:
+            baseline = self._nonseekable_rejection_probe(blob)
+        self.assertEqual([call.args[1] for call in observed.call_args_list], [size])
+        self.assertTrue(baseline["passed"], baseline)
+        reached = []
+
         def inflated_skip(handle, count):
+            reached.append(count)
             # Model an eager allocation using a safe cap rather than trusting
             # the untrusted 32-bit chunk size. Preserve the real rejection.
             scratch = bytearray(min(count, 2 << 20))
@@ -486,6 +495,7 @@ class AudioIoTests(unittest.TestCase):
 
         with patch.object(signal, "_skip_stepped", inflated_skip):
             mutant = self._nonseekable_rejection_probe(blob)
+        self.assertEqual(reached, [size], "allocation mutant was not executed")
         self.assertTrue(mutant["semantic_passed"], mutant)
         self.assertFalse(mutant["budget_passed"], mutant)
         self.assertFalse(mutant["passed"], mutant)
