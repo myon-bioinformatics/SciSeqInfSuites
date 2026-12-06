@@ -183,7 +183,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: myon-bioinformatics/TalkCompress
-          ref: 348b4cc5214d2195e7589a94a8b5cf3f8641f354
+          ref: 46c7e1541e9d375802c0f6d2bf19df93926c763a
           path: .test-deps/structure/TalkCompress
           persist-credentials: false
           sparse-checkout-cone-mode: false
@@ -197,7 +197,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: myon-bioinformatics/CaChereCyCle
-          ref: f413e2478fbc5783b02c1fabd3b7a37cb5fa6d4c
+          ref: 90f892ad1dcb52e374f761723f8990ccf4dcb647
           path: .test-deps/structure/CaChereCyCle
           persist-credentials: false
           sparse-checkout-cone-mode: false

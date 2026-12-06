@@ -19,8 +19,8 @@ merged provider integration:
 | DRAgoWing | `5dc3d1c6f3544f9c1c9a797e121a036185c7b026` (merged #130) |
 | ascii_artist | `8a949281b74a78c6f8f11d828cf1c2bbac787a94` |
 | PySaiyanWeBoo | `73afd827d88a08e9d1fa4913c9de37dfc136be32` |
-| CaChereCyCle | `f413e2478fbc5783b02c1fabd3b7a37cb5fa6d4c` (merged #54; offline ZIP evidence verification) |
-| TalkCompress | `348b4cc5214d2195e7589a94a8b5cf3f8641f354` (merged #258) |
+| CaChereCyCle | `90f892ad1dcb52e374f761723f8990ccf4dcb647` (merged #57; verified candidate storage measurement) |
+| TalkCompress | `46c7e1541e9d375802c0f6d2bf19df93926c763a` (includes merged #287; exact numeric dictionary rows) |
 | PythDRagoras | `ccdc4a5ad3d9708d8755979342980cfdcadb1757` (merged #122; public coordinate error verification) |
 
 Check out these repositories next to SSIS and verify their HEADs (and use
@@ -276,20 +276,34 @@ remain unchanged.
 
 ### Manifest storage comparison
 
-The same offline scientific verification receipt now includes `manifest_storage`.
-It measures the complete CCZ1 file for the original `preview.json` bytes using
-the pinned CaChereCyCle `BinaryCache` in a disposable private directory, restores
-with the expected size and digest, and requires byte-for-byte equality. It
-reports raw and CCZ manifest bytes, raw SHA-256, and totals with the existing
-coordinate CCZ. The comparison includes CCZ framing but excludes any separate
-provenance receipt/ZIP overhead. `preferred` is a measured storage recommendation
-(raw JSON wins ties); it does not change the report or archive representation.
-All scientific identity, point errors and the historical benchmark schema are
-unchanged; no input cache is created, repaired or modified.
+The offline verification receipt includes `manifest_storage` with schema
+`ssis-manifest-storage-comparison/1`. Four candidates are compared: raw JSON,
+whole-manifest CCZ, separated TNR1 error rows with JSON metadata, and separated
+TNR1 dictionary plus TNB1 indices with the same metadata. CCCC owns verified
+private CCZ staging and deduplicated physical file byte counts; TalkCompress
+owns the numeric representation. SSIS owns the domain-specific split and
+byte-exact reconstruction check. Split candidates are excluded (with
+`split_status`) when reserializing the original JSON would change even one byte.
+A failed numeric codec roundtrip raises instead of silently selecting a fallback.
 
-For the preserved 3KMD artifact 15834983015, a separate local provider-excerpt
-experiment measured 220518 B raw manifest, 43546 B full manifest CCZ and
-40696 B coordinate CCZ: 261214 B vs 84242 B before separate receipt overhead.
-This is one archived input, not a guarantee of identical zlib output or savings
-for other structures. The historical CI timing and GPU status are unchanged.
-No new codec, renderer, dependency, workflow or benchmark input is introduced.
+Every candidate includes the unchanged coordinate CCZ size and its own exact
+serialized receipt length. The receipt binds the independently known source
+digest, original manifest and coordinate packet digests/lengths and all part
+roles, digests and lengths. The reported recommendation is the smallest total
+byte length, preferring raw JSON, whole CCZ, plain TNR1, then dictionary in that
+order on ties. This is an offline comparison, not a new persisted format or
+automatic migration. The historical `sizes_bytes` and original input files are
+unchanged; no input cache is created, repaired or modified. No disk allocation
+blocks, outer ZIP, CPU or browser/GPU time are included in the selection metric.
+
+For archived 3KMD run 47324484656 / artifact 15834983015, local tests of this
+candidate helper using pinned CCCC excerpts and the complete blob-matched
+TalkCompress numeric module measured totals of 261695 B (raw), 84724 B (whole
+CCZ), 78746 B (split TNR1), and 74099 B (dictionary). Source identity is explicitly
+included in each receipt, so these totals differ from earlier research receipts.
+The original ZIP SHA-256 remained unchanged. The full SSIS scientific adapter
+and provider CI are distinct from that local helper experiment. This does not
+remeasure the browser or GPU. Other structures may choose a different candidate.
+Existing tests cover actual CCZ byte counts, exact one-byte choice boundaries,
+signed zeros, JSON whitespace and integer lexemes. No new codec, renderer,
+dependency, workflow or benchmark input is introduced.

@@ -91,24 +91,65 @@ def _storage_sizes(output, *, source_bytes, parsed_atoms, tnr1_bytes,
                 preview_ccz_and_manifest=preview_ccz+manifest_bytes)
 
 
-def _measure_manifest_storage(raw, *, coordinate_ccz_bytes):
-    """Compare complete CCZ storage without altering the preserved evidence."""
-    from tempfile import TemporaryDirectory
-    from cacherecycle import BinaryCache
+def _measure_manifest_storage(raw, manifest, *, coordinate_packet,
+                              coordinate_ccz_bytes, source_sha256):
+    """Compare byte-exact manifest representations; delegate CCZ and codecs."""
+    from cacherecycle import measure_binary_cache
+    from talkcompress import (pack_numeric_rows, unpack_numeric_rows,
+                              pack_numeric_dictionary_rows, unpack_numeric_dictionary_rows)
 
-    digest = sha256(raw).hexdigest()
-    with TemporaryDirectory() as directory:
-        root = Path(directory)
-        cache = BinaryCache(root)
-        cache[digest] = raw
-        restored = cache.restore_verified(digest, sha256=digest, size=len(raw))
-        _require(restored == raw, 'manifest roundtrip mismatch')
-        compressed = _cache_bytes(root)
-    return dict(raw_sha256=digest, raw_bytes=len(raw), ccz_bytes=compressed,
-                coordinate_ccz_bytes=coordinate_ccz_bytes,
-                raw_total_bytes=coordinate_ccz_bytes+len(raw),
-                ccz_total_bytes=coordinate_ccz_bytes+compressed,
-                preferred='ccz' if compressed < len(raw) else 'raw-json')
+    def entry(data):
+        return dict(sha256=sha256(data).hexdigest(), bytes=len(data))
+
+    original = entry(raw)
+    coordinate = entry(coordinate_packet)
+    candidates = []
+
+    def measure(method, parts):
+        receipt = dict(schema='ssis-manifest-storage-comparison/1', method=method,
+                       source_sha256=source_sha256, manifest=original,
+                       coordinate_packet=coordinate,
+                       parts={role: entry(data) for role, data in parts.items()})
+        wire = _json_bytes(receipt)
+        if method == 'raw-json':
+            payload_bytes, receipt_bytes = len(raw), len(wire)
+        else:
+            stored = measure_binary_cache(parts, receipt=wire)
+            payload_bytes, receipt_bytes = stored['ccz_bytes'], stored['receipt_bytes']
+        candidates.append(dict(method=method, payload_bytes=payload_bytes,
+                               receipt_bytes=receipt_bytes, receipt=receipt,
+                               total_bytes=coordinate_ccz_bytes+payload_bytes+receipt_bytes))
+
+    measure('raw-json', {'manifest': raw})
+    measure('whole-ccz', {'manifest': raw})
+    metadata = dict(manifest, error=dict(manifest['error'], point_distances=None))
+    rows = [[v] for v in manifest['error']['point_distances']]
+    plain = pack_numeric_rows(rows, columns=1)
+    width, restored = unpack_numeric_rows(plain)
+    _require(width == 1 and pack_numeric_rows(restored, columns=width) == plain,
+             'manifest numeric row roundtrip mismatch')
+
+    def reconstruct(values):
+        return _json_bytes(dict(metadata, error=dict(metadata['error'],
+                                                     point_distances=[row[0] for row in values])))
+
+    split_status = 'non-byte-exact-json'
+    if reconstruct(restored) == raw:
+        meta = _json_bytes(metadata)
+        measure('split-tnr1', {'metadata': meta, 'errors_tnr1': plain})
+        dictionary, indices = pack_numeric_dictionary_rows(rows, columns=1)
+        width, restored = unpack_numeric_dictionary_rows(dictionary, indices)
+        _require(width == 1 and pack_numeric_rows(restored, columns=width) == plain
+                 and reconstruct(restored) == raw, 'manifest dictionary roundtrip mismatch')
+        measure('split-dictionary', {'metadata': meta, 'dictionary_tnr1': dictionary,
+                                     'indices_tnb1': indices})
+        split_status = 'verified'
+    selected = min(candidates, key=lambda candidate: candidate['total_bytes'])
+    return dict(schema='ssis-manifest-storage-comparison/1',
+                raw_sha256=original['sha256'], raw_bytes=original['bytes'],
+                coordinate_ccz_bytes=coordinate_ccz_bytes, split_status=split_status,
+                candidates=candidates, preferred=selected['method'],
+                selected_total_bytes=selected['total_bytes'])
 
 
 def verify_saved_structure(directory, *, expected_source_sha256):
@@ -116,7 +157,7 @@ def verify_saved_structure(directory, *, expected_source_sha256):
 
     Caller verifies archive identity/member integrity before expansion. No
     network, renderer, browser measurement, input cache population or repair here.
-    The storage comparison uses only a disposable private cache.
+    The storage comparison delegates private staging to CaChereCyCle.
     CCZ1 restoration, numeric codecs and error metrics remain provider APIs.
     """
     from cacherecycle import BinaryCache
@@ -200,7 +241,9 @@ def verify_saved_structure(directory, *, expected_source_sha256):
                 exact_rms_error_angstrom=0., preview_max_error_angstrom=errors['max_distance'],
                 preview_rms_error_angstrom=errors['rms_distance'], sizes_bytes=measured,
                 manifest_storage=_measure_manifest_storage(
-                    manifest_raw, coordinate_ccz_bytes=measured['preview_ccz']),
+                    manifest_raw, manifest, coordinate_packet=packet,
+                    coordinate_ccz_bytes=measured['preview_ccz'],
+                    source_sha256=expected_source_sha256),
                 browser_render_status='not measured or verified by this scientific adapter')
 
 
