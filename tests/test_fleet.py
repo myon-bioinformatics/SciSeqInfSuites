@@ -32,7 +32,9 @@ class FleetTests(unittest.TestCase):
             "vendor/cli_args.py": ("myon-bioinformatics/cli_args", "cli_args.py"),
             "vendor/cli_args-LICENSE": ("myon-bioinformatics/cli_args", "LICENSE"),
         })
-        self.assertEqual(rows["vendor/xprobe_pytest.py"]["ref"], "main")  # 🔁 bytes are checked by check_lock
+        for name in ("vendor/xprobe.py", "vendor/xprobe_pytest.py", "vendor/xprobe-LICENSE"):
+            self.assertEqual(rows[name]["ref"], rows[name]["commit"])
+            self.assertEqual(rows[name]["commit"], rows["vendor/xprobe.py"]["commit"])
 
     def test_pinned_runtime_helper(self):
         xprobe = load_vendored("ssis_xprobe", "vendor/xprobe.py")
