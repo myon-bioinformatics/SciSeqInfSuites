@@ -6,7 +6,7 @@
 
 # Streaming sequence records (roadmap #2, FASTA/FASTQ foundation and text/tabular increment)
 
-`seqlib/sequence_records.py` defines frozen stdlib dataclasses. `dataclasses.asdict()`
+`ssislib/sequence_records.py` defines frozen stdlib dataclasses. `dataclasses.asdict()`
 produces JSON-friendly fields; serialized envelopes may use schema
 `sequence-record/1`. There is no network, analysis or matcher dependency.
 
@@ -58,15 +58,15 @@ contract decision before implementation.
 | anchor_matcher.NormalizedSequence | Uppercase letters plus original positions within the supplied sequence text; remains unchanged |
 | anchor_matcher.find_matches | `anchor-gap/1` dict; pass `record.sequence` explicitly; source spans refer to that concatenated string, not the file |
 | sequence_matcher.find_sequence_matches | Lazy record-level envelopes around unchanged `anchor-gap/1` results; see [sequence-matcher.md](sequence-matcher.md) |
-| seqlib.protein.parse.read_fasta | Existing list of `(header, raw)` tuples, including plain-text fallback; unchanged for CLI compatibility |
-| seqlib.protein.parse.Prepared / protein features | Existing protein validation, transform positions and outputs; later adapter may consume SequenceRecord |
+| ssislib.protein.parse.read_fasta | Existing list of `(header, raw)` tuples, including plain-text fallback; unchanged for CLI compatibility |
+| ssislib.protein.parse.Prepared / protein features | Existing protein validation, transform positions and outputs; later adapter may consume SequenceRecord |
 | ssis.py | Existing CLI and input behavior unchanged; this increment adds a library API only |
 | `tests/fixtures/` | Historical chromosome-21 result CSVs for summary regression; no obsolete batch configuration or launcher |
 
 ## Supported input subset
 
 ```python
-from seqlib.sequence_readers import read_sequences
+from ssislib.sequence_readers import read_sequences
 
 for record in read_sequences('input.fasta.gz'):
     print(record.id, len(record.sequence))

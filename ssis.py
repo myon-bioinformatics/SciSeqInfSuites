@@ -13,7 +13,7 @@
                                [--width 60]
 
 FILE may be "-" for standard input. Each subcommand only parses arguments,
-calls one function of the seqlib.protein package and writes the result; the
+calls one function of the ssislib.protein package and writes the result; the
 analysis itself lives in the package. Exit codes: 0 = ok, 2 = input error
 (unreadable file, invalid sequence, bad option).
 
@@ -24,15 +24,15 @@ bytes. --json writes one document and needs exactly one FASTA record;
 
 import argparse, csv, math, sys
 
-from seqlib.comparison import (ALPHABETS, AMBIGUITY_POLICIES as COMPARE_AMBIGUITY_POLICIES,
+from ssislib.comparison import (ALPHABETS, AMBIGUITY_POLICIES as COMPARE_AMBIGUITY_POLICIES,
                         GAP_POLICIES, compare_aligned, project_interval, render_ascii_diff,
                         sliding_identity)
-from seqlib.result_summary import summarize_windows
-from seqlib.sequence_commands import add_commands, dump
-from seqlib.protein.features import AMBIGUITY_POLICIES, protein_features, protein_profiles
-from seqlib.protein.parse import SequenceError, prepare, read_fasta
-from seqlib.protein.ssis_render import MIN_WIDTH, render_ascii
-from seqlib.protein.roi import DEFAULT_THRESHOLDS, regions_of_interest
+from ssislib.result_summary import summarize_windows
+from ssislib.sequence_commands import add_commands, dump
+from ssislib.protein.features import AMBIGUITY_POLICIES, protein_features, protein_profiles
+from ssislib.protein.parse import SequenceError, prepare, read_fasta
+from ssislib.protein.ssis_render import MIN_WIDTH, render_ascii
+from ssislib.protein.roi import DEFAULT_THRESHOLDS, regions_of_interest
 
 EXIT_OK = 0
 EXIT_INPUT_ERROR = 2
@@ -50,7 +50,7 @@ def main(argv: list[str] | None = None) -> int:
     try:
         if args.group == "service":
             # Streaming protocols own stdout. Import the service only on demand.
-            from seqlib.sequence_service import serve
+            from ssislib.sequence_service import serve
             serve(args.transport, host=args.host, port=args.port)
             return EXIT_OK
         output, status = args.handler(args)

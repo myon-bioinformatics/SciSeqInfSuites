@@ -10,7 +10,7 @@ import math
 import re
 from types import MappingProxyType
 
-from seqlib.protein.residues import CANONICAL, RESIDUES
+from ssislib.protein.residues import CANONICAL, RESIDUES
 
 BACKBONE_TEMPLATE = MappingProxyType({
     'N_CA': 1.46, 'CA_C': 1.52, 'C_N': 1.33, 'C_O': 1.23,
@@ -47,7 +47,7 @@ def _placement():
 def read_protein_fasta(path):
     """Use the existing sequence reader; reject ambiguous multi-record input."""
     from contextlib import closing
-    from seqlib.sequence_readers import read_sequences
+    from ssislib.sequence_readers import read_sequences
     with closing(iter(read_sequences(path, format='fasta'))) as records:
         first = next(records, None)
         if first is None or next(records, None) is not None:

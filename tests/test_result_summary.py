@@ -1,8 +1,8 @@
 import csv, unittest
 from pathlib import Path
 
-from seqlib.comparison import sliding_identity
-from seqlib.result_summary import summarize_hits, summarize_csv, summarize_windows
+from ssislib.comparison import sliding_identity
+from ssislib.result_summary import summarize_hits, summarize_csv, summarize_windows
 
 ROOT = Path(__file__).resolve().parents[1]
 

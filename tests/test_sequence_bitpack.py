@@ -3,7 +3,7 @@ import random
 import unittest
 import zlib
 
-from seqlib.sequence_bitpack import pack_sequence, unpack_sequence
+from ssislib.sequence_bitpack import pack_sequence, unpack_sequence
 
 
 class SequenceBitpackTests(unittest.TestCase):

@@ -118,7 +118,7 @@ def evaluate(judge):
     report = evaluate_cases(fixtures, judge)
 
     sys.path.insert(0, str(ROOT))
-    from seqlib.stockholm import read_stockholm
+    from ssislib.stockholm import read_stockholm
 
     with (ROOT / "tests" / "fixtures" / "tRNA5.sto").open() as handle:
         sequences, _ = read_stockholm(handle)

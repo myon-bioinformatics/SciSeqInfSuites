@@ -1,7 +1,7 @@
 import unittest
 from functools import lru_cache; from itertools import product
-from seqlib.protein_ionization import ionization
-from seqlib.sequence_analysis import nucleotide_features, nucleotide_pairwise, fold_rna, marker_clues, translate_nucleotide
+from ssislib.protein_ionization import ionization
+from ssislib.sequence_analysis import nucleotide_features, nucleotide_pairwise, fold_rna, marker_clues, translate_nucleotide
 
 
 class AnalysisTests(unittest.TestCase):

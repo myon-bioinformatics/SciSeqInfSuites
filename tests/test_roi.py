@@ -1,10 +1,10 @@
 import json, unittest
 
-from seqlib.protein import roi as ROI
-from seqlib.protein.features import protein_profiles
-from seqlib.protein.parse import prepare
-from seqlib.protein.provenance import FIELD_CLASSES
-from seqlib.protein.roi import DEFAULT_THRESHOLDS, LABEL, regions_of_interest
+from ssislib.protein import roi as ROI
+from ssislib.protein.features import protein_profiles
+from ssislib.protein.parse import prepare
+from ssislib.protein.provenance import FIELD_CLASSES
+from ssislib.protein.roi import DEFAULT_THRESHOLDS, LABEL, regions_of_interest
 from test_features import load
 
 LYSOZYME = load("P00698_mature.fasta")
@@ -230,7 +230,7 @@ class TestArguments(unittest.TestCase):
                 regions_of_interest(profiles, **kwargs)
 
     def test_needs_a_profile_document(self):
-        from seqlib.protein.features import protein_features
+        from ssislib.protein.features import protein_features
         for doc in ({}, protein_features("ACD"), None):
             with self.assertRaises(ValueError):
                 regions_of_interest(doc)  # type: ignore[arg-type]

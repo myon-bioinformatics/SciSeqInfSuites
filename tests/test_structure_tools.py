@@ -1,6 +1,6 @@
 import math, unittest
 from dataclasses import replace
-from seqlib.structure_tools import Atom, parse_structure, geometry
+from ssislib.structure_tools import Atom, parse_structure, geometry
 
 CIF='''data_demo
 _title

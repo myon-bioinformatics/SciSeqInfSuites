@@ -12,9 +12,9 @@ import sys
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-from seqlib.structure_tools import Atom
-from seqlib.vacuum_model import vacuum_evaluate
-from seqlib.vacuum_problem import prepare_vacuum
+from ssislib.structure_tools import Atom
+from ssislib.vacuum_model import vacuum_evaluate
+from ssislib.vacuum_problem import prepare_vacuum
 from tools.benchmark_evaluation import environment, measure_sample, planned_order, summarize_comparison, timed_call
 
 

@@ -93,8 +93,8 @@ class StructureReportTest(unittest.TestCase):
         with TemporaryDirectory() as root:
             cache = BinaryCache(root)
             initial = build_report(record, parsed_cache=cache)
-            with patch('seqlib.structure_cache.parse_structure', side_effect=AssertionError('reparse')), \
-                    patch('seqlib.structure_cache.structure_observations', side_effect=AssertionError('rescan')):
+            with patch('ssislib.structure_cache.parse_structure', side_effect=AssertionError('reparse')), \
+                    patch('ssislib.structure_cache.structure_observations', side_effect=AssertionError('rescan')):
                 repeated = build_report(record, parsed_cache=cache)
             self.assertEqual(initial, repeated)
             with self.assertRaisesRegex(ValueError, 'SHA-256 mismatch'):
@@ -175,7 +175,7 @@ class StructureReportTest(unittest.TestCase):
 
     def test_protein_template_geometry_and_preview(self):
         import math
-        from seqlib.ideal_protein import ideal_protein_backbone, BACKBONE_TEMPLATE
+        from ssislib.ideal_protein import ideal_protein_backbone, BACKBONE_TEMPLATE
         model,figure,table,page,preview=build_protein_report(
             'AGP',preview_options=dict(step=.01,max_error=.01),littlebit_rank=1)
         self.assertEqual(len(model['nodes']),12)
@@ -205,7 +205,7 @@ class StructureReportTest(unittest.TestCase):
     def test_protein_schematic_reuses_template_topology(self):
         from copy import deepcopy
         import json
-        from seqlib.ideal_protein import ideal_protein_backbone
+        from ssislib.ideal_protein import ideal_protein_backbone
         model = ideal_protein_backbone('AGPV')
         original = deepcopy(model)
         spec = protein_schematic_figure(model)
@@ -253,7 +253,7 @@ class StructureReportTest(unittest.TestCase):
 
     def test_p53_full_sequence_as_initial_backbone(self):
         from pathlib import Path
-        from seqlib.ideal_protein import ideal_protein_backbone,read_protein_fasta
+        from ssislib.ideal_protein import ideal_protein_backbone,read_protein_fasta
         sequence=read_protein_fasta(Path(__file__).with_name('p53-canonical.fasta'))
         self.assertEqual(len(sequence),393)
         model=ideal_protein_backbone(sequence)
@@ -265,7 +265,7 @@ class StructureReportTest(unittest.TestCase):
     def test_missing_carbonyl_is_candidate_only(self):
         import math
         from copy import deepcopy
-        from seqlib.ideal_protein import ideal_protein_backbone,propose_missing_backbone_oxygen
+        from ssislib.ideal_protein import ideal_protein_backbone,propose_missing_backbone_oxygen
         model=ideal_protein_backbone('AG')
         graph=dict(schema='structure-graph/1',unit='angstrom',model='1',
                    source_sha256='fixture',nodes=[])
@@ -294,7 +294,7 @@ class StructureReportTest(unittest.TestCase):
         import subprocess
         import sys
         from pathlib import Path
-        from seqlib.ideal_protein import ideal_protein_backbone
+        from ssislib.ideal_protein import ideal_protein_backbone
         root=Path(__file__).resolve().parents[1]
         run=subprocess.run([sys.executable,'-S',str(root/'ssis.py'),'protein-backbone','AGP'],
                            cwd=root,capture_output=True,text=True,check=True,timeout=20)
@@ -304,10 +304,10 @@ class StructureReportTest(unittest.TestCase):
     def test_ccd_bank_cached_all_twenty_and_sidechain_report(self):
         # Synthetic geometry for transport and topology only, never a
         # substitute for the live CCD reference conformations.
-        from seqlib.protein_templates import (residue_topology, acquire_template_bank,
+        from ssislib.protein_templates import (residue_topology, acquire_template_bank,
                                              ideal_protein_heavy)
-        from seqlib.ideal_protein import ideal_protein_backbone
-        from seqlib.protein.residues import CANONICAL, RESIDUES
+        from ssislib.ideal_protein import ideal_protein_backbone
+        from ssislib.protein.residues import CANONICAL, RESIDUES
         from cacherecycle import BinaryCache
         from tempfile import TemporaryDirectory
         from copy import deepcopy
@@ -373,7 +373,7 @@ class StructureReportTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError,'digest mismatch'):
             ideal_protein_heavy('A',tampered)
         from pathlib import Path
-        from seqlib.ideal_protein import read_protein_fasta
+        from ssislib.ideal_protein import read_protein_fasta
         p53=read_protein_fasta(Path(__file__).with_name('p53-canonical.fasta'))
         built=ideal_protein_heavy(p53,bank)
         self.assertEqual(len(built['nodes']),sum(len(residue_topology(c)[0]) for c in p53))
@@ -385,7 +385,7 @@ class StructureBenchmarkTest(unittest.TestCase):
         import json
         from cacherecycle import measure_binary_cache
         from structure_benchmark import _json_bytes, _measure_manifest_storage
-        from seqlib import load_vendored
+        from ssislib import load_vendored
         from unittest.mock import patch
 
         source_sha = 'a'*64
@@ -455,9 +455,9 @@ class StructureBenchmarkTest(unittest.TestCase):
         from pathlib import Path
         from tempfile import TemporaryDirectory
         from unittest.mock import patch
-        from seqlib.acquisition import Client
+        from ssislib.acquisition import Client
         from structure_benchmark import benchmark, verify_saved_structure
-        from seqlib import load_vendored
+        from ssislib import load_vendored
         run_cases = load_vendored('ssis_xprobe', 'vendor/xprobe.py').run_cases
         import json
 
@@ -476,7 +476,7 @@ class StructureBenchmarkTest(unittest.TestCase):
             kwargs.setdefault('transport', transport)
             return Client(**kwargs)
 
-        with TemporaryDirectory() as root, patch('seqlib.acquisition.Client', side_effect=client):
+        with TemporaryDirectory() as root, patch('ssislib.acquisition.Client', side_effect=client):
             out = Path(root)/'benchmark'
             result = benchmark('0SYN',out,format='pdb')
             self.assertEqual(calls, ['https://files.rcsb.org/download/0SYN.pdb'])

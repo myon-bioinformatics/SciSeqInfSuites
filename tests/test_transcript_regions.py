@@ -4,8 +4,8 @@ import subprocess
 import sys
 import unittest
 
-from seqlib.transcript_regions import transcript_regions
-from seqlib.sequence_service import call_tool
+from ssislib.transcript_regions import transcript_regions
+from ssislib.sequence_service import call_tool
 
 ROOT = Path(__file__).resolve().parents[1]
 UTRS = ROOT / 'tests' / 'fixtures' / 'lin-utr.fa'

@@ -1,7 +1,7 @@
 import hashlib
 import unittest
 
-from seqlib.structure_cache import load_structure_record
+from ssislib.structure_cache import load_structure_record
 
 
 class StructureRecordTests(unittest.TestCase):

@@ -1,7 +1,7 @@
 """Aligned comparison: S1 identity/coverage, S2 sliding windows and ASCII diff."""
 import json, unittest
 
-from seqlib.comparison import ComparisonError, compare_aligned, project_interval, render_ascii_diff, sliding_identity
+from ssislib.comparison import ComparisonError, compare_aligned, project_interval, render_ascii_diff, sliding_identity
 
 
 class TestProjection(unittest.TestCase):

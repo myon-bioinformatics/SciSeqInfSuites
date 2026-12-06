@@ -1,6 +1,6 @@
 import unittest
 
-from seqlib.protein import residues as R
+from ssislib.protein import residues as R
 
 # Expected values restated from the cited sources (test data, not a second
 # property table used by the code).

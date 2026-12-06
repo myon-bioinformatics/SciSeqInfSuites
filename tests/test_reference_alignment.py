@@ -7,10 +7,10 @@ import subprocess
 import sys
 import unittest
 
-from seqlib.comparison import project_interval
-from seqlib.sequence_analysis import fold_rna
-from seqlib.stockholm import annotated_matches, read_stockholm
-from seqlib.structure_tools import geometry, parse_structure
+from ssislib.comparison import project_interval
+from ssislib.sequence_analysis import fold_rna
+from ssislib.stockholm import annotated_matches, read_stockholm
+from ssislib.structure_tools import geometry, parse_structure
 
 FIXTURES = Path(__file__).parent / 'fixtures'
 STOCKHOLM = FIXTURES / 'tRNA5.sto'
@@ -94,7 +94,7 @@ class TestReferenceAlignment(unittest.TestCase):
         self.assertEqual(observed, expected)
 
     def test_coordinate_graph_and_model_selection(self):
-        from seqlib.structure_tools import structure_graph
+        from ssislib.structure_tools import structure_graph
         for fixture, expected in [('1crn-sulfur.pdb', 2.003), ('1ehz-g19-c56.pdb', 2.817)]:
             raw = (FIXTURES / fixture).read_text()
             parsed = parse_structure(raw, format='pdb')

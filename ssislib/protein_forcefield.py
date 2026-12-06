@@ -11,8 +11,8 @@ import json
 import math
 import re
 
-from seqlib.structure_tools import Atom
-from seqlib.vacuum_model import MAX_ATOMS, vacuum_evaluate
+from ssislib.structure_tools import Atom
+from ssislib.vacuum_model import MAX_ATOMS, vacuum_evaluate
 
 
 _SCOPES = ('ideal-protein-backbone/1', 'ideal-protein-heavy/1')

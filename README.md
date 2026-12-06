@@ -59,25 +59,25 @@ Complementary view of sequence readers, matching/candidate tools, and result sum
 ## Layout
 
 - Root: `ssis.py` is the sole supported CLI entry point, including MCP (`python -S ssis.py service stdio`) and HTTP (`python -S ssis.py service http`). Use `ssis.py match` for sequence searches. The historical chromosome-21 CSV records are preserved as regression fixtures under `tests/fixtures/`.
-- `seqlib/`: the helper modules (`sequence_readers.py`, `sequence_service.py`, matchers, comparison, summaries, and `seqlib/protein/`). Import them as `from seqlib.sequence_readers import ...`, `from seqlib.sequence_service import ...`, and `from seqlib.protein.features import ...`.
+- `ssislib/`: the helper modules (`sequence_readers.py`, `sequence_service.py`, matchers, comparison, summaries, and `ssislib/protein/`). Import them as `from ssislib.sequence_readers import ...`, `from ssislib.sequence_service import ...`, and `from ssislib.protein.features import ...`.
 - `tests/`, `docs/`, `scripts/`, `examples/` and `vendor/` hold the rest.
 
 ### Migrating helper imports
 
 The helper-module move is an intentional Python import-path change. Replace
 `from sequence_readers import read_sequences` with
-`from seqlib.sequence_readers import read_sequences`, replace
-`import anchor_matcher` with `from seqlib import anchor_matcher`, and update
-`sequence_service` and `protein` imports to `seqlib.sequence_service` and
-`seqlib.protein.*`. Apply the same `seqlib.` prefix to other helper imports and
+`from ssislib.sequence_readers import read_sequences`, replace
+`import anchor_matcher` with `from ssislib import anchor_matcher`, and update
+`sequence_service` and `protein` imports to `ssislib.sequence_service` and
+`ssislib.protein.*`. Apply the same `ssislib.` prefix to other helper imports and
 string-based mock/patch targets. There are no root-level compatibility aliases;
-`ssis.py` remains at the repository root. Copy the `seqlib/` directory alongside
+`ssis.py` remains at the repository root. Copy the `ssislib/` directory alongside
 `ssis.py` when distributing the source runtime.
 
 Previously pickled helper objects refer to the old module names and will not
 load unchanged. Before upgrading, export trusted stored objects to an explicit
 interchange format such as JSON and reconstruct them with the new API. New
-pickles refer to `seqlib` and cannot be loaded by older checkouts. Only load
+pickles refer to `ssislib` and cannot be loaded by older checkouts. Only load
 pickle data from trusted sources.
 
 ## Search, summarize and analyze
@@ -108,7 +108,7 @@ own operational validation. FASTA↔TSV conversion remains out of scope.
 
 ## Scientific waveform sampling
 
-`seqlib.wave.sample_wave(components, sample_rate_hz=..., samples=..., offset=0)` generates a bounded numerical sinusoidal superposition. Each component declares `frequency_hz`, `amplitude`, and optional `phase_rad`. Samples start at time zero and use `t = n / sample_rate_hz`; frequencies must be nonnegative and strictly below Nyquist. No plotting, audio playback, animation, or physical propagation model is implied.
+`ssislib.wave.sample_wave(components, sample_rate_hz=..., samples=..., offset=0)` generates a bounded numerical sinusoidal superposition. Each component declares `frequency_hz`, `amplitude`, and optional `phase_rad`. Samples start at time zero and use `t = n / sample_rate_hz`; frequencies must be nonnegative and strictly below Nyquist. No plotting, audio playback, animation, or physical propagation model is implied.
 
 ```sh
 python -S ssis.py wave --sample-rate 100 --samples 100 --component 3 0.5 0 --component 7 1.5 0.2 --offset 0.3
@@ -131,7 +131,7 @@ Ambiguity codes B/Z/J/X are excluded by default (`--ambiguity mean-of-candidates
 ## 🧬 可逆な塩基・タンパク質ビット詰め（SQS1）
 
 DNA・RNAを2ビット/残基、標準20アミノ酸を5ビット/残基に
-**厳密に往復できる形式**で格納する `seqlib/sequence_bitpack.py` を追加しました。
+**厳密に往復できる形式**で格納する `ssislib/sequence_bitpack.py` を追加しました。
 長さ、配列種別、CRC32、終端パディングを検査し、曖昧記号や欠損を
 勝手に補完しません。得られたバイト列はCCCC #37の互換性を保った`spell/unspell`に渡せます。
 
@@ -253,13 +253,13 @@ and the boundary with the full pytest suite.
 
 ### Sampled-signal processing
 
-`seqlib.signal` owns channel-by-frame PCM WAV I/O, peak/RMS and dBFS,
+`ssislib.signal` owns channel-by-frame PCM WAV I/O, peak/RMS and dBFS,
 FFT/STFT, dominant frequency, RBJ low/high/band-pass filters, and silence
 intervals. These implementations and regression suites originate from
 [SakAnalytics @ a7ed28d5b632](https://github.com/myon-bioinformatics/SakAnalytics/blob/a7ed28d5b632de62377c6b9a951ca1c80b79bcf1/sakanalytics.py).
-The existing `seqlib.wave.sample_wave` generates sinusoidal superpositions;
+The existing `ssislib.wave.sample_wave` generates sinusoidal superpositions;
 pass `[record["values"]]` to signal processing functions. Audio playback,
 composition, and visualization remain consumer responsibilities.
 
-CLI: `python -S -m seqlib.signal wav-info tone.wav` (also `levels`,
+CLI: `python -S -m ssislib.signal wav-info tone.wav` (also `levels`,
 `spectrum [--stft]`, `silence`). JSON never emits nonfinite values.

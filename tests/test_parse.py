@@ -1,6 +1,6 @@
 import hashlib, pathlib, unittest
 
-from seqlib.protein.parse import Prepared, SequenceError, prepare, read_fasta
+from ssislib.protein.parse import Prepared, SequenceError, prepare, read_fasta
 
 FIXTURES = pathlib.Path(__file__).parent / "fixtures"
 FIXTURE_SHA256 = {

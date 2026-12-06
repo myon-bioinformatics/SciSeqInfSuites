@@ -2,30 +2,30 @@
 import heapq, json, math, os, sys
 from contextlib import closing, nullcontext; from dataclasses import asdict
 
-from seqlib.alignment import align_records
-from seqlib.ambiguity_candidates import MODES, generate_candidates, select_representatives
-from seqlib.anchor_matcher import find_matches, normalize_sequence
-from seqlib.result_summary import summarize_csv
-from seqlib.rna_neighbors import neighbors
-from seqlib.structured_readers import strict_json
-from seqlib.transcript_regions import transcript_regions
-from seqlib.stockholm import annotated_matches
-from seqlib.sequence_patterns import load_patterns
-from seqlib.sequence_readers import read_sequences, discover_sequences, SEQUENCE_FORMATS
-from seqlib.streaming_matcher import match_large_file
-from seqlib.result_summary import integer
-from seqlib.sequence_analysis import nucleotide_features, marker_clues, fold_rna, translate_nucleotide
-from seqlib.sequence_preprocess import preprocess, export_records
-from seqlib.protein_ionization import ionization
-from seqlib.structure_tools import parse_structure, geometry, structure_graph
-from seqlib.vacuum_model import vacuum_evaluate
-from seqlib.vacuum_validation import verify_vacuum_structure
-from seqlib.vacuum_reference import (isolated_pair_reference, bracketed_pair_minimum,
+from ssislib.alignment import align_records
+from ssislib.ambiguity_candidates import MODES, generate_candidates, select_representatives
+from ssislib.anchor_matcher import find_matches, normalize_sequence
+from ssislib.result_summary import summarize_csv
+from ssislib.rna_neighbors import neighbors
+from ssislib.structured_readers import strict_json
+from ssislib.transcript_regions import transcript_regions
+from ssislib.stockholm import annotated_matches
+from ssislib.sequence_patterns import load_patterns
+from ssislib.sequence_readers import read_sequences, discover_sequences, SEQUENCE_FORMATS
+from ssislib.streaming_matcher import match_large_file
+from ssislib.result_summary import integer
+from ssislib.sequence_analysis import nucleotide_features, marker_clues, fold_rna, translate_nucleotide
+from ssislib.sequence_preprocess import preprocess, export_records
+from ssislib.protein_ionization import ionization
+from ssislib.structure_tools import parse_structure, geometry, structure_graph
+from ssislib.vacuum_model import vacuum_evaluate
+from ssislib.vacuum_validation import verify_vacuum_structure
+from ssislib.vacuum_reference import (isolated_pair_reference, bracketed_pair_minimum,
                                      isolated_pair_energy_bounds)
-from seqlib.acquisition import Client
-from seqlib.jev_adapter import JevClassifier
-from seqlib.sequence_router import route_item
-from seqlib.wave import sample_wave
+from ssislib.acquisition import Client
+from ssislib.jev_adapter import JevClassifier
+from ssislib.sequence_router import route_item
+from ssislib.wave import sample_wave
 
 
 def dump(value, indent=None):
@@ -557,7 +557,7 @@ def run_preprocess(args):
 
 
 def run_protein_forcefield(args):
-    from seqlib.protein_forcefield import compile_protein_forcefield, evaluate_parameterized_protein
+    from ssislib.protein_forcefield import compile_protein_forcefield, evaluate_parameterized_protein
     def read(path):
         with open(path, encoding='utf-8') as handle:
             raw=handle.read(16*1024*1024+1)
@@ -637,21 +637,21 @@ def run_pair_reference(args):
 
 
 def run_dna_helix(args):
-    from seqlib.ideal_dna import ideal_dna_helix
+    from ssislib.ideal_dna import ideal_dna_helix
     return dump(ideal_dna_helix(args.sequence, radius_angstrom=args.radius_angstrom,
                                rise_angstrom=args.rise_angstrom,
                                bases_per_turn=args.bases_per_turn)), 0
 
 
 def run_protein_backbone(args):
-    from seqlib.ideal_protein import ideal_protein_backbone, read_protein_fasta
+    from ssislib.ideal_protein import ideal_protein_backbone, read_protein_fasta
     sequence = args.sequence if args.sequence is not None else read_protein_fasta(args.fasta)
     return dump(ideal_protein_backbone(sequence,phi_deg=args.phi,psi_deg=args.psi,
                                      omega_deg=args.omega)), 0
 
 
 def run_protein_templates(args):
-    from seqlib.protein_templates import acquire_template_bank, local_template_bank
+    from ssislib.protein_templates import acquire_template_bank, local_template_bank
     if args.ccd_dir:
         if args.offline:
             raise ValueError('--offline requires --fetch')
@@ -667,8 +667,8 @@ def run_protein_templates(args):
 
 
 def run_protein_heavy(args):
-    from seqlib.ideal_protein import read_protein_fasta
-    from seqlib.protein_templates import ideal_protein_heavy, read_template_bank
+    from ssislib.ideal_protein import read_protein_fasta
+    from ssislib.protein_templates import ideal_protein_heavy, read_template_bank
     sequence=args.sequence if args.sequence is not None else read_protein_fasta(args.fasta)
     return dump(ideal_protein_heavy(sequence,read_template_bank(args.templates),
                                   phi_deg=args.phi,psi_deg=args.psi,omega_deg=args.omega,

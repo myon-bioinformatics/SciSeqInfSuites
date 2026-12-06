@@ -2,13 +2,13 @@
 import json, subprocess, sys, tempfile, unittest
 from pathlib import Path; from unittest.mock import patch
 
-from seqlib.sequence_readers import discover_sequences
+from ssislib.sequence_readers import discover_sequences
 
 ROOT = Path(__file__).resolve().parents[1]
 
 
 
-from seqlib import load_vendored
+from ssislib import load_vendored
 
 
 run_cli = load_vendored("ssis_cli_args", "vendor/cli_args.py").run_cli
@@ -117,5 +117,5 @@ class SequenceDiscoveryTests(unittest.TestCase):
         def failed(root, **options):
             options['onerror'](PermissionError('denied'))
             return iter(())
-        with patch('seqlib.sequence_readers.os.walk', failed), self.assertRaises(PermissionError):
+        with patch('ssislib.sequence_readers.os.walk', failed), self.assertRaises(PermissionError):
             discover_sequences(self.root)

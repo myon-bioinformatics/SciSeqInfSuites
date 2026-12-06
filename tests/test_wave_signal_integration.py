@@ -7,8 +7,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from seqlib import signal
-from seqlib.wave import sample_wave
+from ssislib import signal
+from ssislib.wave import sample_wave
 
 
 class WaveSignalIntegration(unittest.TestCase):
@@ -30,7 +30,7 @@ class WaveSignalIntegration(unittest.TestCase):
             self.assertEqual(wav["rate"], rate)
             self.assertEqual(len(wav["samples"][0]), 5120)
             self.assertLessEqual(max(abs(a-b) for a,b in zip(wav["samples"][0], samples[0])), 1/32768)
-            result = subprocess.run([sys.executable, "-S", "-m", "seqlib.signal", "wav-info", str(path)],
+            result = subprocess.run([sys.executable, "-S", "-m", "ssislib.signal", "wav-info", str(path)],
                                     cwd=Path(__file__).resolve().parents[1],
                                     capture_output=True, text=True, check=True)
             self.assertEqual(json.loads(result.stdout)["frames"], 5120)

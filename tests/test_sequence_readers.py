@@ -1,9 +1,9 @@
 import bz2, gzip, io, json, lzma, tempfile, unittest
 from dataclasses import asdict, FrozenInstanceError; from pathlib import Path
 
-from seqlib.anchor_matcher import find_matches
-from seqlib.sequence_readers import read_sequences, SequenceReadError
-from seqlib.sequence_records import SCHEMA
+from ssislib.anchor_matcher import find_matches
+from ssislib.sequence_readers import read_sequences, SequenceReadError
+from ssislib.sequence_records import SCHEMA
 
 
 class NonSeek(io.StringIO):

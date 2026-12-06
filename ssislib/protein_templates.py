@@ -10,10 +10,10 @@ from pathlib import Path
 import re
 from types import MappingProxyType
 
-from seqlib.ideal_protein import ideal_protein_backbone
-from seqlib.protein.residues import CANONICAL, RESIDUES
-from seqlib.structure_tools import _cif_rows
-from seqlib.structured_readers import strict_json
+from ssislib.ideal_protein import ideal_protein_backbone
+from ssislib.protein.residues import CANONICAL, RESIDUES
+from ssislib.structure_tools import _cif_rows
+from ssislib.structured_readers import strict_json
 
 # Standard residue heavy-atom connectivity excluding terminal OXT.
 # The CCD must match this topology; no bond order or coordinates are guessed.
@@ -183,7 +183,7 @@ def local_template_bank(directory):
 
 def acquire_template_bank(*,cache,offline=False,transport=None):
     """Explicit one-time CCD acquisition through existing SSIS Client/CCCC."""
-    from seqlib.acquisition import Client
+    from ssislib.acquisition import Client
     if cache is None:
         raise ValueError('CCD acquisition requires an explicit byte cache')
     def unavailable(*args,**kwargs):

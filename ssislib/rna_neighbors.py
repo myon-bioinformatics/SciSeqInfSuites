@@ -2,8 +2,8 @@
 from collections import defaultdict
 import math
 
-from seqlib.result_summary import integer
-from seqlib.stockholm import read_stockholm
+from ssislib.result_summary import integer
+from ssislib.stockholm import read_stockholm
 
 
 def _partners(track):

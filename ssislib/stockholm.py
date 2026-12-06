@@ -1,7 +1,7 @@
 """Read one Stockholm alignment and locate anchor hits against a column annotation."""
 from collections import defaultdict
 
-from seqlib.anchor_matcher import find_matches
+from ssislib.anchor_matcher import find_matches
 
 
 def read_stockholm(handle):

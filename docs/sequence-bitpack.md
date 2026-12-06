@@ -3,13 +3,13 @@
 SSIS owns **domain-specific** sequence representation; it does not
 need to reimplement a text alphabet codec or a compression engine.
 
-Use `seqlib.sequence_bitpack.pack_sequence(sequence, kind)` and
+Use `ssislib.sequence_bitpack.pack_sequence(sequence, kind)` and
 `unpack_sequence(packed, expected_kind=...)` for exact reversible data.
 `kind` is one of `dna`, `rna` and `protein`.
 This is a *raw plain sequence*, **not a FASTA header** or PDB model:
 
 ~~~python
-from seqlib.sequence_bitpack import pack_sequence, unpack_sequence
+from ssislib.sequence_bitpack import pack_sequence, unpack_sequence
 
 packed = pack_sequence("ACGT" * 250, "dna")
 assert len(packed) == 263   # 13-byte wire header + 250 packed bytes

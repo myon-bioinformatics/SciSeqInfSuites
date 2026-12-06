@@ -5,8 +5,8 @@ Load a fixed pre-change reference using git; compare complete outputs before tim
 import argparse, json, random, subprocess, sys, types
 from pathlib import Path
 
-from seqlib import anchor_matcher
-from seqlib import streaming_matcher
+from ssislib import anchor_matcher
+from ssislib import streaming_matcher
 from tools.benchmark_evaluation import environment, measure_sample, planned_order, summarize_comparison
 
 BASELINE = '5ab1885919c52c46a255c7944ef475ae8061c46d'
@@ -17,9 +17,9 @@ def reference(name, anchor_reference=None):
     module.__file__ = name + '.py'
     sys.modules[module.__name__] = module
     code = subprocess.check_output(['git', 'show', BASELINE + ':' + name + '.py'])
-    # The pre-change code imports flat top-level modules; alias the seqlib.* ones under those names meanwhile.
+    # The pre-change code imports flat top-level modules; alias the ssislib.* ones under those names meanwhile.
     missing = object()
-    aliases = {key.split('.', 1)[1]: value for key, value in sys.modules.items() if key.startswith('seqlib.')}
+    aliases = {key.split('.', 1)[1]: value for key, value in sys.modules.items() if key.startswith('ssislib.')}
     if name == 'streaming_matcher':
         # Streaming imports must resolve to the reference anchor module.
         aliases['anchor_matcher'] = anchor_reference

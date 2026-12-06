@@ -3,7 +3,7 @@ on:
   pull_request:
     paths:
       - "*.py"
-      - "seqlib/**"
+      - "ssislib/**"
       - "examples/service/**"
       - ".dockerignore"
       - ".github/workflows/service-container.yml"
@@ -12,7 +12,7 @@ on:
     branches: [main]
     paths:
       - "*.py"
-      - "seqlib/**"
+      - "ssislib/**"
       - "examples/service/**"
       - ".dockerignore"
       - ".github/workflows/service-container.yml"

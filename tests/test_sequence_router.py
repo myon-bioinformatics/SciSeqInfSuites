@@ -1,7 +1,7 @@
-"""Routing boundary (seqlib/sequence_router.py) and its optional Jev classifier (seqlib/jev_adapter.py)."""
+"""Routing boundary (ssislib/sequence_router.py) and its optional Jev classifier (ssislib/jev_adapter.py)."""
 import json, unittest
-from seqlib.jev_adapter import JevClassifier
-from seqlib.sequence_router import route_item
+from ssislib.jev_adapter import JevClassifier
+from ssislib.sequence_router import route_item
 
 
 class RouterTests(unittest.TestCase):

@@ -10,7 +10,7 @@ from pathlib import Path
 import unittest
 
 
-from seqlib import load_vendored
+from ssislib import load_vendored
 
 
 fleet = load_vendored("ssis_fleet_check", "vendor/fleet_check.py")

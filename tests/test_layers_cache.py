@@ -2,7 +2,7 @@
 import ast, importlib.util, sys, tempfile, unittest
 from pathlib import Path
 
-from seqlib import load_vendored
+from ssislib import load_vendored
 
 
 run_cli = load_vendored("ssis_cli_args", "vendor/cli_args.py").run_cli

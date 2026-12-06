@@ -11,11 +11,11 @@ import sys
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parents[1]))
-from seqlib.alignment import align_records
-from seqlib.stockholm import read_stockholm
+from ssislib.alignment import align_records
+from ssislib.stockholm import read_stockholm
 
 
-from seqlib import load_vendored
+from ssislib import load_vendored
 
 
 classification_metrics = load_vendored("ssis_pythdragoras", "vendor/pythdragoras.py").classification_metrics

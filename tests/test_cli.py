@@ -3,7 +3,7 @@ subcommands (match, candidates, analysis, preprocess) and fetch with offline I/O
 import hashlib, io, json, pathlib, subprocess, sys, tempfile, unittest
 from contextlib import redirect_stderr, redirect_stdout; from pathlib import Path; from unittest.mock import Mock, patch
 
-from seqlib.acquisition import Client
+from ssislib.acquisition import Client
 from ssis import main
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
@@ -326,7 +326,7 @@ class SequenceCommandsCliTests(unittest.TestCase):
             self.assertEqual(run(*args, *extra, stdin=sample)[0], 2)
 
     def test_jev_review_reranks_shortlist_and_retains_uncertain_hits(self):
-        from seqlib.jev_adapter import JevClassifier
+        from ssislib.jev_adapter import JevClassifier
         from ssis import _build_parser
         payloads = []
         answers = iter([('no', .99), ('yes', .6), None, ('unknown', .95), ('yes', .85), ('yes', .98)])
@@ -346,7 +346,7 @@ class SequenceCommandsCliTests(unittest.TestCase):
                                                '--top', '6', '--jev-model', 'test', '--objective', 'review',
                                                '--min-confidence', '0.8'])
             classifier = JevClassifier(model='test', transport=transport)
-            with patch('seqlib.sequence_commands.JevClassifier', return_value=classifier):
+            with patch('ssislib.sequence_commands.JevClassifier', return_value=classifier):
                 output, code = args.handler(args)
         self.assertEqual(code, 0)
         rows = json.loads(output)['results']
@@ -399,7 +399,7 @@ class FetchCliTests(unittest.TestCase):
         buffer = io.BytesIO()
         stdout = io.TextIOWrapper(buffer, encoding='utf-8')
         stderr = io.StringIO()
-        with patch('seqlib.sequence_commands.Client', side_effect=client), \
+        with patch('ssislib.sequence_commands.Client', side_effect=client), \
                 redirect_stdout(stdout), redirect_stderr(stderr):
             try:
                 code = main(['fetch', *args])
@@ -506,7 +506,7 @@ class FetchCliTests(unittest.TestCase):
 class TestWave(unittest.TestCase):
     def test_analytic_quarter_cycles_and_superposition(self):
         import math
-        from seqlib.wave import sample_wave
+        from ssislib.wave import sample_wave
 
         components = [{"frequency_hz": 1, "amplitude": 2},
                       {"frequency_hz": 0, "amplitude": 3, "phase_rad": math.pi / 2}]
@@ -520,7 +520,7 @@ class TestWave(unittest.TestCase):
 
     def test_phase_frequency_and_offset(self):
         import math
-        from seqlib.wave import sample_wave
+        from ssislib.wave import sample_wave
 
         terms = [{"frequency_hz": 3, "amplitude": -0.5, "phase_rad": 0.1},
                  {"frequency_hz": 7, "amplitude": 1.5, "phase_rad": -0.2}]
@@ -532,7 +532,7 @@ class TestWave(unittest.TestCase):
             self.assertAlmostEqual(actual, expected, places=12)
 
     def test_invalid_and_bounded_input(self):
-        from seqlib.wave import sample_wave
+        from ssislib.wave import sample_wave
         good = {"frequency_hz": 1, "amplitude": 2}
         cases = [
             ([], 4, 4, 0), ([good], 0, 4, 0), ([good], True, 4, 0),
@@ -553,7 +553,7 @@ class TestWave(unittest.TestCase):
                     sample_wave(terms, sample_rate_hz=rate, samples=samples, offset=offset)
 
     def test_cli_matches_api_and_rejects_nyquist(self):
-        from seqlib.wave import sample_wave
+        from ssislib.wave import sample_wave
 
         args = ("wave", "--sample-rate", "8", "--samples", "8",
                 "--component", "1", "2", "0", "--component", "2", "3", "0.5",

@@ -1,7 +1,7 @@
-"""Preprocessing with transform receipts and record export (seqlib/sequence_preprocess.py)."""
+"""Preprocessing with transform receipts and record export (ssislib/sequence_preprocess.py)."""
 import io, unittest
-from seqlib.sequence_preprocess import preprocess, export_records
-from seqlib.sequence_readers import read_sequences
+from ssislib.sequence_preprocess import preprocess, export_records
+from ssislib.sequence_readers import read_sequences
 
 
 class PreprocessTests(unittest.TestCase):

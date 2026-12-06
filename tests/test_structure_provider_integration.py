@@ -4,7 +4,7 @@ from pathlib import Path
 import sys
 import unittest
 
-from seqlib import load_vendored
+from ssislib import load_vendored
 
 _cli = load_vendored("ssis_cli_args", "vendor/cli_args.py")
 

@@ -1,4 +1,4 @@
-"""Spectrum and filter helpers in seqlib/signal.py (stdlib only; collected by pytest too).
+"""Spectrum and filter helpers in ssislib/signal.py (stdlib only; collected by pytest too).
 
     python3 -S -m unittest tests/test_audio_spectrum.py
 """
@@ -9,7 +9,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-from seqlib import signal  # noqa: E402
+from ssislib import signal  # noqa: E402
 
 
 RATE = 8000
@@ -436,7 +436,7 @@ class AudioSpectrumTests(unittest.TestCase):
 
     def test_new_functions_do_not_call_log_scale(self):
 
-        source = (ROOT / "seqlib" / "signal.py").read_text(encoding="utf-8")
+        source = (ROOT / "ssislib" / "signal.py").read_text(encoding="utf-8")
         start = source.index("def _is_power_of_two")
         end = source.index("def main(argv=None):")
         self.assertNotIn("log_scale", source[start:end])
