@@ -92,6 +92,16 @@ class CompiledVacuumTests(unittest.TestCase):
         measurements = benchmark(n=10, iterations=6)
         self.assertTrue(measurements["exact_reports_equal"])
         self.assertTrue(measurements["exact_gradients_equal"])
+        self.assertEqual(len({tuple(row["order"]) for row in measurements["samples"]}), 6)
+        self.assertEqual(len(measurements["samples"]), 6)
+        for name in ("report_comparison", "objective_comparison"):
+            report = measurements[name]
+            self.assertEqual(report["paired"]["matched_pairs"], 6)
+            order = report["by_baseline_precedes_candidate"]
+            self.assertEqual(order["given_true"]["total"], 3)
+            self.assertEqual(order["given_false"]["total"], 3)
+            self.assertEqual(order["unknown_condition"], 0)
+        self.assertEqual(measurements["objective_scope"], "energy_and_gradient_only_not_full_report")
         self.assertGreater(measurements["prepare_ms"], 0)
         for name in ("canonical_report_median_ms", "prepared_report_median_ms",
                      "prepared_objective_median_ms"):

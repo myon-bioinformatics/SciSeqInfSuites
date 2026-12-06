@@ -31,6 +31,13 @@ class FleetTests(unittest.TestCase):
             "vendor/myon-bioinformatics-LICENSE": (fleet.PARENT, "LICENSE"),
             "vendor/cli_args.py": ("myon-bioinformatics/cli_args", "cli_args.py"),
             "vendor/cli_args-LICENSE": ("myon-bioinformatics/cli_args", "LICENSE"),
+            "vendor/sakanalytics.py": ("myon-bioinformatics/SakAnalytics", "sakanalytics.py"),
+            "vendor/sakanalytics-LICENSE": ("myon-bioinformatics/SakAnalytics", "LICENSE"),
+            "vendor/yourself.py": ("myon-bioinformatics/yourself", "yourself.py"),
+            "vendor/yourself-LICENSE": ("myon-bioinformatics/yourself", "LICENSE"),
+            "vendor/pyth_conditions.py": ("myon-bioinformatics/PythDRagoras", "pythlib/conditions.py"),
+            "vendor/pythdragoras.py": ("myon-bioinformatics/PythDRagoras", "pythdragoras.py"),
+            "vendor/pythdragoras-LICENSE": ("myon-bioinformatics/PythDRagoras", "LICENSE"),
         })
         for name in ("vendor/xprobe.py", "vendor/xprobe_pytest.py", "vendor/xprobe-LICENSE"):
             self.assertEqual(rows[name]["ref"], rows[name]["commit"])
