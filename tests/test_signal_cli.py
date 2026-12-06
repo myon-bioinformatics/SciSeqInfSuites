@@ -17,7 +17,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-from seqlib import signal  # noqa: E402
+from ssislib import signal  # noqa: E402
 
 
 RATE = 10
@@ -113,7 +113,7 @@ class AudioCliTests(unittest.TestCase):
         self.addCleanup(self.temp.cleanup)
         target = Path(self.temp.name) / "tool"
         target.mkdir()
-        shutil.copy2(ROOT / "seqlib" / "signal.py", target / "signal.py")
+        shutil.copy2(ROOT / "ssislib" / "signal.py", target / "signal.py")
         self.script = target / "signal.py"
         self.dir = Path(self.temp.name)
 

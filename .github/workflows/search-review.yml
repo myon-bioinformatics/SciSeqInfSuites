@@ -4,7 +4,7 @@ on:
     paths:
       - experiments/search_review/**
       - tests/fixtures/tRNA5.sto
-      - seqlib/stockholm.py
+      - ssislib/stockholm.py
       - .github/workflows/search-review.yml
       - scripts/ci_checks.py
 permissions:

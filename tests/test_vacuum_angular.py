@@ -4,10 +4,10 @@ from dataclasses import replace
 import math
 import unittest
 
-from seqlib.structure_tools import Atom
-from seqlib.vacuum_model import vacuum_evaluate
-from seqlib.vacuum_problem import prepare_vacuum
-from seqlib.vacuum_validation import verify_vacuum_gradient
+from ssislib.structure_tools import Atom
+from ssislib.vacuum_model import vacuum_evaluate
+from ssislib.vacuum_problem import prepare_vacuum
+from ssislib.vacuum_validation import verify_vacuum_gradient
 
 
 def fixture():

@@ -1,8 +1,8 @@
 """CCD parsing and strict standard topology, independent of optional providers."""
 import math
 import unittest
-from seqlib.protein_templates import parse_ccd_template, residue_topology, build_template_bank
-from seqlib.protein.residues import CANONICAL, RESIDUES
+from ssislib.protein_templates import parse_ccd_template, residue_topology, build_template_bank
+from ssislib.protein.residues import CANONICAL, RESIDUES
 
 # Reduced CCD ALA data: ideal fields and heavy connectivity only.
 # Reference https://files.rcsb.org/ligands/view/ALA.cif

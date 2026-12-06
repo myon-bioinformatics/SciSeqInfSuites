@@ -16,7 +16,7 @@ all existing protein golden files and historical batch inputs/outputs are retain
 | Former #7 | `rna-fold`, `fold_rna` | bounded Nussinov maximum-pair baseline, deterministic dot-bracket and loop descriptions |
 | Former #8 | `preprocess`, `export_records` | filtering, names, deduplication and transform receipts; FASTA/JSONL/MEGA |
 | Former #9 | `structure`, `Client.structure` | bounded coordinate subsets, spatial-bin contacts; RCSB acquisition / MMDB lookup link |
-| #2 Phases 5–6 | `seqlib/sequence_service.py`, `examples/service` | HTTP/webhook call endpoint, MCP stdio, Docker Compose build and loopback HTTP smoke |
+| #2 Phases 5–6 | `ssislib/sequence_service.py`, `examples/service` | HTTP/webhook call endpoint, MCP stdio, Docker Compose build and loopback HTTP smoke |
 | #2 Phase 7 / former #10 | `sequence_router`, `jev_adapter`, offline orchestration example | deterministic-first routing, official Jev Choice wire contract, explicit thresholds, failure fallback |
 | #29 | `summarize-hits`, `compare --window ... --summary` | bounded S3 output with counts, provenance and source-row references |
 | #30 | `candidates`, `select_representatives` | pairwise is a **separate fifth mode**; representative selection is an independent opt-in |

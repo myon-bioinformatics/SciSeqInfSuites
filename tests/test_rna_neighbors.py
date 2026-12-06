@@ -5,8 +5,8 @@ import subprocess
 import sys
 import unittest
 
-from seqlib.rna_neighbors import neighbors
-from seqlib.structure_tools import parse_structure
+from ssislib.rna_neighbors import neighbors
+from ssislib.structure_tools import parse_structure
 
 FIX = Path(__file__).parent / 'fixtures'
 

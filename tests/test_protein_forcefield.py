@@ -2,8 +2,8 @@
 import copy
 import math
 import unittest
-from seqlib.protein_forcefield import compile_protein_forcefield, evaluate_parameterized_protein
-from seqlib.vacuum_model import K_COULOMB
+from ssislib.protein_forcefield import compile_protein_forcefield, evaluate_parameterized_protein
+from ssislib.vacuum_model import K_COULOMB
 
 
 def fixture():

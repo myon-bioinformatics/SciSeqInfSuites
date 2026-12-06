@@ -13,7 +13,7 @@ import struct
 from time import perf_counter
 
 from structure_report import acquire_pdb, build_report, observed_structure_graph
-from seqlib.structure_cache import load_structure_record
+from ssislib.structure_cache import load_structure_record
 
 
 def _require(condition, message):
@@ -163,7 +163,7 @@ def verify_saved_structure(directory, *, expected_source_sha256):
     from cacherecycle import BinaryCache
     from talkcompress import pack_numeric_rows, unpack_numeric_rows, unpack_integer_rows
     from pythlib.coordinate_frames import restore_coordinate_frame
-    from seqlib.structured_readers import strict_json
+    from ssislib.structured_readers import strict_json
 
     root = Path(directory)
 

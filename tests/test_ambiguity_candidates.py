@@ -1,8 +1,8 @@
 import re, unittest
 from itertools import combinations, product
 
-from seqlib.ambiguity_candidates import generate_candidates, select_representatives, exact_hit_matrix
-from seqlib.anchor_matcher import _BASES
+from ssislib.ambiguity_candidates import generate_candidates, select_representatives, exact_hit_matrix
+from ssislib.anchor_matcher import _BASES
 
 
 class CandidateTests(unittest.TestCase):

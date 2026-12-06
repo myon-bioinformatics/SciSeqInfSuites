@@ -8,9 +8,9 @@ import sys
 import tempfile
 import unittest
 
-from seqlib.structure_tools import Atom
-from seqlib.vacuum_model import K_COULOMB, vacuum_evaluate
-from seqlib.vacuum_reference import (isolated_pair_reference, bracketed_pair_minimum,
+from ssislib.structure_tools import Atom
+from ssislib.vacuum_model import K_COULOMB, vacuum_evaluate
+from ssislib.vacuum_reference import (isolated_pair_reference, bracketed_pair_minimum,
                                      isolated_pair_energy_bounds)
 
 ROOT = Path(__file__).resolve().parents[1]

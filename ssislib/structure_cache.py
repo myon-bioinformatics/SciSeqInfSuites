@@ -8,8 +8,8 @@ from hashlib import sha256
 import json
 import re
 
-from seqlib.structure_tools import Atom, parse_structure, structure_observations
-from seqlib.structured_readers import strict_json
+from ssislib.structure_tools import Atom, parse_structure, structure_observations
+from ssislib.structured_readers import strict_json
 
 _SCHEMA = 'ssis-parsed-structure/1'
 _ATOM_FIELDS = {'id', 'name', 'element', 'residue', 'chain', 'residue_id',

@@ -1,13 +1,13 @@
 # Anchor/gap matcher — Phase 1
 
-`seqlib/anchor_matcher.py` is one stdlib-only importable module. It does not read files,
+`ssislib/anchor_matcher.py` is one stdlib-only importable module. It does not read files,
 configuration or the network at import time. The obsolete batch launcher is retired.
 CLI, readers and TSD clue presets now live in sibling adapters; see
 [roadmap-tools.md](roadmap-tools.md). The core contract below is unchanged.
 
 ```python
 import json
-from seqlib.anchor_matcher import find_matches
+from ssislib.anchor_matcher import find_matches
 
 report = find_matches("a c\nN t g", "AC", "TG", min_gap=1)
 assert report["matches"][0]["middle"] == "N"

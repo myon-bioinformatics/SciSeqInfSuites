@@ -47,8 +47,18 @@ class ServiceDistributionTests(unittest.TestCase):
             self.assertEqual(json.loads(run.stdout), {"jsonrpc": "2.0", "id": 2, "result": {}})
             self.assertEqual(run.stderr, "")
 
+    def test_only_canonical_ssislib_package_exists(self):
+        self.assertTrue((ROOT / "ssislib" / "__init__.py").is_file())
+        legacy = "seq" + "lib"
+        self.assertFalse((ROOT / legacy).exists())
+        run = run_cli("-c", "import importlib.util, sys, ssislib; "
+                      "assert importlib.util.find_spec(" + repr(legacy) + ") is None; "
+                      "assert " + repr(legacy) + " not in sys.modules",
+                      python_options=("-S",), cwd=ROOT, timeout=20)
+        self.assertEqual(run.returncode, 0, run.stderr)
+
     def test_helper_package_imports_without_root_aliases(self):
-        modules = sorted(path.stem for path in (ROOT / 'seqlib').glob('*.py')
+        modules = sorted(path.stem for path in (ROOT / 'ssislib').glob('*.py')
                          if path.stem != '__init__')
         # Keep the existing helper package coverage without freezing the module count.
         self.assertGreaterEqual(len(modules), 22)
@@ -56,7 +66,7 @@ class ServiceDistributionTests(unittest.TestCase):
         self.assertIn('sequence_service', modules)
         self.assertEqual({path.name for path in ROOT.glob('*.py')}, {'ssis.py'})
         code = 'import importlib\n' + '\n'.join(
-            'importlib.import_module(' + repr('seqlib.' + name) + ')'
+            'importlib.import_module(' + repr('ssislib.' + name) + ')'
             for name in modules)
         run = run_cli("-c", code, python_options=("-S",), cwd=ROOT, timeout=20)
         self.assertEqual(run.returncode, 0, run.stderr)
@@ -76,7 +86,7 @@ class ServiceDistributionTests(unittest.TestCase):
 
     def test_service_is_routed_only_by_public_entry(self):
         import ssis
-        from seqlib import sequence_service
+        from ssislib import sequence_service
         with patch.object(sequence_service, "serve") as serve:
             self.assertEqual(ssis.main(["service", "http", "--host", "127.0.0.1", "--port", "9876"]), 0)
             serve.assert_called_once_with("http", host="127.0.0.1", port=9876)
@@ -95,7 +105,7 @@ class ServiceDistributionTests(unittest.TestCase):
         self.assertEqual(invalid.returncode, 2)
         self.assertEqual(invalid.stdout, "")
         # Ordinary commands must not import HTTP/stdio service implementation.
-        run = run_cli("-c", "import sys, ssis; ssis._build_parser(); assert 'seqlib.sequence_service' not in sys.modules",
+        run = run_cli("-c", "import sys, ssis; ssis._build_parser(); assert 'ssislib.sequence_service' not in sys.modules",
                       python_options=("-S",), cwd=ROOT, timeout=20)
         self.assertEqual(run.returncode, 0, run.stderr)
 

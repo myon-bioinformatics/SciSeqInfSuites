@@ -12,7 +12,7 @@ on:
       - "docs/brand/**"
       - ".github/workflows/pages.yml"
       - "ssis.py"
-      - "seqlib/**"
+      - "ssislib/**"
       - "vendor/cli_args.py"
   pull_request:
     paths:
@@ -21,7 +21,7 @@ on:
       - "docs/brand/**"
       - ".github/workflows/pages.yml"
       - "ssis.py"
-      - "seqlib/**"
+      - "ssislib/**"
       - "vendor/cli_args.py"
   schedule:
     - cron: "16 18 * * 1"   # Weekly: rebuild the guide with the renderer and brand asset revisions pinned by the shared Pages workflow.

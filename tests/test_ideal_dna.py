@@ -6,7 +6,7 @@ import subprocess
 import sys
 import unittest
 
-from seqlib.ideal_dna import ideal_dna_helix
+from ssislib.ideal_dna import ideal_dna_helix
 
 
 class IdealDNAHelixTests(unittest.TestCase):

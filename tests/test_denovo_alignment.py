@@ -7,8 +7,8 @@ import subprocess
 import sys
 import unittest
 
-from seqlib.alignment import align_records
-from seqlib.stockholm import annotated_matches, read_stockholm
+from ssislib.alignment import align_records
+from ssislib.stockholm import annotated_matches, read_stockholm
 
 ROOT = Path(__file__).resolve().parents[1]
 

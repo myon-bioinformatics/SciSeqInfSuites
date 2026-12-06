@@ -2,9 +2,9 @@
 import hashlib, math
 from collections import Counter; from itertools import product
 
-from seqlib.anchor_matcher import normalize_sequence, _BASES, _COMPLEMENT
-from seqlib.comparison import compare_aligned, _alphabet_tables
-from seqlib.result_summary import integer
+from ssislib.anchor_matcher import normalize_sequence, _BASES, _COMPLEMENT
+from ssislib.comparison import compare_aligned, _alphabet_tables
+from ssislib.result_summary import integer
 
 _CODON_TABLE = {
     'TTT': 'F', 'TTC': 'F', 'TTA': 'L', 'TTG': 'L',

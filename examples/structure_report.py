@@ -11,8 +11,8 @@ from html import escape
 import json
 from pathlib import Path
 
-from seqlib.structure_tools import structure_graph, structure_backbone_paths
-from seqlib.structure_cache import load_structure_record
+from ssislib.structure_tools import structure_graph, structure_backbone_paths
+from ssislib.structure_cache import load_structure_record
 
 
 def coordinate_preview(ids, positions, *, step, basis="identity", rank=None,
@@ -80,7 +80,7 @@ def _dna_figure(model, positions, *, approximate=False):
 
 
 def build_dna_report(sequence, *, preview_options=None):
-    from seqlib.ideal_dna import ideal_dna_helix
+    from ssislib.ideal_dna import ideal_dna_helix
     from ascii_artist import render_table
     from pysaiyanweboo import plotly_figure, remote_scripts, render_document
 
@@ -189,13 +189,13 @@ def protein_schematic_figure(model, *, start=1, count=None):
 
 def build_protein_report(sequence, *, preview_options=None, littlebit_rank=None,
                          littlebit_max_error=None, ccd_bank=None):
-    from seqlib.ideal_protein import ideal_protein_backbone
+    from ssislib.ideal_protein import ideal_protein_backbone
     from ascii_artist import render_table
     from pysaiyanweboo import plotly_figure, remote_scripts, render_document
     if ccd_bank is None:
         model=ideal_protein_backbone(sequence)
     else:
-        from seqlib.protein_templates import ideal_protein_heavy
+        from ssislib.protein_templates import ideal_protein_heavy
         model=ideal_protein_heavy(sequence,ccd_bank)
     heavy=ccd_bank is not None
     figure=_protein_figure(model,model['positions'])
@@ -284,7 +284,7 @@ def build_report(record, *, model=None, parameters=None, allow_partial=False,
     graph, paths = observed_structure_graph(structure, observations, model=model)
     evaluation = None
     if parameters is not None:
-        from seqlib.vacuum_model import vacuum_evaluate
+        from ssislib.vacuum_model import vacuum_evaluate
         if observations['zero_occupancy_atoms'] or observations['unknown_occupancy_atoms']:
             raise ValueError('resolve zero/unknown occupancy before vacuum evaluation')
         if observations['declarations'] and not allow_partial:
@@ -358,7 +358,7 @@ def build_report(record, *, model=None, parameters=None, allow_partial=False,
 
 
 def acquire_pdb(identifier, cache, *, offline=False, format='cif'):
-    from seqlib.acquisition import Client
+    from ssislib.acquisition import Client
     def unavailable(*args, **kwargs):
         raise ValueError('offline structure cache miss')
     client = Client(cache=cache, **({'transport': unavailable} if offline else {}))
@@ -407,15 +407,15 @@ def main():
     if protein_requested:
         if args.parameters or args.allow_partial or args.model or (args.offline and not args.fetch_ccd):
             parser.error('ideal protein is not a parameterized atomic model; offline requires --fetch-ccd')
-        from seqlib.ideal_protein import read_protein_fasta
+        from ssislib.ideal_protein import read_protein_fasta
         sequence=args.protein if args.protein is not None else read_protein_fasta(args.protein_fasta)
         bank=None
         if args.ccd_bank:
-            from seqlib.protein_templates import read_template_bank
+            from ssislib.protein_templates import read_template_bank
             bank=read_template_bank(args.ccd_bank)
         elif args.fetch_ccd:
             from cacherecycle import BinaryCache
-            from seqlib.protein_templates import acquire_template_bank, MAX_CCD_BYTES
+            from ssislib.protein_templates import acquire_template_bank, MAX_CCD_BYTES
             bank=acquire_template_bank(cache=BinaryCache(args.cache/'ccd',max_bytes=MAX_CCD_BYTES),
                                        offline=args.offline)
         graph,figure,table,page,preview=build_protein_report(

@@ -4,7 +4,7 @@ import os, subprocess
 from pathlib import Path
 
 
-from seqlib import load_vendored
+from ssislib import load_vendored
 
 
 pytest_receipt = load_vendored("ssis_xprobe", "vendor/xprobe.py").pytest_receipt
@@ -17,7 +17,7 @@ def test_native_failure_evidence(tmp_path):
     # Keep only the reader -> pytest -> shared-validator integration here.
     # Generic xfail/XPASS/setup/teardown and corrupt receipts are upstream tests.
     suite.write_text('''import io
-from seqlib.sequence_readers import read_sequences
+from ssislib.sequence_readers import read_sequences
 def test_failure():
     record, = read_sequences(io.StringIO(">fixture\\nAC\\n"), format="fasta")
     assert record.sequence == "AG", "private diagnostic"
@@ -26,7 +26,7 @@ def test_failure():
     env = dict(os.environ, PYTHONPATH=str(ROOT), PYTEST_DISABLE_PLUGIN_AUTOLOAD='1')
     env.pop('PYTEST_ADDOPTS', None)
     (tmp_path / "conftest.py").write_text(
-        "from seqlib import load_vendored\n"
+        "from ssislib import load_vendored\n"
         'load_vendored("ssis_xprobe_pytest", "vendor/xprobe_pytest.py")\n'
         'pytest_plugins = ["ssis_xprobe_pytest"]\n',
         encoding="utf-8")

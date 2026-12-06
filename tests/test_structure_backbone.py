@@ -1,7 +1,7 @@
 """Guide paths retain deposited atoms, not invented bonds or coordinates."""
 import unittest
 
-from seqlib.structure_tools import Atom, structure_graph, structure_backbone_paths
+from ssislib.structure_tools import Atom, structure_graph, structure_backbone_paths
 
 
 def atom(identity, chain, residue, number, name, x, altloc='', hetero=False):

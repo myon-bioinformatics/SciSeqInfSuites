@@ -1,4 +1,4 @@
-"""WAV I/O and level helpers in seqlib/signal.py (stdlib only; collected by pytest too).
+"""WAV I/O and level helpers in ssislib/signal.py (stdlib only; collected by pytest too).
 
     python3 -S -m unittest tests/test_audio_io.py
 """
@@ -10,7 +10,7 @@ from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-from seqlib import load_vendored, signal  # noqa: E402
+from ssislib import load_vendored, signal  # noqa: E402
 
 resource_probe = load_vendored("ssis_xprobe", "vendor/xprobe.py").resource_probe
 

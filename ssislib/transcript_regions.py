@@ -2,8 +2,8 @@
 from bisect import bisect_left
 from collections import Counter
 
-from seqlib.anchor_matcher import normalize_sequence, reverse_complement
-from seqlib.result_summary import integer
+from ssislib.anchor_matcher import normalize_sequence, reverse_complement
+from ssislib.result_summary import integer
 
 
 def _dna(text):

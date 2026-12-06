@@ -29,7 +29,7 @@ the selected coordinate model, in input record order. For an illustrative
 For actual molecules, obtain **partial charges, protonation, atom typing,
 equilibrium distances, bonded topology and 1-4 pair scaling** from a
 consistent parameterized force field. The sequence charge proxies in
-seqlib/protein/features.py and seqlib/protein_ionization.py must not be silently
+ssislib/protein/features.py and ssislib/protein_ionization.py must not be silently
 substituted for atom-level force-field charges.
 
 Bond entries have fields:
@@ -98,13 +98,13 @@ figure = graph_figure(view["nodes"], view["edges"], view["values"],
 
 ## Reusable isolated two-site analytic reference
 
-Use `seqlib.vacuum_reference.isolated_pair_reference()` as an **independent
+Use `ssislib.vacuum_reference.isolated_pair_reference()` as an **independent
 closed-form oracle** for an unbonded pair. The oracle accepts exactly two
 site records with `charge_e`, `sigma_nm`, and `epsilon_kj_mol`; it does not
 parse a PDB, invoke the production force kernel, or infer molecular topology.
 
 ~~~python
-from seqlib.vacuum_reference import (
+from ssislib.vacuum_reference import (
     isolated_pair_reference, bracketed_pair_minimum,
 )
 
@@ -160,12 +160,12 @@ models, and angular/torsion/improper force fields. It is independent of
 NagoyAction, DRAgoWing and OnTautoLogy.
 
 ~~~python
-from seqlib.vacuum_validation import (
+from ssislib.vacuum_validation import (
     verify_vacuum_structure,
     verify_vacuum_gradient,
     multibody_radial_reference,
 )
-from seqlib.vacuum_problem import prepare_vacuum
+from ssislib.vacuum_problem import prepare_vacuum
 
 check = verify_vacuum_structure(structure, forcefield)
 assert check["passed"], check
@@ -210,14 +210,14 @@ force oracle, finite-difference formula or scientific tolerances.
 
 ## Optimization-facing prepared problem (stdlib-only)
 
-`seqlib.vacuum_problem.prepare_vacuum()` validates and snapshots the selected
+`ssislib.vacuum_problem.prepare_vacuum()` validates and snapshots the selected
 model and explicit force-field parameters, then exposes conversions between
 Angstrom display coordinates and flat nanometer optimization coordinates.
 Aoi no longer needs to own these chemical units or the sign conversion from
 forces to energy gradients:
 
 ~~~python
-from seqlib.vacuum_problem import prepare_vacuum
+from ssislib.vacuum_problem import prepare_vacuum
 
 problem = prepare_vacuum(structure, parameters, model="1")
 initial_energy = problem.initial_report["energy_kj_mol"]["total"]
@@ -333,3 +333,19 @@ observed proportions and an explicitly exponent-2 descriptive balance.
 Yourself records environment conditions, xprobe measures raw time, and
 PythDRagoras evaluates predicates. SSIS chooses workloads and exactness
 requirements. Counts and descriptive scores do not predict future speed.
+
+
+### Scientific validation: rigid motion
+
+`ssislib.vacuum_validation.verify_vacuum_rigid_motion(problem)` checks a
+prepared isolated vacuum model using three deterministic rigid transformations:
+translation, a proper 90-degree rotation, and cyclic-axis rotation with
+translation. Every reported energy term must remain invariant, and every
+force component must transform covariantly. The report includes the
+transformation, expected and observed components, separate absolute tolerances
+for energy and force, and explicit pass/fail results. Malformed and nonfinite
+reports raise; no missing component is silently accepted. This checks the
+SSIS-specific physical symmetry contract and complements the independent
+radial oracle and numerical gradient checks. These synthetic probes do not
+establish experimental accuracy or validate external fields, periodic
+boundaries, arbitrary rotations, or real molecular parameter quality.

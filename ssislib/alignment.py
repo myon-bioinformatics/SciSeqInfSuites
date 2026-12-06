@@ -1,5 +1,5 @@
 """Global alignment of unaligned nucleotide records, retaining the supplied orientation."""
-from seqlib.comparison import _normalize, _alphabet_tables
+from ssislib.comparison import _normalize, _alphabet_tables
 
 
 def _pair(anchor, sequence):

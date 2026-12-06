@@ -3,8 +3,8 @@ import json
 import unittest
 from dataclasses import replace
 
-from seqlib.structure_tools import Atom
-from seqlib.vacuum_model import K_COULOMB, vacuum_evaluate
+from ssislib.structure_tools import Atom
+from ssislib.vacuum_model import K_COULOMB, vacuum_evaluate
 
 
 def fixture(charges=(1, 1), spacing=10, epsilon=0):

@@ -8,11 +8,11 @@ The custom character map below is a caller-side simulation, not a reader codec.
 import hashlib, io, os, unittest
 from pathlib import Path
 
-from seqlib.comparison import compare_aligned, ComparisonError
-from seqlib.protein_ionization import ionization
-from seqlib.sequence_readers import read_sequences, SequenceReadError
-from seqlib.streaming_matcher import match_chunks
-from seqlib.structure_tools import Atom, parse_structure
+from ssislib.comparison import compare_aligned, ComparisonError
+from ssislib.protein_ionization import ionization
+from ssislib.sequence_readers import read_sequences, SequenceReadError
+from ssislib.streaming_matcher import match_chunks
+from ssislib.structure_tools import Atom, parse_structure
 
 
 # Residue hashes/lengths are recorded independently in tests/fixtures/SOURCE.md.

@@ -2,8 +2,8 @@
 import hashlib, json, re
 from dataclasses import asdict, replace
 
-from seqlib.comparison import _alphabet_tables
-from seqlib.result_summary import integer
+from ssislib.comparison import _alphabet_tables
+from ssislib.result_summary import integer
 
 
 def preprocess(records, *, alphabet='dna', normalize_ut=False, deduplicate='none',

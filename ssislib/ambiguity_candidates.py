@@ -2,8 +2,8 @@
 import hashlib, math, random
 from itertools import combinations, product
 
-from seqlib.anchor_matcher import _BASES, normalize_sequence
-from seqlib.result_summary import integer
+from ssislib.anchor_matcher import _BASES, normalize_sequence
+from ssislib.result_summary import integer
 
 MODES = ('preserve', 'regex', 'exhaustive', 'sample', 'pairwise')
 

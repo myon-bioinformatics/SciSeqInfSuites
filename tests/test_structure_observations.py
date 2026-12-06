@@ -1,6 +1,6 @@
 import hashlib
 import unittest
-from seqlib.structure_tools import parse_structure, structure_observations
+from ssislib.structure_tools import parse_structure, structure_observations
 
 
 class ObservationsTests(unittest.TestCase):

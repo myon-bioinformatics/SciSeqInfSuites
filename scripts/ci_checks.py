@@ -25,7 +25,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
-from seqlib import load_vendored
+from ssislib import load_vendored
 
 _cli = load_vendored("ssis_cli_args", "vendor/cli_args.py")
 

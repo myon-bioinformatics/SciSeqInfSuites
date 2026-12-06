@@ -173,6 +173,6 @@ outside S1/S2.
 ## Implementation contract
 
 The comparison module remains standard-library only. S1 and S2 both live in
-`seqlib/comparison.py`: `compare_aligned()`, `sliding_identity()` and
+`ssislib/comparison.py`: `compare_aligned()`, `sliding_identity()` and
 `render_ascii_diff()` share one aligned-input preparation instead of
 duplicating normalization or validation.

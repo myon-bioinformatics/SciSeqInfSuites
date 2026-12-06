@@ -1,7 +1,7 @@
 """SSIS benchmark protocol and evidence adapter; calculations are vendored."""
 from itertools import permutations
 
-from seqlib import load_vendored
+from ssislib import load_vendored
 
 _sak = load_vendored("ssis_sakanalytics", "vendor/sakanalytics.py")
 _conditions = load_vendored("ssis_pyth_conditions", "vendor/pyth_conditions.py")

@@ -1,10 +1,10 @@
 [
   {"source": "ssis.py", "cli": [[], ["service"]]},
-  {"source": "seqlib/sequence_service.py"},
-  {"source": "seqlib/sequence_records.py"},
-  {"source": "seqlib/sequence_readers.py"},
-  {"source": "seqlib/sequence_matcher.py"},
-  {"source": "seqlib/anchor_matcher.py"},
-  {"source": "seqlib/streaming_matcher.py"},
-  {"source": "seqlib/comparison.py"}
+  {"source": "ssislib/sequence_service.py"},
+  {"source": "ssislib/sequence_records.py"},
+  {"source": "ssislib/sequence_readers.py"},
+  {"source": "ssislib/sequence_matcher.py"},
+  {"source": "ssislib/anchor_matcher.py"},
+  {"source": "ssislib/streaming_matcher.py"},
+  {"source": "ssislib/comparison.py"}
 ]

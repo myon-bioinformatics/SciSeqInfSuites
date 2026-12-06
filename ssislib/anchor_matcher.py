@@ -2,7 +2,7 @@
 from dataclasses import dataclass
 import hashlib
 
-from seqlib.result_summary import integer
+from ssislib.result_summary import integer
 
 SCHEMA = "anchor-gap/1"
 __all__ = ["SCHEMA", "NormalizedSequence", "normalize_sequence", "reverse_complement", "find_matches"]
