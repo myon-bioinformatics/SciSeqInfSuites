@@ -382,28 +382,74 @@ class StructureReportTest(unittest.TestCase):
 
 class StructureBenchmarkTest(unittest.TestCase):
     def test_manifest_storage_uses_complete_ccz_and_fallback(self):
-        from pathlib import Path
-        from tempfile import TemporaryDirectory
-        from cacherecycle import BinaryCache
-        from structure_benchmark import _measure_manifest_storage
+        import json
+        from cacherecycle import measure_binary_cache
+        from structure_benchmark import _json_bytes, _measure_manifest_storage
+        from seqlib import load_vendored
+        from unittest.mock import patch
 
-        for raw in (b'{}\n', ('{"ids":[' + ','.join('"原子"' for _ in range(100)) +
-                             ']}\n').encode('utf-8')):
-            with self.subTest(size=len(raw)), TemporaryDirectory() as directory:
-                root = Path(directory)
-                digest = hashlib.sha256(raw).hexdigest()
-                cache = BinaryCache(root)
-                cache[digest] = raw
-                actual = sum(p.stat().st_size for p in root.glob('*.ccz'))
-                result = _measure_manifest_storage(raw, coordinate_ccz_bytes=100)
-                self.assertEqual(result['raw_sha256'], digest)
-                self.assertEqual(result['raw_bytes'], len(raw))
-                self.assertEqual(result['ccz_bytes'], actual)
-                self.assertEqual(result['raw_total_bytes'], 100+len(raw))
-                self.assertEqual(result['ccz_total_bytes'], 100+actual)
-                self.assertEqual(result['preferred'],
-                                 'ccz' if actual < len(raw) else 'raw-json')
-                self.assertEqual(result['preferred'], 'raw-json' if raw == b'{}\n' else 'ccz')
+        source_sha = 'a'*64
+        coordinate = b'coordinate'
+        options = dict(coordinate_packet=coordinate, coordinate_ccz_bytes=100,
+                       source_sha256=source_sha)
+        manifest = dict(point_ids=['a'], error=dict(point_distances=[0.]))
+        raw = _json_bytes(manifest)
+        result = _measure_manifest_storage(raw, manifest, **options)
+        candidates = result['candidates']
+        self.assertEqual([r['method'] for r in candidates],
+                         ['raw-json', 'whole-ccz', 'split-tnr1', 'split-dictionary'])
+        self.assertEqual(result['split_status'], 'verified')
+        self.assertEqual(result['raw_sha256'], hashlib.sha256(raw).hexdigest())
+        for candidate in candidates:
+            receipt = candidate['receipt']
+            self.assertEqual(receipt['source_sha256'], source_sha)
+            self.assertEqual(receipt['manifest'],
+                             dict(sha256=hashlib.sha256(raw).hexdigest(), bytes=len(raw)))
+            self.assertEqual(receipt['coordinate_packet'],
+                             dict(sha256=hashlib.sha256(coordinate).hexdigest(), bytes=len(coordinate)))
+            self.assertEqual(candidate['receipt_bytes'], len(_json_bytes(receipt)))
+            self.assertEqual(candidate['total_bytes'],
+                             100+candidate['payload_bytes']+candidate['receipt_bytes'])
+        self.assertEqual(candidates[0]['payload_bytes'], len(raw))
+        actual = measure_binary_cache({'manifest':raw}, receipt=_json_bytes(candidates[1]['receipt']))
+        self.assertEqual(candidates[1]['payload_bytes'], actual['ccz_bytes'])
+        self.assertEqual(result['preferred'], min(candidates, key=lambda c:c['total_bytes'])['method'])
+
+        run_cases = load_vendored('ssis_xprobe', 'vendor/xprobe.py').run_cases
+
+        def choose(offset):
+            # Inject complete costs: same JSON receipt as the actual candidate,
+            # no dependence on zlib versions to create an exact one-byte edge.
+            def measured(parts, *, receipt):
+                document = json.loads(receipt)
+                base = dict(document, method='raw-json', parts={'manifest':document['manifest']})
+                baseline = len(raw)+len(_json_bytes(base))
+                target = baseline+(offset if document['method']=='whole-ccz' else 10000)
+                return dict(ccz_bytes=target-len(receipt), receipt_bytes=len(receipt))
+            with patch('cacherecycle.measure_binary_cache', side_effect=measured):
+                return _measure_manifest_storage(raw, manifest, **options)['preferred']
+
+        selection = run_cases(choose, [
+            dict(name='one-byte-better', value=-1, expected='whole-ccz'),
+            dict(name='tie', value=0, expected='raw-json'),
+            dict(name='one-byte-worse', value=1, expected='raw-json')])
+        self.assertTrue(selection['passed'], selection)
+
+        def status(data):
+            comparison = _measure_manifest_storage(data, json.loads(data), **options)
+            if comparison['split_status'] != 'verified':
+                self.assertEqual([r['method'] for r in comparison['candidates']],
+                                 ['raw-json','whole-ccz'])
+            return comparison['split_status']
+
+        formats = run_cases(status, [
+            dict(name='canonical-floats', value=b'{"error":{"point_distances":[0.0,-0.0]}}\n',
+                 expected='verified'),
+            dict(name='noncanonical-space', value=b'{ "error": {"point_distances": [0.0]} }\n',
+                 expected='non-byte-exact-json'),
+            dict(name='integer-lexeme', value=b'{"error":{"point_distances":[0]}}\n',
+                 expected='non-byte-exact-json')])
+        self.assertTrue(formats['passed'], formats)
 
     def test_cold_warm_benchmark_with_real_providers(self):
         from pathlib import Path
@@ -460,8 +506,14 @@ class StructureBenchmarkTest(unittest.TestCase):
             storage = verified['manifest_storage']
             self.assertEqual(storage['raw_sha256'], hashlib.sha256(before[Path('preview.json')]).hexdigest())
             self.assertEqual(storage['raw_bytes'], result['sizes_bytes']['preview_manifest'])
-            self.assertEqual(storage['raw_total_bytes'], result['sizes_bytes']['preview_ccz_and_manifest'])
-            self.assertEqual(storage['ccz_total_bytes'], storage['ccz_bytes']+result['sizes_bytes']['preview_ccz'])
+            self.assertEqual(storage['coordinate_ccz_bytes'], result['sizes_bytes']['preview_ccz'])
+            self.assertEqual(storage['split_status'], 'verified')
+            self.assertEqual(storage['candidates'][0]['total_bytes'],
+                             result['sizes_bytes']['preview_ccz_and_manifest']
+                             +storage['candidates'][0]['receipt_bytes'])
+            chosen = min(storage['candidates'], key=lambda candidate: candidate['total_bytes'])
+            self.assertEqual(storage['preferred'], chosen['method'])
+            self.assertEqual(storage['selected_total_bytes'], chosen['total_bytes'])
             self.assertEqual(before, {p.relative_to(out): p.read_bytes()
                                       for p in out.rglob('*') if p.is_file()})
 

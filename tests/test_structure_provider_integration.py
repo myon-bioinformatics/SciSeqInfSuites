@@ -14,8 +14,8 @@ PROVIDERS={
     'DRAgoWing':'5dc3d1c6f3544f9c1c9a797e121a036185c7b026',
     'ascii_artist':'8a949281b74a78c6f8f11d828cf1c2bbac787a94',
     'PySaiyanWeBoo':'73afd827d88a08e9d1fa4913c9de37dfc136be32',
-    'TalkCompress':'348b4cc5214d2195e7589a94a8b5cf3f8641f354',
-    'CaChereCyCle':'f413e2478fbc5783b02c1fabd3b7a37cb5fa6d4c',
+    'TalkCompress':'46c7e1541e9d375802c0f6d2bf19df93926c763a',
+    'CaChereCyCle':'90f892ad1dcb52e374f761723f8990ccf4dcb647',
 }
 
 
