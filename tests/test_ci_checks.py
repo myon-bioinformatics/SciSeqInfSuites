@@ -152,6 +152,13 @@ class UnittestReceiptTests(unittest.TestCase):
                 with patch.object(checks.sys, "stdout", io.StringIO()):
                     self.assertEqual(checks.cmd_search_review(root / "TalkCompress", model_dir, results), 0)
             self.assertEqual(run.call_count, 3)
+            fetch = run.call_args_list[0]
+            self.assertEqual(fetch.args[0].argv, (
+                sys.executable, "-m", "talklib.ai_readability", "fetch",
+                "minilm-l6-xnli-onnx", "--dest", str(model_dir.resolve()),
+            ))
+            self.assertEqual(fetch.kwargs["cwd"], (root / "TalkCompress").resolve())
+            self.assertTrue(fetch.kwargs["check"])
             self.assertEqual((results / "ranking.json").read_bytes(), payload)
             self.assertEqual((results / "provenance.json").read_bytes(), b"{}")
 
