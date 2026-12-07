@@ -282,6 +282,10 @@ python -S ssis.py fetch --operation records --database structure --ids 1CRN --fo
 python -S ssis.py fetch --operation records --database structure --ids 1CRN --format pdb
 ```
 
+📏 `structure … --distance-bin 0.1` adds `distance_histogram` (`bin_angstrom`, `counts`): every contact within the cutoff,
+counted before `--top` truncates the list; `counts[i]` holds `i*bin <= d < (i+1)*bin` and the last bin also holds `d == cutoff`.
+The portfolio's ⚛️ molecule viewer draws it beside `contact_types` (`geometry(..., distance_bin=0.1)` in Pyodide).
+
 New record commands use `--input-format` plus the common reader's column/path
 options. `--json` (default) requires exactly one result, including one pattern;
 `--jsonl` emits results incrementally. A later input error exits 2 and may leave
