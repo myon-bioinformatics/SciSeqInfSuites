@@ -135,7 +135,7 @@ def cmd_run_3kmd_browser(expected_btk_sha: str, out_dir: str) -> int:
         raise SystemExit(f"BrowserTestKit SHA mismatch: expected {expected_btk_sha}, got {actual}")
     env = _cli.build_env({"PYTHONPATH": os.pathsep.join([
         str(ROOT),
-        str(ROOT / ".test-deps/structure/PySaiyanWeBoo"),
+        str(ROOT / ".test-deps/structure/DRAgoWing"),
         str(btk / "tools"),
     ])}, inherit=True)
     res = _cli.run_command(

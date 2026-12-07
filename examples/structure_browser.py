@@ -58,7 +58,7 @@ def validate_traces(expected, observed):
 def capture(directory):
     from playwright.sync_api import sync_playwright
     from btk import find_browser, write_capture_evidence_cli
-    from pysaiyanweboo import PLOTLY_JS_URL, verify_plotly_js
+    from dragowing import PLOTLY_JS_URL, verify_plotly_js
     root = Path(directory).resolve()
     receipt = json.loads((root/'benchmark.json').read_text(encoding='utf-8'))
     html = root/'structure.html'
