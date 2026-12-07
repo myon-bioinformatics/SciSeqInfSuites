@@ -220,7 +220,7 @@ The opt-in diagnostic fails if live acquisition or actual rendering fails;
 a synthetic test or missing capture is not a successful real-data sample.
 No new workflow or SSIS dependency is introduced.
 
-BrowserTestKit is checked out at `2b94a3baaebc56bbae2ebdf7da0d0d1fe24367d1` and its
+BrowserTestKit is checked out at main (the run prints the observed commit) and its
 existing locked optional browser group and `find_browser` /
 `write_capture_evidence_cli` APIs are reused. The runner's available Chromium
 is selected by BTK; no independent browser installer is added. The application

@@ -126,19 +126,18 @@ def cmd_unittest(log: Path) -> int:
     return 0
 
 
-def cmd_run_3kmd_browser(expected_btk_sha: str, out_dir: str) -> int:
-    """Verify BrowserTestKit checkout commit and run structure_browser.py."""
+def cmd_run_3kmd_browser(out_dir: str) -> int:
+    """Record the BrowserTestKit checkout (main) and run structure_browser.py."""
     btk = ROOT / ".test-deps" / "BrowserTestKit"
-    actual = _cli.run_command(
+    head = _cli.run_command(
         _cli.Command(["git", "-C", str(btk), "rev-parse", "HEAD"]),
         cwd=ROOT, timeout=10, max_output_bytes=4096, check=True,
     ).stdout.strip()
-    if actual != expected_btk_sha:
-        raise SystemExit(f"BrowserTestKit SHA mismatch: expected {expected_btk_sha}, got {actual}")
+    print(f"BrowserTestKit {head}")
     env = _cli.build_env({"PYTHONPATH": os.pathsep.join([
         str(ROOT),
         str(ROOT / ".test-deps/structure/DRAgoWing"),
-        str(btk / "tools"),
+        str(btk),
     ])}, inherit=True)
     res = _cli.run_command(
         _cli.Command([
@@ -174,7 +173,6 @@ def main(argv: list[str] | None = None) -> int:
     suite = sub.add_parser("unittest", help="Run the existing stdlib suite and preserve its output.")
     suite.add_argument("--log", type=Path, required=True)
     kmd = sub.add_parser("run-3kmd-browser", help="Run BrowserTestKit 3D structure browser verification.")
-    kmd.add_argument("--expected-btk-sha", required=True)
     kmd.add_argument("--out", default="reports/3kmd-benchmark")
     args = parser.parse_args(argv)
     if args.command == "tracked-bytecode":
@@ -184,7 +182,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == "search-review":
         return cmd_search_review(args.talkcompress, args.model_dir, args.results)
     if args.command == "run-3kmd-browser":
-        return cmd_run_3kmd_browser(args.expected_btk_sha, args.out)
+        return cmd_run_3kmd_browser(args.out)
     return cmd_service_contract(args.service, args.port, args.response)
 
 

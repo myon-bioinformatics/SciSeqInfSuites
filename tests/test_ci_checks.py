@@ -18,17 +18,17 @@ def result(*, stdout="", returncode=0, timed_out=False):
 
 
 class BrowserDispatchTests(unittest.TestCase):
-    def test_sha_mismatch_blocks_browser(self):
-        with patch.object(checks._cli, "run_command", return_value=result(stdout="b" * 40)) as run:
-            with self.assertRaisesRegex(SystemExit, "SHA mismatch"):
-                checks.cmd_run_3kmd_browser(SHA, "reports/3kmd")
-        run.assert_called_once()
-        command = run.call_args.args[0]
+    def test_browser_records_the_observed_checkout(self):
+        with patch.object(checks._cli, "run_command", side_effect=[result(stdout="b" * 40), result()]) as run, \
+                patch("builtins.print") as shown:
+            self.assertEqual(checks.cmd_run_3kmd_browser("reports/3kmd"), 0)
+        command = run.call_args_list[0].args[0]
         self.assertEqual(command.argv[:2], ("git", "-C"))
         self.assertEqual(command.argv[-2:], ("rev-parse", "HEAD"))
-        self.assertEqual(run.call_args.kwargs["timeout"], 10)
-        self.assertTrue(run.call_args.kwargs["check"])
-        self.assertEqual(run.call_args.kwargs["max_output_bytes"], 4096)
+        self.assertEqual(run.call_args_list[0].kwargs["timeout"], 10)
+        self.assertTrue(run.call_args_list[0].kwargs["check"])
+        self.assertEqual(run.call_args_list[0].kwargs["max_output_bytes"], 4096)
+        shown.assert_called_once_with("BrowserTestKit " + "b" * 40)
 
     def test_browser_dispatch_preserves_argv_env_and_status(self):
         with tempfile.TemporaryDirectory(prefix="ssis 日本語 ") as directory:
@@ -38,7 +38,7 @@ class BrowserDispatchTests(unittest.TestCase):
                 with patch.object(checks._cli, "run_command", side_effect=[
                     result(stdout=SHA + "\n"), result(returncode=7),
                 ]) as run:
-                    self.assertEqual(checks.cmd_run_3kmd_browser(SHA, "reports/with space"), 7)
+                    self.assertEqual(checks.cmd_run_3kmd_browser("reports/with space"), 7)
             self.assertEqual(run.call_count, 2)
             call = run.call_args_list[1]
             self.assertEqual(call.args[0].argv, (
@@ -48,7 +48,7 @@ class BrowserDispatchTests(unittest.TestCase):
             ))
             self.assertEqual(call.kwargs["cwd"], root)
             self.assertEqual(call.kwargs["env"]["PYTHONPATH"], os.pathsep.join([
-                str(root), str(root / ".test-deps/structure/DRAgoWing"), str(btk / "tools"),
+                str(root), str(root / ".test-deps/structure/DRAgoWing"), str(btk),
             ]))
             self.assertFalse(call.kwargs["capture"])
             self.assertEqual(call.kwargs["timeout"], 210)
@@ -62,7 +62,7 @@ class BrowserDispatchTests(unittest.TestCase):
             with self.subTest(candidate=candidate), patch.object(checks._cli, "run_command", side_effect=[
                 result(stdout=SHA), candidate,
             ]):
-                self.assertEqual(checks.cmd_run_3kmd_browser(SHA, "out"), expected)
+                self.assertEqual(checks.cmd_run_3kmd_browser("out"), expected)
 
 
 

@@ -9,28 +9,21 @@ from ssislib import load_vendored
 _cli = load_vendored("ssis_cli_args", "vendor/cli_args.py")
 
 ROOT=Path(__file__).resolve().parents[1]
-PROVIDERS={
-    'PythDRagoras':'ccdc4a5ad3d9708d8755979342980cfdcadb1757',
-    'DRAgoWing':'5dc3d1c6f3544f9c1c9a797e121a036185c7b026',
-    'ascii_artist':'8a949281b74a78c6f8f11d828cf1c2bbac787a94',
-    'PySaiyanWeBoo':'73afd827d88a08e9d1fa4913c9de37dfc136be32',
-    'TalkCompress':'46c7e1541e9d375802c0f6d2bf19df93926c763a',
-    'CaChereCyCle':'90f892ad1dcb52e374f761723f8990ccf4dcb647',
-}
+PROVIDERS = ("PythDRagoras", "DRAgoWing", "ascii_artist", "PySaiyanWeBoo", "TalkCompress", "CaChereCyCle")  # staged at main
 
 
 class StructureProviderIntegrationTests(unittest.TestCase):
     def test_structure_provider_suite(self):
         value=os.environ.get('SSIS_STRUCTURE_PROVIDER_ROOT')
         if not value:
-            self.skipTest('explicit pinned structure providers not staged')
+            self.skipTest('structure providers (main) not staged')
         root=Path(value).resolve()
-        for name,expected in PROVIDERS.items():
+        for name in PROVIDERS:
             result = _cli.run_command(
                 _cli.Command(["git", "-C", str(root/name), "rev-parse", "HEAD"]),
                 cwd=ROOT, check=True, timeout=10, max_output_bytes=4096,
             )
-            self.assertEqual(result.stdout.strip(),expected,name)
+            self.assertRegex(result.stdout.strip(), r'^[0-9a-f]{40}$', name)
         # The browser evidence needs only DRAgoWing, not the host HTML renderer.
         # Exercise the staged source with isolated imports and no site packages.
         probe = (
