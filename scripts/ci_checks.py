@@ -31,14 +31,16 @@ _cli = load_vendored("ssis_cli_args", "vendor/cli_args.py")
 
 
 def cmd_search_review(talkcompress: Path, model_dir: Path, results: Path) -> int:
+    talkcompress = talkcompress.resolve()
+    model_dir = model_dir.resolve()
     results.mkdir(parents=True, exist_ok=True)
     for argv in (
-        [sys.executable, str(talkcompress / "scripts/ai_readability.py"), "fetch",
+        [sys.executable, "-m", "talklib.ai_readability", "fetch",
          "minilm-l6-xnli-onnx", "--dest", str(model_dir)],
         ["uv", "sync", "--project", str(talkcompress), "--locked", "--only-group", "judge"],
     ):
         print("+", " ".join(argv), flush=True)
-        _cli.run_command(_cli.Command(argv), capture=False, check=True)
+        _cli.run_command(_cli.Command(argv), cwd=talkcompress, capture=False, check=True)
     ranking = results / "ranking.json"
     with ranking.open("wb") as out:
         # The ranking may be large; preserve direct file streaming and inherited stderr.
@@ -135,7 +137,7 @@ def cmd_run_3kmd_browser(expected_btk_sha: str, out_dir: str) -> int:
         raise SystemExit(f"BrowserTestKit SHA mismatch: expected {expected_btk_sha}, got {actual}")
     env = _cli.build_env({"PYTHONPATH": os.pathsep.join([
         str(ROOT),
-        str(ROOT / ".test-deps/structure/PySaiyanWeBoo"),
+        str(ROOT / ".test-deps/structure/DRAgoWing"),
         str(btk / "tools"),
     ])}, inherit=True)
     res = _cli.run_command(
