@@ -569,3 +569,20 @@ class TestWave(unittest.TestCase):
                              "--component", "4", "1", "0")
         self.assertEqual((code, out), (2, b""))
         self.assertIn("Nyquist", err)
+
+
+class TestStructureDistanceHistogram(unittest.TestCase):
+    def test_geometry_distance_bin_counts_every_contact(self):
+        pdb = ("HETATM    1  C1  LIG A   1       0.125   1.250   2.500  1.00  0.00           C  \n"
+               "HETATM    2  O1  LIG B   1       1.375   1.250   2.500  1.00  0.00           O  \n")
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "two.pdb"
+            path.write_text(pdb, encoding="utf-8")
+            code, out, err = run("structure", path, "--input-format", "pdb", "--distance-bin", 0.5)
+            self.assertEqual((code, err), (0, ""))
+            doc = json.loads(out)
+            self.assertEqual(doc["distance_histogram"]["counts"], [0, 0, 1, 0, 0, 0, 0, 0])
+            self.assertEqual(doc["contact_types"], {"geometry-contact": 1, "hetero-contact": 1, "interface-contact": 1})
+            code, out, err = run("structure", path, "--input-format", "pdb", "--distance-bin", 0)
+            self.assertNotEqual(code, 0)
+            self.assertIn("distance_bin", err)

@@ -60,6 +60,25 @@ class StructureTests(unittest.TestCase):
         filtered=geometry(structure,cutoff=3)
         self.assertEqual(filtered['contact_count'],expected-1)
 
+    def test_distance_histogram_counts_every_contact_before_top(self):
+        atoms=[Atom(str(i),'CA','C','ALA',str(i%2),str(i),'1','',i*1.1,(i%3)*1.2,0) for i in range(15)]
+        structure={'atoms':atoms,'source_sha256':'synthetic'}
+        distances=[math.dist((a.x,a.y,a.z),(b.x,b.y,b.z)) for i,a in enumerate(atoms) for b in atoms[:i]]
+        distances=[round(d,6) for d in distances if d<=3]
+        doc=geometry(structure,cutoff=3,top=1,distance_bin=0.5)
+        histogram=doc['distance_histogram']
+        self.assertEqual(histogram['bin_angstrom'],0.5)
+        self.assertEqual(len(histogram['counts']),6)
+        self.assertEqual(sum(histogram['counts']),doc['contact_count'])
+        self.assertEqual(histogram['counts'],[sum(min(5,int(d//0.5))==i for d in distances) for i in range(6)])
+        self.assertNotIn('distance_histogram',geometry(structure,cutoff=3))      # unchanged unless asked
+        edge=[Atom('1','C','C','ALA','A','1','1','',0,0,0),Atom('2','C','C','ALA','A','2','1','',0.3,0,0),
+              Atom('3','C','C','ALA','B','3','1','',4.3,0,0)]
+        counts=geometry({'atoms':edge,'source_sha256':'edge'},cutoff=4,distance_bin=0.1)['distance_histogram']['counts']
+        self.assertEqual((len(counts),counts[3],counts[39],sum(counts)),(40,1,1,2))   # 0.3 -> [0.3,0.4); 4.0 == cutoff -> last
+        for bad in (0,-1,5,float('nan'),True,0.0001):
+            with self.assertRaises(ValueError): geometry(structure,cutoff=3,distance_bin=bad)
+
     def test_explicit_hydrogen_angle_candidate(self):
         atoms=[Atom('1','N','N','ALA','A','1','1','',0,0,0),
                Atom('2','H','H','ALA','A','1','1','',1,0,0),

@@ -138,10 +138,18 @@ def parse_structure(text, *, format='cif', max_atoms=20000):
             'atoms':atoms,'subset':'coordinate atom records only; no full dictionary/biological assembly reconstruction'}
 
 
-def geometry(structure, *, cutoff=4.0, top=100, max_contacts=100000):
+def geometry(structure, *, cutoff=4.0, top=100, max_contacts=100000, distance_bin=None):
+    """Contact candidates within ``cutoff``; ``distance_bin`` (angstrom) adds ``distance_histogram``: every contact, before ``top``.
+
+    ``counts[i]`` holds the contacts with ``i*bin <= d < (i+1)*bin``; the last bin also holds ``d == cutoff``.
+    """
     if isinstance(cutoff,bool) or not isinstance(cutoff,(int,float)) or not math.isfinite(cutoff) or not 0<cutoff<=20:
         raise ValueError('cutoff must be finite in (0,20] angstrom')
     integer(top,'top',1);integer(max_contacts,'max_contacts',1)
+    if distance_bin is not None:
+        if (isinstance(distance_bin,bool) or not isinstance(distance_bin,(int,float)) or not math.isfinite(distance_bin)
+                or not 0<distance_bin<=cutoff or math.ceil(round(cutoff/distance_bin,9))>1000):
+            raise ValueError('distance_bin must be finite in (0,cutoff] angstrom, at most 1000 bins')
     atoms=structure['atoms'];cells=defaultdict(list)
     contacts=[];types=Counter();interfaces=Counter();residue_pairs=set();nearest={}
     by_residue=defaultdict(list)
@@ -201,10 +209,16 @@ def geometry(structure, *, cutoff=4.0, top=100, max_contacts=100000):
         models[model]={'atoms':len(points),'centroid':centroid,
                        'bounds':[[min(p[k] for p in points),max(p[k] for p in points)] for k in range(3)],
                        'extent':max(math.dist(p,centroid) for p in points)}
+    histogram=None
+    if distance_bin is not None:
+        bins=math.ceil(round(cutoff/distance_bin,9));counts=[0]*bins
+        for contact in contacts:
+            counts[min(bins-1,math.floor(round(contact['distance_angstrom']/distance_bin,9)))]+=1
+        histogram={'bin_angstrom':distance_bin,'counts':counts,'scope':'every contact within cutoff, before top'}
     contacts.sort(key=lambda c:(c['distance_angstrom'],c['atoms']))
     selected=contacts[:top]
     referenced=sorted({i for contact in selected for i in contact['atoms']})
-    return {'schema':'structure-geometry/1','source_sha256':structure['source_sha256'],
+    report={'schema':'structure-geometry/1','source_sha256':structure['source_sha256'],
             'atom_count':len(atoms),'residue_count':len({a.residue_key for a in atoms}),
             'chain_count':len({(a.model,a.chain) for a in atoms}),'models':models,
             'cutoff_angstrom':cutoff,'contact_count':len(contacts),'contacts':selected,
@@ -215,6 +229,9 @@ def geometry(structure, *, cutoff=4.0, top=100, max_contacts=100000):
             'alternate_location_atoms':sum(bool(a.altloc) for a in atoms),
             'missing_coordinates':'not inferred from absent records',
             'interpretation':'geometry-based candidates only; hydrogen subset uses explicit H on N/O and oxygen acceptors; no proven bonds'}
+    if histogram is not None:
+        report['distance_histogram']=histogram
+    return report
 
 
 def structure_graph(structure, *, model=None, cutoff=4.0, top=100):

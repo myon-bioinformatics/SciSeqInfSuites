@@ -454,6 +454,7 @@ def add_commands(groups):
     structure.add_argument('--max-atoms', type=int, default=20000)
     structure.add_argument('--cutoff', type=float, default=4.0)
     structure.add_argument('--top', type=int, default=100)
+    structure.add_argument('--distance-bin', type=float, help='geometry: count every contact distance in bins of this width (angstrom)')
     structure.add_argument('--output', choices=('geometry', 'graph'), default='geometry')
     structure.add_argument('--model', help='coordinate model to inspect (required for multi-model graph output)')
     structure.set_defaults(handler=run_structure)
@@ -681,12 +682,13 @@ def run_structure(args):
     if len(text)>16*1024*1024: raise ValueError('structure text exceeds 16 Mi characters')
     structure = parse_structure(text, format=args.input_format, max_atoms=args.max_atoms)
     if args.output == 'geometry' and args.model is None:
-        return dump(geometry(structure, cutoff=args.cutoff, top=args.top)), 0
+        return dump(geometry(structure, cutoff=args.cutoff, top=args.top, distance_bin=args.distance_bin)), 0
     if args.output == 'geometry':
         atoms = [atom for atom in structure['atoms'] if atom.model == args.model]
         if not atoms:
             raise ValueError('unknown coordinate model: ' + args.model)
-        return dump(geometry({**structure, 'atoms': atoms}, cutoff=args.cutoff, top=args.top)), 0
+        return dump(geometry({**structure, 'atoms': atoms}, cutoff=args.cutoff, top=args.top,
+                             distance_bin=args.distance_bin)), 0
     graph = structure_graph(structure, model=args.model, cutoff=args.cutoff, top=args.top)
     return dump(graph), 0
 
