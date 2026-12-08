@@ -583,6 +583,12 @@ class TestStructureDistanceHistogram(unittest.TestCase):
             doc = json.loads(out)
             self.assertEqual(doc["distance_histogram"]["counts"], [0, 0, 1, 0, 0, 0, 0, 0])
             self.assertEqual(doc["contact_types"], {"geometry-contact": 1, "hetero-contact": 1, "interface-contact": 1})
+            code, out, err = run("structure", path, "--input-format", "pdb", "--contact-label", "interface-contact",
+                                 "--contact-label", "salt-bridge-candidate")
+            self.assertEqual((code, json.loads(out)["listed_contacts"]), (0, 1))
+            code, out, err = run("structure", path, "--input-format", "pdb", "--contact-label", "salt-bridge")
+            self.assertNotEqual(code, 0)
+            self.assertIn("invalid choice", err)
             code, out, err = run("structure", path, "--input-format", "pdb", "--distance-bin", 0)
             self.assertNotEqual(code, 0)
             self.assertIn("distance_bin", err)

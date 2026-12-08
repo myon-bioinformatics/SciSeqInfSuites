@@ -285,6 +285,9 @@ python -S ssis.py fetch --operation records --database structure --ids 1CRN --fo
 📏 `structure … --distance-bin 0.1` adds `distance_histogram` (`bin_angstrom`, `counts`): every contact within the cutoff,
 counted before `--top` truncates the list; `counts[i]` holds `i*bin <= d < (i+1)*bin` and the last bin also holds `d == cutoff`.
 The portfolio's ⚛️ molecule viewer draws it beside `contact_types` (`geometry(..., distance_bin=0.1)` in Pyodide).
+🏷️ `--contact-label hydrogen-bond-candidate` (repeatable; `CONTACT_LABELS`) lists only contacts with one of those labels,
+shortest first and then `--top`; `contact_count`, `contact_types`, interfaces and the histogram still cover every contact, and
+`listed_contacts` says how many matched. The viewer draws the 🔗 ⚡ 🟡 🧲 ones as dashed lines in 3Dmol.
 
 New record commands use `--input-format` plus the common reader's column/path
 options. `--json` (default) requires exactly one result, including one pattern;

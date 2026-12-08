@@ -79,6 +79,22 @@ class StructureTests(unittest.TestCase):
         for bad in (0,-1,5,float('nan'),True,0.0001):
             with self.assertRaises(ValueError): geometry(structure,cutoff=3,distance_bin=bad)
 
+    def test_labels_list_only_those_candidates_and_keep_every_count(self):
+        atoms=[Atom('1','NZ','N','LYS','A','1','1','',0,0,0),Atom('2','OD1','O','ASP','B','2','1','',3.0,0,0),
+               Atom('3','CA','C','ALA','A','3','1','',0,1.0,0),Atom('4','CA','C','GLY','A','4','1','',0,2.2,0)]
+        structure={'atoms':atoms,'source_sha256':'salt'}
+        every=geometry(structure,cutoff=4,distance_bin=0.5)
+        listed=geometry(structure,cutoff=4,distance_bin=0.5,labels=('salt-bridge-candidate','disulfide-candidate'),top=5)
+        self.assertEqual([c['labels'] for c in listed['contacts']],[['geometry-contact','salt-bridge-candidate','interface-contact']])
+        self.assertEqual(set(listed['atom_references']),{'0','1'})
+        for key in ('contact_count','contact_types','interfaces','distance_histogram','residue_contact_pairs'):
+            self.assertEqual(listed[key],every[key],key)                     # counts never depend on the listing
+        self.assertEqual((listed['listed_labels'],listed['listed_contacts'],listed['omitted_contacts']),
+                         (['salt-bridge-candidate','disulfide-candidate'],1,0))
+        self.assertNotIn('listed_labels',every)
+        for bad in ((),('salt-bridge',),['geometry-contact','nope']):
+            with self.assertRaises(ValueError): geometry(structure,labels=bad)
+
     def test_explicit_hydrogen_angle_candidate(self):
         atoms=[Atom('1','N','N','ALA','A','1','1','',0,0,0),
                Atom('2','H','H','ALA','A','1','1','',1,0,0),
