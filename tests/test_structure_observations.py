@@ -75,13 +75,13 @@ disulf 'recorded from the deposit'
         self.assertNotIn('contacts', report)   # never confuse deposition with geometry
 
     def test_deposited_pdb_connection_records_are_verbatim_and_not_inferred(self):
-        source = 'HEADER    MOCK\\nSSBOND  1 CYS A    1    CYS B    2\\nLINK        O   HOH A  10                 ZN   ZN B  11\\nCONECT    1    2\\nATOM  ...\\n'
+        source = 'HEADER    MOCK\nSSBOND  1 CYS A    1    CYS B    2\nLINK        O   HOH A  10                 ZN   ZN B  11\nCONECT    1    2\nATOM  ...\n'
         report = structure_connections(source, format='pdb')
         self.assertEqual(report['record_counts'], {'CONECT': 1, 'LINK': 1, 'SSBOND': 1})
         self.assertEqual([row['line'] for row in report['records']], [2, 3, 4])
         self.assertEqual(report['records'][-1]['raw'], 'CONECT    1    2')
         self.assertNotIn('bond_type', report['records'][-1])
-        self.assertEqual(structure_connections('HEADER    MOCK\\n', format='pdb')['records'], [])
+        self.assertEqual(structure_connections('HEADER    MOCK\n', format='pdb')['records'], [])
         with self.assertRaisesRegex(ValueError, 'format must be cif or pdb'):
             structure_connections(source, format='xyz')
         with self.assertRaisesRegex(TypeError, 'text must be a string'):
@@ -90,6 +90,6 @@ disulf 'recorded from the deposit'
     def test_deposited_annotations_are_not_truncated(self):
         lines = ['data_demo', 'loop_', '_struct_conn.id', '_struct_conn.conn_type_id']
         lines.extend(f'{i} covale' for i in range(350))
-        report = structure_connections('\\n'.join(lines))
+        report = structure_connections('\n'.join(lines))
         self.assertEqual(report['record_counts'], {'_struct_conn': 350})
         self.assertEqual(len(report['records']), 350)
