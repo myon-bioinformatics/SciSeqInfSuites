@@ -251,7 +251,7 @@ def build_protein_report(sequence, *, preview_options=None, littlebit_rank=None,
 
 def observed_structure_graph(structure, observations, *, model=None):
     """Build the authoritative graph and guides without any renderer."""
-    graph = structure_graph(structure, model=model, cutoff=3.0, top=100)
+    graph = structure_graph(structure, model=model, cutoff=3.0, top=100, distance_bin=0.1)
     zero = {(a['model'], a['source_atom_id'], a['chain'], a['residue_id'], a['name'], a['altloc'])
             for a in observations['zero_occupancy_atoms']}
     unknown = {(a['model'], a['source_atom_id'], a['chain'], a['residue_id'], a['name'], a['altloc'])
@@ -272,7 +272,7 @@ def observed_structure_graph(structure, observations, *, model=None):
 def build_report(record, *, model=None, parameters=None, allow_partial=False,
                  parsed_cache=None, preview_options=None):
     from ascii_artist import render_table
-    from dragowing import structure_figure
+    from dragowing import contact_distance_figure, structure_figure
     from pysaiyanweboo import plotly_figure, remote_scripts, render_document
 
     codecs = {}
@@ -334,6 +334,10 @@ def build_report(record, *, model=None, parameters=None, allow_partial=False,
             'Atom view includes deposited points, not necessarily observed atoms.</p>'
             + ('<p>Vacuum calculation: explicit parameterized observed subset.</p>' if evaluation is not None else '<p>Vacuum calculation: not requested.</p>')
             + plotly_figure(figure, div_id='structure', height=650)
+            + '<p>📏 Every contact within 3 Å of this model, counted before the top-100 listing (DRAgoWing '
+              'contact_distance_figure over SSIS distance_histogram).</p>'
+            + plotly_figure(dict(contact_distance_figure(graph), config={'responsive': True, 'displaylogo': False}),
+                            div_id='contact-distances', height=360)
             + f'<p>Source: {escape(str(record["source"]))} · SHA-256: '
               f'{escape(graph["source_sha256"])}</p>')
     preview = None

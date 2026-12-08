@@ -1,6 +1,6 @@
 import math, unittest
 from dataclasses import replace
-from ssislib.structure_tools import Atom, parse_structure, geometry
+from ssislib.structure_tools import Atom, parse_structure, geometry, structure_graph
 
 CIF='''data_demo
 _title
@@ -94,6 +94,14 @@ class StructureTests(unittest.TestCase):
         self.assertNotIn('listed_labels',every)
         for bad in ((),('salt-bridge',),['geometry-contact','nope']):
             with self.assertRaises(ValueError): geometry(structure,labels=bad)
+
+    def test_structure_graph_carries_the_histogram_of_its_model(self):
+        atoms=[Atom('1','C','C','ALA','A','1','1','',0,0,0),Atom('2','C','C','ALA','A','2','1','',1.5,0,0),
+               Atom('3','C','C','ALA','A','1','2','',0,0,0),Atom('4','C','C','ALA','A','2','2','',2.5,0,0)]
+        structure={'atoms':atoms,'source_sha256':'models'}
+        graph=structure_graph(structure,model='2',cutoff=3,distance_bin=1)
+        self.assertEqual((graph['contact_count'],graph['distance_histogram']['counts']),(1,[0,0,1]))   # model 2 only
+        self.assertNotIn('distance_histogram',structure_graph(structure,model='1',cutoff=3))
 
     def test_explicit_hydrogen_angle_candidate(self):
         atoms=[Atom('1','N','N','ALA','A','1','1','',0,0,0),

@@ -28,6 +28,9 @@ class StructureReportTest(unittest.TestCase):
                          [['a0', 'a1'], ['a2', 'a3'], ['a4', 'a5']])
         self.assertIn('Guide points', table)
         self.assertIn('Plotly.newPlot', page)
+        self.assertEqual(sum(graph['distance_histogram']['counts']), graph['contact_count'])   # 📏 every contact, before top
+        self.assertEqual(len(graph['distance_histogram']['counts']), 30)                        # 3 Å in 0.1 Å bins
+        self.assertIn('id="contact-distances"', page)
         self.assertEqual([b['label'] for b in figure['layout']['updatemenus'][0]['buttons']],
                          ['All polymer guides', 'DNA only',
                           'PROTEIN only', 'All atoms + guides'])

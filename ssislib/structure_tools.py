@@ -247,7 +247,8 @@ def geometry(structure, *, cutoff=4.0, top=100, max_contacts=100000, distance_bi
     return report
 
 
-def structure_graph(structure, *, model=None, cutoff=4.0, top=100):
+def structure_graph(structure, *, model=None, cutoff=4.0, top=100, distance_bin=None):
+    """One model's atoms and contact edges; ``distance_bin`` carries geometry's distance_histogram (every contact)."""
     atoms = structure['atoms']
     models = sorted({atom.model for atom in atoms})
     if model is None and len(models) != 1:
@@ -256,7 +257,7 @@ def structure_graph(structure, *, model=None, cutoff=4.0, top=100):
     selected = [atom for atom in atoms if atom.model == model]
     if not selected:
         raise ValueError('unknown coordinate model: ' + model)
-    report = geometry({**structure, 'atoms': selected}, cutoff=cutoff, top=top)
+    report = geometry({**structure, 'atoms': selected}, cutoff=cutoff, top=top, distance_bin=distance_bin)
     nodes = [{'id': 'm', 'type': 'Model', 'name': model}]
     edges = []
     residues = {}
@@ -274,9 +275,12 @@ def structure_graph(structure, *, model=None, cutoff=4.0, top=100):
         a, b = contact['atoms']
         edges.append({'source': f'a{a}', 'relation': 'nearAtom', 'target': f'a{b}', 'symmetric': True,
                       'distance_angstrom': contact['distance_angstrom'], 'labels': contact['labels']})
-    return {'schema': 'structure-graph/1', 'source_sha256': structure['source_sha256'], 'model': model,
-            'unit': 'angstrom', 'cutoff_angstrom': cutoff, 'contact_count': report['contact_count'],
-            'omitted_contacts': report['omitted_contacts'], 'nodes': nodes, 'edges': edges}
+    graph = {'schema': 'structure-graph/1', 'source_sha256': structure['source_sha256'], 'model': model,
+             'unit': 'angstrom', 'cutoff_angstrom': cutoff, 'contact_count': report['contact_count'],
+             'omitted_contacts': report['omitted_contacts'], 'nodes': nodes, 'edges': edges}
+    if distance_bin is not None:
+        graph['distance_histogram'] = report['distance_histogram']
+    return graph
 
 
 def structure_backbone_paths(graph):

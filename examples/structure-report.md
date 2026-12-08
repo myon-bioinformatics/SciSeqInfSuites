@@ -33,7 +33,9 @@ PYTHONPATH="$PWD:$PWD/../DRAgoWing:$PWD/../ascii_artist:$PWD/../PySaiyanWeBoo:$P
 Open `build/3kmd/structure.html` in a browser with the existing PSWB Plotly CDN
 available. Select **DNA only**, **PROTEIN only**, **All polymer guides**, or
 **All atoms + guides**. Click individual legend entries to inspect chains and
-contact candidates. The text table and raw graph, guide and figure JSON are also
+contact candidates. 📏 Below it, DRAgoWing's `contact_distance_figure` shows the model's contact-distance
+distribution: every contact within 3 Å, from `structure_graph(..., distance_bin=0.1)`, counted before the
+top-100 edge listing. The text table and raw graph, guide and figure JSON are also
 written. The fetched input receipt is kept separately to preserve the exact
 source coordinates; the report checks its SHA-256 before using it.
 No static 3D-to-SVG projection, artificial double-helix rungs, secondary
