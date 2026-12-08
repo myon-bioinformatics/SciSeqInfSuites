@@ -25,6 +25,7 @@ class VacuumTests(unittest.TestCase):
         self.assertAlmostEqual(doc["forces_kj_mol_nm"][0][0], -K_COULOMB)
         self.assertAlmostEqual(sum(row[0] for row in doc["forces_kj_mol_nm"]), 0)
         self.assertEqual(doc["visualization"]["positions"]["a1"], [10, 0, 0])
+        self.assertEqual(doc["visualization"]["elements"], {f"a{i}": a.element for i, a in enumerate(s["atoms"])})
         p["sites"][1]["charge_e"] = -1
         opposite = vacuum_evaluate(s, p)
         self.assertAlmostEqual(opposite["energy_kj_mol"]["total"], -K_COULOMB)

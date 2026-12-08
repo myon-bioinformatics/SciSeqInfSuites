@@ -318,6 +318,7 @@ def vacuum_evaluate(structure, params, *, model=None):
         "values": charges,
         "positions": {nodes[i]: [a.x, a.y, a.z] for i,a in enumerate(atoms)},
         "labels": {nodes[i]: f"{a.chain}/{a.residue}{a.residue_id}/{a.name}" for i,a in enumerate(atoms)},
+        "elements": {nodes[i]: a.element for i,a in enumerate(atoms)},
         "coordinate_unit": "angstrom",
     }
     return {
