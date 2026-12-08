@@ -21,7 +21,7 @@ class BrowserDispatchTests(unittest.TestCase):
     def test_browser_records_the_observed_checkout(self):
         with patch.object(checks._cli, "run_command", side_effect=[result(stdout="b" * 40), result()]) as run, \
                 patch("builtins.print") as shown:
-            self.assertEqual(checks.cmd_run_3kmd_browser("reports/3kmd"), 0)
+            self.assertEqual(checks.cmd_run_structure_browser("reports/9eww"), 0)
         command = run.call_args_list[0].args[0]
         self.assertEqual(command.argv[:2], ("git", "-C"))
         self.assertEqual(command.argv[-2:], ("rev-parse", "HEAD"))
@@ -38,7 +38,7 @@ class BrowserDispatchTests(unittest.TestCase):
                 with patch.object(checks._cli, "run_command", side_effect=[
                     result(stdout=SHA + "\n"), result(returncode=7),
                 ]) as run:
-                    self.assertEqual(checks.cmd_run_3kmd_browser("reports/with space"), 7)
+                    self.assertEqual(checks.cmd_run_structure_browser("reports/with space"), 7)
             self.assertEqual(run.call_count, 2)
             call = run.call_args_list[1]
             self.assertEqual(call.args[0].argv, (
@@ -62,7 +62,7 @@ class BrowserDispatchTests(unittest.TestCase):
             with self.subTest(candidate=candidate), patch.object(checks._cli, "run_command", side_effect=[
                 result(stdout=SHA), candidate,
             ]):
-                self.assertEqual(checks.cmd_run_3kmd_browser("out"), expected)
+                self.assertEqual(checks.cmd_run_structure_browser("out"), expected)
 
 
 

@@ -216,8 +216,14 @@ model or inferred physical bond order is created by the renderer.
 
 The existing Python 3.15 native CI job can run the real 3KMD benchmark and
 browser observation when the PR body contains the literal marker
-`[3kmd-benchmark]` **at automatic PR workflow start**. Ordinary PRs, pushes
+`[3kmd-benchmark]` or `[9eww-benchmark]` **at automatic PR workflow start**. Ordinary PRs, pushes
 and schedules do not incur live RCSB/CDN requests or browser provisioning.
+Use the same lane with `[9eww-benchmark]` instead to measure human p53 mRNA
+CDS (120 nt; RCSB 9EWW), retaining `reports/9eww-benchmark` and its artifact.
+This is a deposited fragment, not the full TP53 transcript or proven bonds.
+The numeric receipt also compares separate and shared composition/geometry
+calls with identical 3 Å cutoff and top 300, requiring equal reports and
+source hashes; each timing is one sample. No persistent analysis cache.
 The opt-in diagnostic fails if live acquisition or actual rendering fails;
 a synthetic test or missing capture is not a successful real-data sample.
 No new workflow or SSIS dependency is introduced.

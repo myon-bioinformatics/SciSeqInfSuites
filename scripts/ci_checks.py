@@ -126,7 +126,7 @@ def cmd_unittest(log: Path) -> int:
     return 0
 
 
-def cmd_run_3kmd_browser(out_dir: str) -> int:
+def cmd_run_structure_browser(out_dir: str) -> int:
     """Record the BrowserTestKit checkout (main) and run structure_browser.py."""
     btk = ROOT / ".test-deps" / "BrowserTestKit"
     head = _cli.run_command(
@@ -149,7 +149,7 @@ def cmd_run_3kmd_browser(out_dir: str) -> int:
         cwd=ROOT, env=env, capture=False, timeout=210,
     )
     if res.timed_out:
-        print("::error title=Browser verification timeout::3KMD browser command exceeded 210s", file=sys.stderr)
+        print("::error title=Browser verification timeout::Structure browser command exceeded 210s", file=sys.stderr)
         return 124
     if res.returncode is None:
         print("::error title=Browser verification incomplete::No observed exit status", file=sys.stderr)
@@ -172,8 +172,8 @@ def main(argv: list[str] | None = None) -> int:
     sub.add_parser("tracked-bytecode", help="Reject tracked Python bytecode.")
     suite = sub.add_parser("unittest", help="Run the existing stdlib suite and preserve its output.")
     suite.add_argument("--log", type=Path, required=True)
-    kmd = sub.add_parser("run-3kmd-browser", help="Run BrowserTestKit 3D structure browser verification.")
-    kmd.add_argument("--out", default="reports/3kmd-benchmark")
+    structure = sub.add_parser("run-structure-browser", help="Run BrowserTestKit 3D structure browser verification.")
+    structure.add_argument("--out", required=True)
     args = parser.parse_args(argv)
     if args.command == "tracked-bytecode":
         return cmd_tracked_bytecode()
@@ -181,8 +181,8 @@ def main(argv: list[str] | None = None) -> int:
         return cmd_unittest(args.log)
     if args.command == "search-review":
         return cmd_search_review(args.talkcompress, args.model_dir, args.results)
-    if args.command == "run-3kmd-browser":
-        return cmd_run_3kmd_browser(args.out)
+    if args.command == "run-structure-browser":
+        return cmd_run_structure_browser(args.out)
     return cmd_service_contract(args.service, args.port, args.response)
 
 

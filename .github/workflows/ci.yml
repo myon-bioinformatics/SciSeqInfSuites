@@ -234,8 +234,8 @@ jobs:
         if: ${{ !cancelled() && (steps.native-pytest.outcome == 'success' || steps.native-pytest.outcome == 'failure') && matrix.os != 'ubuntu-latest' }}
         run: python -S -m unittest discover -s tests -p test_sequence_readers.py -v
 
-      - name: Stage BrowserTestKit (main) for explicit 3KMD evidence
-        if: ${{ matrix.python-version == '3.15' && github.event_name == 'pull_request' && contains(github.event.pull_request.body, '[3kmd-benchmark]') }}
+      - name: Stage BrowserTestKit (main) for explicit structure evidence
+        if: ${{ matrix.python-version == '3.15' && github.event_name == 'pull_request' && (contains(github.event.pull_request.body, '[3kmd-benchmark]') || contains(github.event.pull_request.body, '[9eww-benchmark]')) }}
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: myon-bioinformatics/BrowserTestKit
@@ -247,22 +247,22 @@ jobs:
             pyproject.toml
             uv.lock
             btk.py
-      - name: Measure real 3KMD and preserve exact source
-        if: ${{ matrix.python-version == '3.15' && github.event_name == 'pull_request' && contains(github.event.pull_request.body, '[3kmd-benchmark]') }}
+      - name: Measure real structure and preserve exact source
+        if: ${{ matrix.python-version == '3.15' && github.event_name == 'pull_request' && (contains(github.event.pull_request.body, '[3kmd-benchmark]') || contains(github.event.pull_request.body, '[9eww-benchmark]')) }}
         timeout-minutes: 3
         env:
           PYTHONPATH: ${{ github.workspace }}:${{ github.workspace }}/.test-deps/structure/DRAgoWing:${{ github.workspace }}/.test-deps/structure/ascii_artist:${{ github.workspace }}/.test-deps/structure/PySaiyanWeBoo:${{ github.workspace }}/.test-deps/structure/CaChereCyCle:${{ github.workspace }}/.test-deps/structure/TalkCompress:${{ github.workspace }}/.test-deps/structure/PythDRagoras
-        run: python -S examples/structure_benchmark.py --pdb 3KMD --out reports/3kmd-benchmark
+        run: python -S examples/structure_benchmark.py --pdb ${{ contains(github.event.pull_request.body, '[9eww-benchmark]') && '9EWW' || '3KMD' }} --out reports/${{ contains(github.event.pull_request.body, '[9eww-benchmark]') && '9eww-benchmark' || '3kmd-benchmark' }}
       - name: Observe actual 3D panels with BrowserTestKit
-        if: ${{ matrix.python-version == '3.15' && github.event_name == 'pull_request' && contains(github.event.pull_request.body, '[3kmd-benchmark]') }}
+        if: ${{ matrix.python-version == '3.15' && github.event_name == 'pull_request' && (contains(github.event.pull_request.body, '[3kmd-benchmark]') || contains(github.event.pull_request.body, '[9eww-benchmark]')) }}
         timeout-minutes: 4
-        run: python -S scripts/ci_checks.py run-3kmd-browser --out reports/3kmd-benchmark
-      - name: Preserve explicit 3KMD measurement evidence
-        if: ${{ !cancelled() && matrix.python-version == '3.15' && github.event_name == 'pull_request' && contains(github.event.pull_request.body, '[3kmd-benchmark]') }}
+        run: python -S scripts/ci_checks.py run-structure-browser --out reports/${{ contains(github.event.pull_request.body, '[9eww-benchmark]') && '9eww-benchmark' || '3kmd-benchmark' }}
+      - name: Preserve explicit structure measurement evidence
+        if: ${{ !cancelled() && matrix.python-version == '3.15' && github.event_name == 'pull_request' && (contains(github.event.pull_request.body, '[3kmd-benchmark]') || contains(github.event.pull_request.body, '[9eww-benchmark]')) }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: 3kmd-benchmark
-          path: reports/3kmd-benchmark
+          name: ${{ contains(github.event.pull_request.body, '[9eww-benchmark]') && '9eww-benchmark' || '3kmd-benchmark' }}
+          path: reports/${{ contains(github.event.pull_request.body, '[9eww-benchmark]') && '9eww-benchmark' || '3kmd-benchmark' }}
           if-no-files-found: warn
           retention-days: 14
 
