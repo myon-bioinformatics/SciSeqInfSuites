@@ -457,6 +457,7 @@ def add_commands(groups):
     structure.add_argument('--distance-bin', type=float, help='geometry: count every contact distance in bins of this width (angstrom)')
     structure.add_argument('--contact-label', action='append', choices=CONTACT_LABELS,
                            help='geometry: list only contacts with this label (repeat for several)')
+    structure.add_argument('--bin-index', type=int, help='geometry: list only the contacts --distance-bin bin N counts')
     structure.add_argument('--output', choices=('geometry', 'graph'), default='geometry')
     structure.add_argument('--model', help='coordinate model to inspect (required for multi-model graph output)')
     structure.set_defaults(handler=run_structure)
@@ -685,13 +686,13 @@ def run_structure(args):
     structure = parse_structure(text, format=args.input_format, max_atoms=args.max_atoms)
     if args.output == 'geometry' and args.model is None:
         return dump(geometry(structure, cutoff=args.cutoff, top=args.top, distance_bin=args.distance_bin,
-                             labels=args.contact_label)), 0
+                             labels=args.contact_label, bin_index=args.bin_index)), 0
     if args.output == 'geometry':
         atoms = [atom for atom in structure['atoms'] if atom.model == args.model]
         if not atoms:
             raise ValueError('unknown coordinate model: ' + args.model)
         return dump(geometry({**structure, 'atoms': atoms}, cutoff=args.cutoff, top=args.top,
-                             distance_bin=args.distance_bin, labels=args.contact_label)), 0
+                             distance_bin=args.distance_bin, labels=args.contact_label, bin_index=args.bin_index)), 0
     graph = structure_graph(structure, model=args.model, cutoff=args.cutoff, top=args.top)
     return dump(graph), 0
 

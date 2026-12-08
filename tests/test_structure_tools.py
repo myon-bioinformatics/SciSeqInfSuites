@@ -111,6 +111,21 @@ class StructureTests(unittest.TestCase):
         for bad in ((),('salt-bridge',),['geometry-contact','nope']):
             with self.assertRaises(ValueError): geometry(structure,labels=bad)
 
+    def test_bin_index_lists_exactly_what_that_bin_counted(self):
+        atoms=[Atom(str(i),'CA','C','ALA',str(i%2),str(i),'1','',i*1.1,(i%3)*1.2,0) for i in range(15)]
+        structure={'atoms':atoms,'source_sha256':'bins'}
+        counts=geometry(structure,cutoff=3,distance_bin=0.5)['distance_histogram']['counts']
+        for i,count in enumerate(counts):
+            doc=geometry(structure,cutoff=3,distance_bin=0.5,bin_index=i,top=1000)
+            self.assertEqual((doc['listed_contacts'],len(doc['contacts']),doc['listed_bin']),(count,count,[i*0.5,(i+1)*0.5]))
+            self.assertTrue(all(i*0.5<=c['distance_angstrom']<=(i+1)*0.5 for c in doc['contacts']))
+            self.assertEqual(doc['distance_histogram']['counts'],counts)                 # the histogram stays whole
+        both=geometry(structure,cutoff=3,distance_bin=0.5,bin_index=5,labels=('interface-contact',),top=1000)
+        self.assertTrue(all('interface-contact' in c['labels'] for c in both['contacts']))
+        for bad in (dict(bin_index=0),dict(distance_bin=0.5,bin_index=6),dict(distance_bin=0.5,bin_index=-1),
+                    dict(distance_bin=0.5,bin_index=True)):
+            with self.assertRaises(ValueError): geometry(structure,cutoff=3,**bad)
+
     def test_structure_graph_carries_the_histogram_of_its_model(self):
         atoms=[Atom('1','C','C','ALA','A','1','1','',0,0,0),Atom('2','C','C','ALA','A','2','1','',1.5,0,0),
                Atom('3','C','C','ALA','A','1','2','',0,0,0),Atom('4','C','C','ALA','A','2','2','',2.5,0,0)]

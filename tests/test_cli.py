@@ -586,6 +586,8 @@ class TestStructureDistanceHistogram(unittest.TestCase):
             code, out, err = run("structure", path, "--input-format", "pdb", "--contact-label", "interface-contact",
                                  "--contact-label", "salt-bridge-candidate")
             self.assertEqual((code, json.loads(out)["listed_contacts"]), (0, 1))
+            code, out, err = run("structure", path, "--input-format", "pdb", "--distance-bin", 0.5, "--bin-index", 2)
+            self.assertEqual((code, json.loads(out)["listed_contacts"], json.loads(out)["listed_bin"]), (0, 1, [1.0, 1.5]))
             code, out, err = run("structure", path, "--input-format", "pdb", "--contact-label", "salt-bridge")
             self.assertNotEqual(code, 0)
             self.assertIn("invalid choice", err)

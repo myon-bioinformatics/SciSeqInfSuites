@@ -288,6 +288,8 @@ The portfolio's ⚛️ molecule viewer draws it beside `contact_types` (`geometr
 🏷️ `--contact-label hydrogen-bond-candidate` (repeatable; `CONTACT_LABELS`) lists only contacts with one of those labels,
 shortest first and then `--top`; `contact_count`, `contact_types`, interfaces and the histogram still cover every contact, and
 `listed_contacts` says how many matched. The viewer draws the 🔗 ⚡ 🟡 🧲 ones as dashed lines in 3Dmol.
+🎯 `--bin-index N` (with `--distance-bin`) lists only the contacts histogram bin N counted (`listed_bin`, and
+`listed_contacts == counts[N]`); the viewer lights up their atoms when that 📏 bar is clicked.
 
 New record commands use `--input-format` plus the common reader's column/path
 options. `--json` (default) requires exactly one result, including one pattern;
