@@ -38,9 +38,27 @@ class StructureTests(unittest.TestCase):
         self.assertEqual(len(doc['models']),2)
         self.assertEqual(doc['residue_contact_pairs'],1)
 
+    def test_geometry_accepts_source_text_and_selects_model(self):
+        parsed=parse_structure(CIF)
+        options={'cutoff':3,'top':1,'distance_bin':0.5,'labels':['disulfide-candidate']}
+        self.assertEqual(geometry(CIF,format='cif',**options),geometry(parsed,**options))
+        self.assertEqual(geometry(CIF,bin_index=4,**options),geometry(parsed,bin_index=4,**options))
+        selected={**parsed,'atoms':[a for a in parsed['atoms'] if a.model=='1']}
+        self.assertEqual(geometry(CIF,model='1',**options),geometry(selected,**options))
+        self.assertEqual(geometry(parsed,model='1',**options),geometry(selected,**options))
+        with self.assertRaisesRegex(ValueError,'unknown coordinate model'):
+            geometry(CIF,model='missing')
+        with self.assertRaisesRegex(ValueError,'atom limit exceeded'):
+            geometry(CIF,max_atoms=1)
+        with self.assertRaisesRegex(ValueError,'format must be cif or pdb'):
+            geometry(CIF,format='xyz')
+        with self.assertRaisesRegex(ValueError,'require structure text'):
+            geometry(parsed,format='cif')
+
     def test_pdb_fixed_columns_and_invalid_coordinates(self):
         line=f'ATOM  {1:5d} {"SG":>4s} {"CYS":3s} A{1:4d}    {0:8.3f}{0:8.3f}{0:8.3f}{1:6.2f}{10:6.2f}          {"S":>2s}'
         structure=parse_structure(line,format='pdb')
+        self.assertEqual(geometry(line,format='pdb'),geometry(structure))
         self.assertEqual(structure['atoms'][0].name,'SG')
         self.assertEqual(structure['atoms'][0].element,'S')
         with self.assertRaises(ValueError): parse_structure('ATOM  1',format='pdb')
