@@ -291,12 +291,14 @@ jobs:
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: "26"
+      - name: Prepare the canonical browser builder
+        if: ${{ matrix.python-version == '3.15' && github.event_name == 'pull_request' && (contains(github.event.pull_request.body, '[3kmd-benchmark]') || contains(github.event.pull_request.body, '[9eww-benchmark]')) }}
+        timeout-minutes: 4
+        run: npm ci --prefix .test-deps/MAKIMONO/tools/build/browser-modules --ignore-scripts
       - name: Build verified Plotly module with MAKIMONO
         if: ${{ matrix.python-version == '3.15' && github.event_name == 'pull_request' && (contains(github.event.pull_request.body, '[3kmd-benchmark]') || contains(github.event.pull_request.body, '[9eww-benchmark]')) }}
         timeout-minutes: 4
-        run: |
-          npm ci --prefix .test-deps/MAKIMONO/tools/build/browser-modules --ignore-scripts
-          python -S .test-deps/MAKIMONO/tools/build/browser-modules/build.py plotly reports/${{ contains(github.event.pull_request.body, '[9eww-benchmark]') && '9eww-benchmark' || '3kmd-benchmark' }}/assets --adopt-tool .test-deps/browser-build/tools/js_adopt.py
+        run: python -S .test-deps/MAKIMONO/tools/build/browser-modules/build.py plotly reports/${{ contains(github.event.pull_request.body, '[9eww-benchmark]') && '9eww-benchmark' || '3kmd-benchmark' }}/assets --adopt-tool .test-deps/browser-build/tools/js_adopt.py
       - name: Observe actual 3D panels with BrowserTestKit
         if: ${{ matrix.python-version == '3.15' && github.event_name == 'pull_request' && (contains(github.event.pull_request.body, '[3kmd-benchmark]') || contains(github.event.pull_request.body, '[9eww-benchmark]')) }}
         timeout-minutes: 4
