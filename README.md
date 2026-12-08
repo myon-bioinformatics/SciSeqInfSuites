@@ -264,7 +264,11 @@ and the boundary with the full pytest suite.
 FFT/STFT, dominant frequency, 🎼 pitch (`fundamental_frequency`: the note a
 recording plays even under a louder overtone; `pitch`: its name and cents;
 `resample`: the recording played faster or slower, as a sampler transposes it),
-RBJ low/high/band-pass filters, and silence intervals. These implementations and regression suites originate from
+RBJ low/high/band-pass filters, and silence intervals. 🎹 It also owns the
+note arithmetic a composer needs: `note_number` / `note_frequency` (note and
+key names with ♭ ♯ ⇄ MIDI ⇄ Hz), `note_plan` (typed note names as a timed
+score) and `chord_plan` (chord degrees in a major key, arpeggiated, in Hz and
+microseconds). These implementations and regression suites originate from
 [SakAnalytics @ a7ed28d5b632](https://github.com/myon-bioinformatics/SakAnalytics/blob/a7ed28d5b632de62377c6b9a951ca1c80b79bcf1/sakanalytics.py).
 The existing `ssislib.wave.sample_wave` generates sinusoidal superpositions;
 pass `[record["values"]]` to signal processing functions. Audio playback,

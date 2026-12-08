@@ -1,6 +1,7 @@
 """Scientific sampled-signal processing: PCM WAV / AIFF, levels, fft, magnitude_spectrum,
-stft, dominant_frequency, fundamental_frequency (pitch), resample (transposition), lowpass, highpass,
-bandpass and silence detection.
+stft, dominant_frequency, fundamental_frequency (pitch), resample (transposition), note names ⇄ MIDI ⇄ Hz,
+note_plan / chord_plan (typed notes and chord degrees as a timed, pitched score), lowpass, highpass, bandpass and
+silence detection.
 
 Transferred from SakAnalytics a7ed28d5b632de62377c6b9a951ca1c80b79bcf1 (MIT). Channel × frame;
 standard library only. Numerical sampling of sinusoids stays in ssislib.wave.
@@ -696,6 +697,112 @@ def pitch(frequency, *, a4=440.0):
     return {"frequency_hz": float(frequency), "midi": midi,
             "note": ("C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B")[midi % 12] + str(midi // 12 - 1),
             "note_hz": a4 * 2 ** ((midi - 69) / 12), "cents": 100 * (steps - round(steps))}
+
+
+def note_number(name):
+    """MIDI number of a note name, or pitch class 0–11 of a key name.
+
+    ``name`` is a letter A–G (either case), an optional ``#`` ``♯`` ``b`` ``♭``, and an octave −1…9: ``A4`` → 69,
+    ``C-1`` → 0, ``D♭4`` = ``C#4`` → 61 (MIDI 0…127). Without the octave it names a key: ``C`` → 0, ``B♭`` = ``A#`` → 10.
+    Anything else raises ValueError.
+    """
+    import re
+    match = re.fullmatch(r"([A-Ga-g])([#b♯♭]?)(-?[0-9])?", name) if isinstance(name, str) else None
+    if not match:
+        raise ValueError(f"invalid note: {name}")
+    step = {"C": 0, "D": 2, "E": 4, "F": 5, "G": 7, "A": 9, "B": 11}[match[1].upper()] \
+        + {"": 0, "#": 1, "♯": 1, "b": -1, "♭": -1}[match[2]]
+    if match[3] is None:
+        return step % 12
+    midi = (int(match[3]) + 1) * 12 + step
+    if not 0 <= midi <= 127:
+        raise ValueError(f"note outside MIDI 0..127: {name}")
+    return midi
+
+
+def note_frequency(note, *, a4=440.0):
+    """Equal-tempered frequency in Hz of a note name (``"B♭4"``) or MIDI number (69 → ``a4``)."""
+    if isinstance(a4, bool) or not isinstance(a4, (int, float)) or not math.isfinite(a4) or a4 <= 0:
+        raise ValueError("a4 must be a finite number greater than 0")
+    if isinstance(note, str):
+        if note[-1:] not in "0123456789":
+            raise ValueError(f"invalid note: {note}")
+        note = note_number(note)
+    if isinstance(note, bool) or not isinstance(note, (int, float)) or not math.isfinite(note):
+        raise ValueError("note must be a note name or a MIDI number")
+    return a4 * 2 ** ((note - 69) / 12)
+
+
+def _tempo(bpm):
+    if type(bpm) is not int or not 30 <= bpm <= 300:
+        raise ValueError("bpm must be an integer from 30 to 300")
+    return bpm
+
+
+def note_plan(text, bpm=120, note_unit=8):
+    """A melody typed as note names, as a timed score: ``[{note, midi, start_us, duration_us}]``.
+
+    ``text`` holds 1…256 note names (see :func:`note_number`) separated by spaces or commas, at most 8192 characters;
+    each lasts one ``note_unit``-th note (4 or 8) at ``bpm`` (30…300), in integer microseconds, back to back. ``note``
+    is spelled ``A4`` / ``C#4`` / ``Eb4``, as typed but for the letter's case and ``♯`` ``♭``.
+    """
+    import re
+    _tempo(bpm)
+    if type(note_unit) is not int or note_unit not in (4, 8):
+        raise ValueError("note_unit must be 4 or 8")
+    if not isinstance(text, str) or len(text) > 8192:
+        raise ValueError("notes must be at most 8192 characters")
+    names = [token for token in re.split(r"[ \t\r\n\f\v,]+", text) if token]
+    if not 1 <= len(names) <= 256:
+        raise ValueError("provide 1..256 notes")
+    duration = (240_000_000 + bpm * note_unit // 2) // (bpm * note_unit)
+    plan = []
+    for index, name in enumerate(names):
+        if name[-1:] not in "0123456789":
+            raise ValueError(f"invalid note: {name}")
+        plan.append({"note": name[0].upper() + name[1:].replace("♯", "#").replace("♭", "b"), "midi": note_number(name),
+                     "start_us": index * duration, "duration_us": duration})
+    return plan
+
+
+def chord_plan(parts, key, bpm):
+    """Chords named by degree, arpeggiated in a major key: ``{notes: [{note, start_us, duration_us}], starts_us}``.
+
+    ``parts`` is ``[{"chords": [...]}, ...]`` (other keys are ignored); a chord is a roman numeral ``I``…``VII``
+    (major) or ``i``…``vii`` (minor), then optionally ``dim`` / ``°`` and ``7``. ``key`` is a key name
+    (:func:`note_number`: ``C``, ``B♭``, ``F#`` …) and the chords sound from middle C upward. One chord tone lasts
+    an eighth note at ``bpm`` (30…300), played for 85 % of it. ``note`` is the frequency in Hz; times are integer
+    microseconds, rounded from the absolute beat index (not accumulated); ``starts_us`` is where each part begins.
+    """
+    import re
+    try:
+        if not isinstance(key, str) or key[-1:] in "0123456789":
+            raise ValueError
+        tonic = note_number(key)
+    except ValueError:
+        raise ValueError(f"invalid key: {key}") from None
+    _tempo(bpm)
+    scale, degrees = (0, 2, 4, 5, 7, 9, 11), ("I", "II", "III", "IV", "V", "VI", "VII")
+    notes, starts_us = [], []
+    duration_us = (25_500_000 + bpm // 2) // bpm
+
+    def start_us(index):
+        return (index * 30_000_000 + bpm // 2) // bpm
+    for part in parts:
+        starts_us.append(start_us(len(notes)))
+        for chord in part["chords"]:
+            match = re.fullmatch(r"([IViv]+)(dim|°)?(7)?", chord) if isinstance(chord, str) else None
+            roman = match[1] if match else ""
+            if roman.upper() not in degrees or roman not in (roman.upper(), roman.lower()):
+                raise ValueError(f"unsupported chord: {chord}")
+            diminished = bool(match[2])
+            intervals = [0, 3 if diminished or roman == roman.lower() else 4, 6 if diminished else 7]
+            if match[3]:
+                intervals.append(9 if diminished else 10)
+            for semitones in intervals:
+                midi = 60 + tonic + scale[degrees.index(roman.upper())] + semitones
+                notes.append({"note": note_frequency(midi), "start_us": start_us(len(notes)), "duration_us": duration_us})
+    return {"notes": notes, "starts_us": starts_us}
 
 
 def resample(samples, ratio):
