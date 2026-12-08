@@ -568,11 +568,13 @@ class ScoreTests(unittest.TestCase):
         self.assertAlmostEqual(diminished[3]["note"] / diminished[0]["note"], 2 ** (9 / 12))
         self.assertEqual(len(signal.chord_plan([{"chords": ["i", "vii°7", "V7"]}], "F#", 30)["notes"]), 3 + 4 + 4)
         json.dumps(signal.chord_plan(parts, "E♭", 90), allow_nan=False)
+        self.assertEqual(len(signal.chord_plan([{"chords": ["I"] * 16}] * 2, "C", 120)["notes"]), 96)   # 32 chords fit
         one = [{"chords": ["I"]}]
         for part, key, bpm, says in ((one, "H", 120, "key"), (one, "C4", 120, "key"), (one, "", 120, "key"), (one, "B♭♭", 120, "key"),
                                      (one, None, 120, "key"), (one, "C", 120.5, "bpm"), (one, "C", True, "bpm"), (one, "C", 301, "bpm"),
                                      ([{"chords": ["IX"]}], "C", 120, "IX"), ([{"chords": ["Iv"]}], "C", 120, "Iv"),
-                                     ([{"chords": [7]}], "C", 120, "chord")):
+                                     ([{"chords": [7]}], "C", 120, "chord"), ([], "C", 120, "1..32 chords"),
+                                     ([{"chords": []}], "C", 120, "1..32 chords"), ([{"chords": ["I"] * 17}] * 2, "C", 120, "1..32 chords")):
             with self.subTest(key=key, bpm=bpm, says=says), self.assertRaisesRegex(ValueError, says):
                 signal.chord_plan(part, key, bpm)
 
