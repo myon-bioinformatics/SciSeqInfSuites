@@ -48,7 +48,7 @@ class BrowserDispatchTests(unittest.TestCase):
             ))
             self.assertEqual(call.kwargs["cwd"], root)
             self.assertEqual(call.kwargs["env"]["PYTHONPATH"], os.pathsep.join([
-                str(root), str(root / ".test-deps/structure/DRAgoWing"), str(btk),
+                str(root), str(btk),
             ]))
             self.assertFalse(call.kwargs["capture"])
             self.assertEqual(call.kwargs["timeout"], 210)

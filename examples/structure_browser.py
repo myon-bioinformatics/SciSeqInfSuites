@@ -10,36 +10,26 @@ from pathlib import Path
 import os
 from time import perf_counter
 
-# Hook before the documented PSWB inline initializers. Return the original
-# newPlot promise unchanged; attach an observer, not a second render.
+# Prepend one observer module before PSWB's inline module initializers. Return
+# MAKIMONO's original react promise unchanged; never perform a second render.
 INIT = r"""
-(() => {
-    const observations = window.__ssisPlotly = {};
-    let plotly;
-    Object.defineProperty(window, 'Plotly', {
-        configurable: true,
-        get: () => plotly,
-        set(value) {
-            plotly = value;
-            if (!value || typeof value.newPlot !== 'function') return;
-            const original = value.newPlot;
-            value.newPlot = function(target, ...args) {
-                const id = typeof target === 'string' ? target : target.id;
-                const start = performance.now();
-                const pending = original.call(this, target, ...args);
-                Promise.resolve(pending).then(() => {
-                    observations[id] = {new_plot_ms: performance.now() - start};
-                    requestAnimationFrame(() => requestAnimationFrame(() => {
-                        observations[id].two_frames_ms = performance.now() - start;
-                    }));
-                }, error => {
-                    observations[id] = {error: String(error)};
-                });
-                return pending;
-            };
-        }
+import Plotly from './assets/plotly.min.mjs';
+const observations = window.__ssisPlotly = {};
+const original = Plotly.react;
+Plotly.react = function(target, ...args) {
+    const id = typeof target === 'string' ? target : target.id;
+    const start = performance.now();
+    const pending = original.call(this, target, ...args);
+    Promise.resolve(pending).then(() => {
+        observations[id] = {render_ms: performance.now() - start};
+        requestAnimationFrame(() => requestAnimationFrame(() => {
+            observations[id].two_frames_ms = performance.now() - start;
+        }));
+    }, error => {
+        observations[id] = {error: String(error)};
     });
-})();
+    return pending;
+};
 """
 PANELS = {'structure': 'figure.json', 'coordinate-preview': 'preview-figure.json'}
 TRACE_KEYS = ('type', 'mode', 'ids', 'x', 'y', 'z', 'customdata', 'meta')
@@ -58,7 +48,7 @@ def validate_traces(expected, observed):
 def capture(directory):
     from playwright.sync_api import sync_playwright
     from btk import find_browser, write_capture_evidence_cli
-    from dragowing import PLOTLY_JS_URL, verify_plotly_js
+    from btklib.evidence_gif import serve
     root = Path(directory).resolve()
     receipt = json.loads((root/'benchmark.json').read_text(encoding='utf-8'))
     html = root/'structure.html'
@@ -68,7 +58,7 @@ def capture(directory):
     sha = os.environ['GITHUB_SHA']
     run_id = os.environ['GITHUB_RUN_ID']
     attempt = os.environ['GITHUB_RUN_ATTEMPT']
-    result = dict(schema='ssis-structure-browser/1', stage='launch',
+    result = dict(schema='ssis-structure-browser/2', stage='launch',
                   sha=sha, run_id=run_id, run_attempt=attempt,
                   source_sha256=receipt['source_sha256'],
                   benchmark_sha256=sha256((root/'benchmark.json').read_bytes()).hexdigest(),
@@ -80,7 +70,22 @@ def capture(directory):
     result['launch_args'] = flags
     stage = 'failed'
     try:
-        with sync_playwright() as pw:
+        build_bytes = (root/'assets/plotly.build.json').read_bytes()
+        build = json.loads(build_bytes)
+        bundle = (root/'assets/plotly.min.mjs').read_bytes()
+        if (build['schema'] != 'makimono-plotly-build/1'
+                or build['bundle']['sha256'] != sha256(bundle).hexdigest()
+                or build['bundle']['bytes'] != len(bundle)
+                or 'renderFigure' not in build['exports']):
+            raise ValueError('Plotly module does not match the MAKIMONO build receipt')
+        source_html = html.read_text(encoding='utf-8')
+        if source_html.count('<head>') != 1:
+            raise ValueError('expected one HTML head for observation')
+        observed_html = source_html.replace('<head>', '<head><script type="module">' + INIT + '</script>', 1)
+        result['observed_html_sha256'] = sha256(observed_html.encode()).hexdigest()
+        result['render_method'] = 'react'
+        with serve(root) as site, sync_playwright() as pw:
+            bundle_url = site + '/assets/plotly.min.mjs'
             found = find_browser('chromium', pw.chromium.executable_path)
             if found['source'] == 'missing':
                 raise RuntimeError('BrowserTestKit found no installed Chromium')
@@ -99,12 +104,13 @@ def capture(directory):
                 page.set_default_timeout(30000)
                 responses = []
                 page.on('response', lambda response: responses.append(response)
-                        if response.url == PLOTLY_JS_URL else None)
+                        if response.url == bundle_url else None)
                 page.on('pageerror', lambda error: result['errors'].append(str(error)[:500]))
-                page.add_init_script(INIT)
+                page.route(site + '/structure.html', lambda route: route.fulfill(
+                    content_type='text/html; charset=utf-8', body=observed_html))
                 result['stage'] = 'navigate'
                 started = perf_counter()
-                page.goto(html.as_uri(), wait_until='load', timeout=45000)
+                page.goto(site + '/structure.html', wait_until='load', timeout=45000)
                 page.wait_for_function("""() => ['structure','coordinate-preview'].every(id =>
                     window.__ssisPlotly?.[id]?.error ||
                     Number.isFinite(window.__ssisPlotly?.[id]?.two_frames_ms))""", timeout=45000)
@@ -114,10 +120,15 @@ def capture(directory):
                 if result['errors'] or any('error' in item for item in timing.values()):
                     raise ValueError('Plotly page or promise failed')
                 if len(responses) != 1 or responses[0].status != 200:
-                    raise ValueError('expected a single successful Plotly CDN response')
-                bundle = verify_plotly_js(responses[0].body())
-                result['plotly'] = dict(version=page.evaluate('window.Plotly.version'),
-                    url=PLOTLY_JS_URL, sha256=sha256(bundle).hexdigest(), bytes=len(bundle))
+                    raise ValueError('expected one successful local Plotly module response')
+                if responses[0].body() != bundle:
+                    raise ValueError('served Plotly module differs from the verified artifact')
+                result['plotly'] = dict(version=page.evaluate(
+                    "async () => (await import('./assets/plotly.min.mjs')).default.version"),
+                    url=bundle_url, sha256=sha256(bundle).hexdigest(), bytes=len(bundle),
+                    build_receipt_sha256=sha256(build_bytes).hexdigest())
+                if page.evaluate("'Plotly' in globalThis"):
+                    raise ValueError('Plotly leaked into the browser global namespace')
                 result['stage'] = 'assert'
                 for panel, filename in PANELS.items():
                     expected = json.loads((root/filename).read_text(encoding='utf-8'))['data']
@@ -132,6 +143,7 @@ def capture(directory):
                     # all-atoms visibility contract before the comparison capture.
                     if panel == 'structure':
                         visible = target.evaluate("""async el => {
+                            const {default: Plotly} = await import('./assets/plotly.min.mjs');
                             const button = el.layout.updatemenus[0].buttons
                                 .find(b => b.label === 'All atoms + guides');
                             await Plotly.restyle(el, ...button.args);
@@ -151,9 +163,9 @@ def capture(directory):
                     target.screenshot(path=captures/screenshots[list(PANELS).index(panel)], timeout=30000)
                 if result['errors']:
                     raise ValueError('page errors during capture')
-                # Keep per-panel promise times; total wall time includes navigation/CDN.
+                # Keep per-panel promise times; total wall time includes navigation/module loading.
                 result['browser_render_seconds'] = {
-                    key: timing[key]['new_plot_ms']/1000 for key in PANELS}
+                    key: timing[key]['render_ms']/1000 for key in PANELS}
             finally:
                 browser.close()
         result['stage'] = 'seal'

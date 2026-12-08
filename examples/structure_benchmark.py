@@ -334,7 +334,7 @@ def benchmark(identifier, output, *, format='cif', step=.01, max_error=.01):
         manifest['origin'], manifest['basis'], rows, step=manifest['step']))
     errors = _validate_preview(graph, manifest, figure, approx_figure, points, max_error)
     maximum, rms = errors['max_distance'], errors['rms_distance']
-    _require('Plotly.newPlot' in page and 'coordinate-preview' in page, 'missing Plotly panels')
+    _require('provider["renderFigure"]' in page and 'coordinate-preview' in page, 'missing Plotly module mounts')
 
     artifacts = {'graph.json': _json_bytes(graph), 'backbone.json': _json_bytes(paths),
                  'figure.json': _json_bytes(figure), 'preview-figure.json': _json_bytes(approx_figure),

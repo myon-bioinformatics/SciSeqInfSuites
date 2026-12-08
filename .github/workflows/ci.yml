@@ -88,18 +88,19 @@ jobs:
           save-cache: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
           prune-cache: true
 
-      - name: Fetch pinned shared vendor tool
+      - name: Fetch shared vendor tool
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: myon-bioinformatics/myon-bioinformatics
           ref: main
           path: .vendor-sync-tools
           persist-credentials: false
+          sparse-checkout-cone-mode: false
           sparse-checkout: |
-            vendor_sync.py
+            tools/vendor_sync.py
 
       - name: Verify vendored bytes against lock
-        run: python -S .vendor-sync-tools/vendor_sync.py check --manifest vendor.lock.json
+        run: python -S .vendor-sync-tools/tools/vendor_sync.py check --manifest vendor.lock.json
 
   test:
     name: ${{ matrix.name }}
@@ -178,6 +179,9 @@ jobs:
           sparse-checkout-cone-mode: false
           sparse-checkout: |
             pysaiyanweboo.py
+            pswlib/__init__.py
+            pswlib/browser.py
+            pswlib/html.py
       - name: Stage TalkCompress structure provider (main)
         if: matrix.os == 'ubuntu-latest' && matrix.python-version == '3.15'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -189,7 +193,6 @@ jobs:
           sparse-checkout-cone-mode: false
           sparse-checkout: |
             talkcompress.py
-            RulePeerCodec/__init__.py
             RulePeerCodec/snapshot_delta.py
             RulePeerCodec/numeric_rows.py
       - name: Stage CaChereCyCle structure provider (main)
@@ -247,12 +250,53 @@ jobs:
             pyproject.toml
             uv.lock
             btk.py
+            btklib
+            vendor/cli_args.py
+            vendor/cli_args-LICENSE
+            vendor/pillow_min
       - name: Measure real structure and preserve exact source
         if: ${{ matrix.python-version == '3.15' && github.event_name == 'pull_request' && (contains(github.event.pull_request.body, '[3kmd-benchmark]') || contains(github.event.pull_request.body, '[9eww-benchmark]')) }}
         timeout-minutes: 3
         env:
           PYTHONPATH: ${{ github.workspace }}:${{ github.workspace }}/.test-deps/structure/DRAgoWing:${{ github.workspace }}/.test-deps/structure/ascii_artist:${{ github.workspace }}/.test-deps/structure/PySaiyanWeBoo:${{ github.workspace }}/.test-deps/structure/CaChereCyCle:${{ github.workspace }}/.test-deps/structure/TalkCompress:${{ github.workspace }}/.test-deps/structure/PythDRagoras
         run: python -S examples/structure_benchmark.py --pdb ${{ contains(github.event.pull_request.body, '[9eww-benchmark]') && '9EWW' || '3KMD' }} --out reports/${{ contains(github.event.pull_request.body, '[9eww-benchmark]') && '9eww-benchmark' || '3kmd-benchmark' }}
+      - name: Stage verified MAKIMONO browser builder
+        if: ${{ matrix.python-version == '3.15' && github.event_name == 'pull_request' && (contains(github.event.pull_request.body, '[3kmd-benchmark]') || contains(github.event.pull_request.body, '[9eww-benchmark]')) }}
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: myon-bioinformatics/MAKIMONO
+          ref: 217aa93c024b94bdcb446226437a781dc423868b # merged MAKIMONO #313; canonical browser module builder
+          path: .test-deps/MAKIMONO
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            tools/build/browser-modules
+            makimonolib/vendor_support.py
+            vendor/cli_args.py
+      - name: Stage canonical JavaScript adoption tool
+        if: ${{ matrix.python-version == '3.15' && github.event_name == 'pull_request' && (contains(github.event.pull_request.body, '[3kmd-benchmark]') || contains(github.event.pull_request.body, '[9eww-benchmark]')) }}
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: myon-bioinformatics/myon-bioinformatics
+          ref: main
+          path: .test-deps/browser-build
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            tools/js_adopt.py
+            tools/repo_cli.py
+            vendor/cli_args.py
+      - name: Prepare Node for the canonical browser build
+        if: ${{ matrix.python-version == '3.15' && github.event_name == 'pull_request' && (contains(github.event.pull_request.body, '[3kmd-benchmark]') || contains(github.event.pull_request.body, '[9eww-benchmark]')) }}
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "26"
+      - name: Build verified Plotly module with MAKIMONO
+        if: ${{ matrix.python-version == '3.15' && github.event_name == 'pull_request' && (contains(github.event.pull_request.body, '[3kmd-benchmark]') || contains(github.event.pull_request.body, '[9eww-benchmark]')) }}
+        timeout-minutes: 4
+        run: |
+          npm ci --prefix .test-deps/MAKIMONO/tools/build/browser-modules --ignore-scripts
+          python -S .test-deps/MAKIMONO/tools/build/browser-modules/build.py plotly reports/${{ contains(github.event.pull_request.body, '[9eww-benchmark]') && '9eww-benchmark' || '3kmd-benchmark' }}/assets --adopt-tool .test-deps/browser-build/tools/js_adopt.py
       - name: Observe actual 3D panels with BrowserTestKit
         if: ${{ matrix.python-version == '3.15' && github.event_name == 'pull_request' && (contains(github.event.pull_request.body, '[3kmd-benchmark]') || contains(github.event.pull_request.body, '[9eww-benchmark]')) }}
         timeout-minutes: 4

@@ -136,7 +136,6 @@ def cmd_run_structure_browser(out_dir: str) -> int:
     print(f"BrowserTestKit {head}")
     env = _cli.build_env({"PYTHONPATH": os.pathsep.join([
         str(ROOT),
-        str(ROOT / ".test-deps/structure/DRAgoWing"),
         str(btk),
     ])}, inherit=True)
     res = _cli.run_command(

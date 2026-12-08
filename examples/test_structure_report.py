@@ -1,5 +1,8 @@
 """Opt-in integration test with the real sibling APIs and synthetic PDB."""
 import hashlib
+from html import unescape
+import json
+import re
 import unittest
 
 from structure_report import (build_report, acquire_pdb, build_dna_report,
@@ -13,6 +16,7 @@ def pdb_line(i, atom, res, chain, number, x, y):
 
 class StructureReportTest(unittest.TestCase):
     def test_four_provider_report(self):
+        from pysaiyanweboo import UI_FONT
         data = '\n'.join([pdb_line(1, 'CA', 'ALA', 'A', 1, 0., 0.),
                           pdb_line(2, 'CA', 'GLY', 'A', 2, 3.8, 0.),
                           pdb_line(3, "C4'", 'DA', 'E', 1, 0., 5.),
@@ -27,7 +31,14 @@ class StructureReportTest(unittest.TestCase):
         self.assertEqual([p['atom_ids'] for p in paths],
                          [['a0', 'a1'], ['a2', 'a3'], ['a4', 'a5']])
         self.assertIn('Guide points', table)
-        self.assertIn('Plotly.newPlot', page)
+        mounts = [json.loads(unescape(value)) for value in re.findall(r'data-pswb-args="([^"]+)"', page)]
+        self.assertEqual(mounts[0], [figure, {'layout': {'height': 650, 'font': {'family': UI_FONT}}}])
+        self.assertEqual(mounts[1][1], {'layout': {'height': 360}})
+        self.assertEqual(page.count('class="ui-panel"'), 2)
+        self.assertEqual(page.count('provider["renderFigure"]'), 2)
+        self.assertIn('./assets/plotly.min.mjs', page)
+        self.assertNotIn('Plotly.newPlot', page)
+        self.assertNotIn('cdn.plot.ly', page)
         self.assertEqual(sum(graph['distance_histogram']['counts']), graph['contact_count'])   # 📏 every contact, before top
         self.assertEqual(len(graph['distance_histogram']['counts']), 30)                        # 3 Å in 0.1 Å bins
         self.assertIn('id="contact-distances"', page)
