@@ -64,9 +64,9 @@ linked by `origin_id`; this adapter does not infer causes or ingest chat history
 
 CodeQL is deliberately removed from this repository's CI. The behavior gates
 are `python -S -m unittest discover -s tests` plus the locked `uv run --locked pytest` suite on
-Python 3.11, 3.12 and 3.15 on Linux. The same test matrix also uses Python 3.15
-on Windows/macOS for both the stdlib smoke and locked pytest. Python 3.10
-retains the shared stdlib-only reader smoke.
+Python 3.12 and 3.15 on Linux. The same test matrix also uses Python 3.15
+on Windows/macOS for both the stdlib smoke and locked pytest. The shared
+stdlib-only runtime lane checks Python 3.12 on Linux, Windows and macOS.
 A failed test retains its nonzero status. Workflow changes are
 checked by the `actionlint` job in CI (the parent's shared reusable workflow).
 Docs-only changes do not trigger the CI workflow.
