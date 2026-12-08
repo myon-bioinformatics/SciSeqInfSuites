@@ -1,6 +1,6 @@
 import math, unittest
 from dataclasses import replace
-from ssislib.structure_tools import Atom, parse_structure, geometry, structure_graph
+from ssislib.structure_tools import Atom, parse_structure, geometry, structure_graph, element_composition
 
 CIF='''data_demo
 _title
@@ -28,6 +28,28 @@ ATOM 3 S SG CYS B 2 0 0 0 . 2
 
 
 class StructureTests(unittest.TestCase):
+    def test_element_composition_counts_coordinate_records_not_contacts(self):
+        mixed=CIF.replace('ATOM 2 S SG','ATOM 2 o SG')
+        parsed=parse_structure(mixed)
+        all_records=element_composition(mixed)
+        self.assertEqual(all_records,element_composition(parsed))
+        self.assertEqual(all_records['element_counts'],{'O':1,'S':2})
+        self.assertEqual(all_records['atom_count'],3)
+        self.assertEqual(all_records['source_sha256'],parsed['source_sha256'])
+        chosen=element_composition(mixed,model='1')
+        self.assertEqual(chosen['element_counts'],{'O':1,'S':1})
+        self.assertEqual(chosen['atom_count'],2)
+        self.assertEqual(chosen['model'],'1')
+        self.assertEqual(chosen['atom_count'],geometry(mixed,model='1')['atom_count'])
+        pdb=f'HETATM{1:5d} {"ZN":>4s} {"LIG":3s} A{1:4d}    {0:8.3f}{0:8.3f}{0:8.3f}{1:6.2f}{10:6.2f}          {"Zn":>2s}'
+        self.assertEqual(element_composition(pdb,format='pdb')['element_counts'],{'ZN':1})
+        with self.assertRaisesRegex(ValueError,'unknown coordinate model'):
+            element_composition(mixed,model='missing')
+        with self.assertRaisesRegex(ValueError,'atom limit exceeded'):
+            element_composition(mixed,max_atoms=1)
+        with self.assertRaisesRegex(ValueError,'format must be cif or pdb'):
+            element_composition(mixed,format='xyz')
+
     def test_cif_models_distance_candidates_and_evidence(self):
         structure=parse_structure(CIF)
         doc=geometry(structure,cutoff=3)
