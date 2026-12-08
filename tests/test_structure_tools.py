@@ -79,6 +79,22 @@ class StructureTests(unittest.TestCase):
         for bad in (0,-1,5,float('nan'),True,0.0001):
             with self.assertRaises(ValueError): geometry(structure,cutoff=3,distance_bin=bad)
 
+    def test_bounded_contacts_preserve_tie_order_and_all_counts(self):
+        atoms=[Atom(str(i),'CA','C','ALA',str(i%2),str(i),'1','',i,0,0) for i in range(12)]
+        structure={'atoms':atoms,'source_sha256':'ties'}
+        for wanted in (None,('interface-contact',)):
+            full=geometry(structure,cutoff=3,top=100,distance_bin=0.5,labels=wanted)
+            for top in (1,3,12):
+                doc=geometry(structure,cutoff=3,top=top,distance_bin=0.5,labels=wanted)
+                self.assertEqual(doc['contacts'],full['contacts'][:top])
+                self.assertEqual(doc['omitted_contacts'],len(full['contacts'])-top)
+                for key in ('contact_count','contact_types','interfaces','distance_histogram','residue_contact_pairs'):
+                    self.assertEqual(doc[key],full[key])
+                self.assertEqual(set(doc['atom_references']),{str(i) for c in doc['contacts'] for i in c['atoms']})
+            self.assertEqual([c['atoms'] for c in full['contacts'][:3]],[[0,1],[1,2],[2,3]])
+        with self.assertRaisesRegex(ValueError,'contact limit exceeded'):
+            geometry(structure,cutoff=3,top=1,max_contacts=2,distance_bin=0.5)
+
     def test_labels_list_only_those_candidates_and_keep_every_count(self):
         atoms=[Atom('1','NZ','N','LYS','A','1','1','',0,0,0),Atom('2','OD1','O','ASP','B','2','1','',3.0,0,0),
                Atom('3','CA','C','ALA','A','3','1','',0,1.0,0),Atom('4','CA','C','GLY','A','4','1','',0,2.2,0)]
