@@ -1,6 +1,7 @@
-import math, unittest
+import hashlib, math, unittest
 from dataclasses import replace
-from ssislib.structure_tools import Atom, parse_structure, geometry, structure_graph, element_composition
+from unittest.mock import patch
+from ssislib.structure_tools import Atom, parse_structure, geometry, structure_graph, element_composition, structure_analysis
 
 CIF='''data_demo
 _title
@@ -49,6 +50,35 @@ class StructureTests(unittest.TestCase):
             element_composition(mixed,max_atoms=1)
         with self.assertRaisesRegex(ValueError,'format must be cif or pdb'):
             element_composition(mixed,format='xyz')
+
+    def test_structure_analysis_shares_one_parse_and_preserves_reports(self):
+        pdb = ('ATOM      1  NZ  LYS A   1       0.000   1.250   2.500  1.00  0.00           N  \n'
+               'ATOM      2  OD1 ASP B   2       3.000   1.250   2.500  1.00  0.00           O  \n'
+               'ATOM      3  CB  ALA A   3       0.000   4.300   2.500  1.00  0.00           C  \n')
+        for text, fmt in ((CIF, 'cif'), (pdb, 'pdb')):
+            for model in (None, '1'):
+                for options in ({'top': 1, 'distance_bin': 0.1},
+                                {'top': 1, 'distance_bin': 0.1, 'bin_index': 30},
+                                {'top': 1, 'distance_bin': 0.1, 'labels': ['salt-bridge-candidate']}):
+                    with self.subTest(format=fmt, model=model, options=options):
+                        expected = {'composition': element_composition(text, format=fmt, model=model),
+                                    'geometry': geometry(text, format=fmt, model=model, **options)}
+                        with patch('ssislib.structure_tools.parse_structure', wraps=parse_structure) as parse:
+                            actual = structure_analysis(text, format=fmt, model=model, **options)
+                            parse.assert_called_once_with(text, format=fmt, max_atoms=20000)
+                        self.assertEqual(actual, expected)
+                        self.assertEqual(actual['composition']['source_sha256'], hashlib.sha256(text.encode()).hexdigest())
+                        self.assertEqual(actual['geometry']['source_sha256'], actual['composition']['source_sha256'])
+                        self.assertLessEqual(len(actual['geometry']['contacts']), 1)
+                        parsed = parse_structure(text, format=fmt)
+                        with patch('ssislib.structure_tools.parse_structure', side_effect=AssertionError('unexpected parse')):
+                            self.assertEqual(structure_analysis(parsed, model=model, **options), expected)
+        for kwargs, message in (({'max_atoms': 1}, 'atom limit exceeded'),
+                                ({'max_contacts': 0}, 'max_contacts'),
+                                ({'model': 'missing'}, 'unknown coordinate model'),
+                                ({'format': 'xyz'}, 'format must be cif or pdb')):
+            with self.assertRaisesRegex(ValueError, message):
+                structure_analysis(CIF, **kwargs)
 
     def test_cif_models_distance_candidates_and_evidence(self):
         structure=parse_structure(CIF)
