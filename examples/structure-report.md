@@ -30,8 +30,22 @@ clean working trees). Example commands for bash:
 PYTHONPATH="$PWD:$PWD/../DRAgoWing:$PWD/../ascii_artist:$PWD/../PySaiyanWeBoo:$PWD/../CaChereCyCle:$PWD/../TalkCompress:$PWD/../PythDRagoras" python -S examples/structure_report.py --pdb 3KMD --out build/3kmd
 ```
 
-Open `build/3kmd/structure.html` in a browser with the existing PSWB Plotly CDN
-available. Select **DNA only**, **PROTEIN only**, **All polymer guides**, or
+Build Plotly with MAKIMONO's existing verified source gate and serve the output
+over HTTP. The existing optional CI lane performs the same preparation; Node is
+used for this build, not by the rendered page or SSIS numerical runtime.
+
+```sh
+npm ci --prefix ../MAKIMONO/tools/build/browser-modules --ignore-scripts
+python -S ../MAKIMONO/tools/build/browser-modules/build.py plotly build/3kmd/assets --adopt-tool ../myon-bioinformatics/tools/js_adopt.py
+python -m http.server --bind 127.0.0.1 --directory build/3kmd 8000
+```
+
+Open `http://127.0.0.1:8000/structure.html`. PSWB's generic
+`pswlib.browser.mount_html` calls MAKIMONO's `renderFigure` export; the emitted
+module, license and build receipt remain beside the report. The mounts retain
+the `ui-panel` containers and Meiryo-first font fallback; each figure keeps its
+own colors and backgrounds. Select **DNA only**,
+**PROTEIN only**, **All polymer guides**, or
 **All atoms + guides**. Click individual legend entries to inspect chains and
 contact candidates. 📏 Below it, DRAgoWing's `contact_distance_figure` shows the model's contact-distance
 distribution: every contact within 3 Å, from `structure_graph(..., distance_bin=0.1)`, counted before the
@@ -216,26 +230,41 @@ model or inferred physical bond order is created by the renderer.
 
 The existing Python 3.15 native CI job can run the real 3KMD benchmark and
 browser observation when the PR body contains the literal marker
-`[3kmd-benchmark]` **at automatic PR workflow start**. Ordinary PRs, pushes
-and schedules do not incur live RCSB/CDN requests or browser provisioning.
+`[3kmd-benchmark]` or `[9eww-benchmark]` **at automatic PR workflow start**. Ordinary PRs, pushes
+and schedules do not incur live RCSB requests, module builds or browser provisioning.
+Use the same lane with `[9eww-benchmark]` instead to measure human p53 mRNA
+CDS (120 nt; RCSB 9EWW), retaining `reports/9eww-benchmark` and its artifact.
+This is a deposited fragment, not the full TP53 transcript or proven bonds.
+The numeric receipt also compares separate and shared composition/geometry
+calls with identical 3 Å cutoff and top 300, requiring equal reports and
+source hashes; each timing is one sample. No persistent analysis cache.
 The opt-in diagnostic fails if live acquisition or actual rendering fails;
 a synthetic test or missing capture is not a successful real-data sample.
 No new workflow or SSIS dependency is introduced.
 
 BrowserTestKit is checked out at main (the run prints the observed commit) and its
 existing locked optional browser group and `find_browser` /
-`write_capture_evidence_cli` APIs are reused. The runner's available Chromium
+`write_capture_evidence_cli` APIs plus `btklib.evidence_gif.serve` are reused. The runner's available Chromium
 is selected by BTK; no independent browser installer is added. The application
-adapter `examples/structure_browser.py` instruments the actual PSWB
-`Plotly.newPlot` call before initialization, compares actual trace IDs,
+observer `examples/structure_browser.py` imports MAKIMONO's module before the
+existing PSWB mounts, observes the actual `react` promise before initialization, compares actual trace IDs,
 coordinates and guide metadata to the two figure JSON files, activates the
 existing all-atoms view, and captures both panels. The recorded per-panel
 promise-settlement durations and two-animation-frame observations are not
 GPU completion or screenshot encoding times. Initial original render has
 guides visible; the subsequent all-atoms capture is not timed as initial render.
-Chromium software WebGL flags, version, Plotly CDN bytes/digest/version,
-input hashes and current CI checkout/run identity are recorded. Plotly CDN
-remains the existing unpinned PSWB URL; compare only matching bundle digests.
+Chromium software WebGL flags, version, local module bytes/digest/version,
+input hashes and current CI checkout/run identity are recorded. The module is
+built by MAKIMONO at `217aa93c024b94bdcb446226437a781dc423868b`, using the
+canonical parent's `js_adopt` from `main` (the `tools/` path was reviewed at
+`c79827d29283270bb987e6b6b2e8de7546ede707`; the checkout records the run's revision);
+the builder verifies declared upstream Git blobs and SHA-256 before emitting
+`assets/plotly.min.mjs`, its license and `plotly.build.json`. Browser response
+bytes must match that receipt. There is no global `window.Plotly` or classic
+script/CDN fallback. The browser receipt uses `ssis-structure-browser/2` with
+`render_method: react` and per-panel `render_ms`; `browser_render_seconds` keeps
+the per-panel seconds. Original and observer-instrumented HTML hashes are kept
+separately. Compare timings only with matching module hashes and rendering method.
 
 The existing artifact uploader preserves `reports/3kmd-benchmark`, including
 `benchmark.json`, original and preview JSON/HTML, source and parsed CCZ1 files,

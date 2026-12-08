@@ -295,6 +295,28 @@ def benchmark(identifier, output, *, format='cif', step=.01, max_error=.01):
     _require(not miss and hit and original == restored and observations == repeated_observations
              and bits == _float_bits(restored['atoms']), 'parsed cache roundtrip mismatch')
 
+    # Reuse the molecule viewer's provider entry points with the observed
+    # graph's cutoff. Keep the benchmark bounded and avoid persistent caches.
+    from ssislib.structure_tools import element_composition, geometry, structure_analysis
+    options = dict(cutoff=3.0, distance_bin=0.1, top=300)
+    separate = timed('composition_geometry_separate', lambda: {
+        'composition': element_composition(record['text'], format=format),
+        'geometry': geometry(record['text'], format=format, **options)})
+    shared = timed('composition_geometry_shared', lambda: structure_analysis(
+        record['text'], format=format, **options))
+    _require(shared == separate and shared['composition']['source_sha256'] == record['sha256']
+             and shared['geometry']['source_sha256'] == record['sha256'],
+             'shared analysis disagrees with separate reports or source')
+    report_geometry = shared['geometry']
+    analysis = dict(element_counts=shared['composition']['element_counts'],
+                    atom_count=shared['composition']['atom_count'],
+                    cutoff_angstrom=options['cutoff'], top=options['top'],
+                    contact_count=report_geometry['contact_count'],
+                    listed_contacts=len(report_geometry['contacts']),
+                    omitted_contacts=report_geometry['omitted_contacts'],
+                    source_sha256=record['sha256'])
+    del separate, shared, report_geometry
+
     exact = timed('report_exact_warm', lambda: build_report(record, parsed_cache=parsed_cache))
     report = timed('report_with_preview_warm', lambda: build_report(
         repeated, parsed_cache=parsed_cache, preview_options=dict(step=step, max_error=max_error)))
@@ -312,7 +334,7 @@ def benchmark(identifier, output, *, format='cif', step=.01, max_error=.01):
         manifest['origin'], manifest['basis'], rows, step=manifest['step']))
     errors = _validate_preview(graph, manifest, figure, approx_figure, points, max_error)
     maximum, rms = errors['max_distance'], errors['rms_distance']
-    _require('Plotly.newPlot' in page and 'coordinate-preview' in page, 'missing Plotly panels')
+    _require('provider["renderFigure"]' in page and 'coordinate-preview' in page, 'missing Plotly module mounts')
 
     artifacts = {'graph.json': _json_bytes(graph), 'backbone.json': _json_bytes(paths),
                  'figure.json': _json_bytes(figure), 'preview-figure.json': _json_bytes(approx_figure),
@@ -329,7 +351,7 @@ def benchmark(identifier, output, *, format='cif', step=.01, max_error=.01):
                   basis='identity', step_angstrom=step, max_allowed_error_angstrom=max_error,
                   exact_max_error_angstrom=0., exact_rms_error_angstrom=0.,
                   preview_max_error_angstrom=maximum, preview_rms_error_angstrom=rms,
-                  sizes_bytes=sizes, seconds=seconds,
+                  sizes_bytes=sizes, seconds=seconds, analysis=analysis,
                   artifacts_bytes={name: len(content) for name,content in artifacts.items()},
                   python=platform.python_version(), platform=platform.platform(), samples=1,
                   browser_render_seconds=None, browser_render_status='not measured')

@@ -43,6 +43,20 @@ class StructureBackboneTests(unittest.TestCase):
         ])
         self.assertEqual(graph['nodes'][0]['type'], 'Model')
 
+    def test_rna_guide_uses_observed_c4_prime_and_preserves_gaps(self):
+        atoms = [atom('1', 'R', 'A', '1', "C4'", 0.),
+                 atom('2', 'R', 'U', '2', "C4'", 6.),
+                 atom('3', 'R', 'G', '4', "C4'", 12.),
+                 atom('4', 'R', 'C', '5', 'P', 13.),
+                 atom('5', 'R', 'U', '6', "C4'", 18.)]
+        graph = structure_graph({'atoms': atoms, 'source_sha256': 'rna-fixture'}, cutoff=3.)
+        self.assertEqual(structure_backbone_paths(graph), [
+            {'chain': 'R', 'kind': 'rna', 'atom_ids': ['a0', 'a1']},
+            {'chain': 'R', 'kind': 'rna', 'atom_ids': ['a2']},
+            {'chain': 'R', 'kind': 'rna', 'atom_ids': ['a4']},
+        ])
+        self.assertEqual(graph['source_sha256'], 'rna-fixture')
+
     def test_incompatible_alternate_locations_are_not_joined(self):
         atoms = [atom('1', 'A', 'ALA', '1', 'CA', 0., 'A'),
                  atom('2', 'A', 'ALA', '2', 'CA', 3.8, 'B')]

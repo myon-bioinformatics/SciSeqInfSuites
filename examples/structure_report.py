@@ -42,7 +42,8 @@ def coordinate_preview(ids, positions, *, step, basis="identity", rank=None,
 
 def _preview_section(manifest, figure):
     from ascii_artist import render_table
-    from pysaiyanweboo import plotly_figure
+    from pswlib.browser import mount_html
+    from pysaiyanweboo import UI_FONT
     errors = manifest["error"]
     table = render_table([["Basis",manifest["basis_kind"]],
                           ["Rank",manifest["rank"]],
@@ -54,7 +55,10 @@ def _preview_section(manifest, figure):
     return ("<h2>Approximate preview — not authoritative coordinates</h2>"
             "<p>Do not evaluate forces or infer contacts from this view.</p>"
             f"<pre>{escape(table)}</pre>"
-            + plotly_figure(figure, div_id="coordinate-preview", height=580))
+            + mount_html('div', id='coordinate-preview', module='./assets/plotly.min.mjs',
+                         entry='renderFigure', attrs={'class': 'ui-panel'},
+                         args=[figure, {'layout': {'height': 580,
+                               'font': {'family': UI_FONT, **figure['layout'].get('font', {})}}}]))
 
 
 def _dna_figure(model, positions, *, approximate=False):
@@ -82,7 +86,8 @@ def _dna_figure(model, positions, *, approximate=False):
 def build_dna_report(sequence, *, preview_options=None):
     from ssislib.ideal_dna import ideal_dna_helix
     from ascii_artist import render_table
-    from pysaiyanweboo import plotly_figure, remote_scripts, render_document
+    from pswlib.browser import mount_html
+    from pysaiyanweboo import render_document
 
     model = ideal_dna_helix(sequence)
     figure = _dna_figure(model, model["positions"])
@@ -94,15 +99,16 @@ def build_dna_report(sequence, *, preview_options=None):
             "<p>Generated from sequence without PDB. Residue guide points and base-pair guides "
             "are not atomic coordinates or chemical bonds. No vacuum calculation is implied.</p>"
             f"<pre>{escape(table)}</pre>"
-            + plotly_figure(figure, div_id="structure", height=650))
+            + mount_html('div', id='structure', module='./assets/plotly.min.mjs',
+                         entry='renderFigure', attrs={'class': 'ui-panel'},
+                         args=[figure, {'layout': {'height': 650}}]))
     if preview_options is not None:
         manifest, packet, positions = coordinate_preview(model["nodes"], model["positions"],
                                                          **preview_options)
         preview_figure = _dna_figure(model, positions, approximate=True)
         body += _preview_section(manifest, preview_figure)
         preview = (manifest, packet, preview_figure)
-    page = render_document(title="Idealized DNA", trusted_html=body,
-                           remote_scripts=remote_scripts("plotly.js"))
+    page = render_document(title="Idealized DNA", trusted_html=body)
     return model, figure, table, page, preview
 
 
@@ -191,7 +197,8 @@ def build_protein_report(sequence, *, preview_options=None, littlebit_rank=None,
                          littlebit_max_error=None, ccd_bank=None):
     from ssislib.ideal_protein import ideal_protein_backbone
     from ascii_artist import render_table
-    from pysaiyanweboo import plotly_figure, remote_scripts, render_document
+    from pswlib.browser import mount_html
+    from pysaiyanweboo import render_document
     if ccd_bank is None:
         model=ideal_protein_backbone(sequence)
     else:
@@ -215,13 +222,18 @@ def build_protein_report(sequence, *, preview_options=None, littlebit_rank=None,
     table=render_table(rows,headers=('Protein template','Value'))
     title='Idealized protein heavy atoms' if heavy else 'Idealized protein backbone'
     body=(f'<h1>{title}</h1><p>{description}</p>'
-          f'<pre>{escape(table)}</pre>'+plotly_figure(figure,div_id='structure',height=650))
+          f'<pre>{escape(table)}</pre>'
+          + mount_html('div', id='structure', module='./assets/plotly.min.mjs',
+                       entry='renderFigure', attrs={'class': 'ui-panel'},
+                       args=[figure, {'layout': {'height': 650}}]))
     schematic = protein_schematic_figure(model)
     body += ('<h2>Protein backbone schematic</h2>'
              '<p>First up to three residues; schematic layout, not a projection of '
              'atomic coordinates or a predicted fold. C=O is a formal depiction. '
              'Side chains, H and terminal OXT are omitted.</p>'
-             + plotly_figure(schematic, div_id='protein-schematic', height=320))
+             + mount_html('div', id='protein-schematic', module='./assets/plotly.min.mjs',
+                          entry='renderFigure', attrs={'class': 'ui-panel'},
+                          args=[schematic, {'layout': {'height': 320}}]))
     preview=None
     if preview_options is not None:
         manifest,packet,positions=coordinate_preview(model['nodes'],model['positions'],**preview_options)
@@ -241,11 +253,12 @@ def build_protein_report(sequence, *, preview_options=None, littlebit_rank=None,
                              headers=('LittleBit candidate','Value'))
         body+=('<h2>LittleBit candidate — lossy</h2><p>No force or fold inference.</p>'
                f'<pre>{escape(summary)}</pre>'
-               +plotly_figure(_protein_figure(model,positions,approximate=True),
-                             div_id='littlebit-preview',height=580))
+               + mount_html('div', id='littlebit-preview', module='./assets/plotly.min.mjs',
+                            entry='renderFigure', attrs={'class': 'ui-panel'},
+                            args=[_protein_figure(model, positions, approximate=True),
+                                  {'layout': {'height': 580}}]))
         model['littlebit_preview']=candidate
-    page=render_document(title='Idealized protein',trusted_html=body,
-                         remote_scripts=remote_scripts('plotly.js'))
+    page=render_document(title='Idealized protein',trusted_html=body)
     return model,figure,table,page,preview
 
 
@@ -273,7 +286,8 @@ def build_report(record, *, model=None, parameters=None, allow_partial=False,
                  parsed_cache=None, preview_options=None):
     from ascii_artist import render_table
     from dragowing import contact_distance_figure, structure_figure
-    from pysaiyanweboo import plotly_figure, remote_scripts, render_document
+    from pswlib.browser import mount_html
+    from pysaiyanweboo import render_document, UI_FONT
 
     codecs = {}
     if parsed_cache is not None:
@@ -333,11 +347,15 @@ def build_report(record, *, model=None, parameters=None, allow_partial=False,
             'See observations.json. Zero or unknown occupancy points are not used as guides. '
             'Atom view includes deposited points, not necessarily observed atoms.</p>'
             + ('<p>Vacuum calculation: explicit parameterized observed subset.</p>' if evaluation is not None else '<p>Vacuum calculation: not requested.</p>')
-            + plotly_figure(figure, div_id='structure', height=650)
+            + mount_html('div', id='structure', module='./assets/plotly.min.mjs',
+                         entry='renderFigure', attrs={'class': 'ui-panel'},
+                         args=[figure, {'layout': {'height': 650,
+                               'font': {'family': UI_FONT, **figure['layout'].get('font', {})}}}])
             + '<p>📏 Every contact within 3 Å of this model, counted before the top-100 listing (DRAgoWing '
               'contact_distance_figure over SSIS distance_histogram).</p>'
-            + plotly_figure(dict(contact_distance_figure(graph), config={'responsive': True, 'displaylogo': False}),
-                            div_id='contact-distances', height=360)
+            + mount_html('div', id='contact-distances', module='./assets/plotly.min.mjs',
+                         entry='renderFigure', attrs={'class': 'ui-panel'}, args=[dict(contact_distance_figure(graph),
+                         config={'responsive': True, 'displaylogo': False}), {'layout': {'height': 360}}])
             + f'<p>Source: {escape(str(record["source"]))} · SHA-256: '
               f'{escape(graph["source_sha256"])}</p>')
     preview = None
@@ -356,8 +374,7 @@ def build_report(record, *, model=None, parameters=None, allow_partial=False,
         preview_figure['layout']['title'] = {'text':'Approximate coordinates — guides only'}
         body += _preview_section(manifest, preview_figure)
         preview = (manifest, packet, preview_figure)
-    page = render_document(title=title, trusted_html=body,
-                           remote_scripts=remote_scripts('plotly.js'))
+    page = render_document(title=title, trusted_html=body)
     return graph, paths, figure, table, page, preview
 
 
