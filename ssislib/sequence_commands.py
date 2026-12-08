@@ -683,16 +683,11 @@ def run_structure(args):
     with open(args.file, encoding='utf-8') as handle:
         text=handle.read(16*1024*1024+1)
     if len(text)>16*1024*1024: raise ValueError('structure text exceeds 16 Mi characters')
-    structure = parse_structure(text, format=args.input_format, max_atoms=args.max_atoms)
-    if args.output == 'geometry' and args.model is None:
-        return dump(geometry(structure, cutoff=args.cutoff, top=args.top, distance_bin=args.distance_bin,
-                             labels=args.contact_label, bin_index=args.bin_index)), 0
     if args.output == 'geometry':
-        atoms = [atom for atom in structure['atoms'] if atom.model == args.model]
-        if not atoms:
-            raise ValueError('unknown coordinate model: ' + args.model)
-        return dump(geometry({**structure, 'atoms': atoms}, cutoff=args.cutoff, top=args.top,
-                             distance_bin=args.distance_bin, labels=args.contact_label, bin_index=args.bin_index)), 0
+        return dump(geometry(text, format=args.input_format, max_atoms=args.max_atoms, model=args.model,
+                             cutoff=args.cutoff, top=args.top, distance_bin=args.distance_bin,
+                             labels=args.contact_label, bin_index=args.bin_index)), 0
+    structure = parse_structure(text, format=args.input_format, max_atoms=args.max_atoms)
     graph = structure_graph(structure, model=args.model, cutoff=args.cutoff, top=args.top)
     return dump(graph), 0
 
