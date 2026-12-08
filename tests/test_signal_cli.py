@@ -284,6 +284,25 @@ class InProcessCliTests(unittest.TestCase):
         data = self.call("silence", "--min-duration", "0", str(self._write("gap.wav", [[0.0, 0.5, 0.0]], rate=8)))
         self.assertEqual(data["intervals"][0]["start"], 0)
 
+    def test_pitch_of_an_aiff_and_where_a_transposition_lands(self):
+        import struct
+        rate, frames = 16000, 12000
+        body = b"".join(struct.pack(">h", round(12000 * math.sin(2 * math.pi * 220 * n / rate)
+                                                + 6000 * math.sin(2 * math.pi * 440 * n / rate))) for n in range(frames))
+        common = struct.pack(">hLh", 1, frames, 16) + struct.pack(">HQ", 16383 + 13, rate << 50)
+        chunks = b"COMM" + struct.pack(">L", 18) + common + b"SSND" + struct.pack(">LLL", len(body) + 8, 0, 0) + body
+        path = self.dir / "a3.aiff"
+        path.write_bytes(b"FORM" + struct.pack(">L", len(chunks) + 4) + b"AIFF" + chunks)
+        self.assertEqual(self.call("wav-info", str(path))["frames"], frames)          # every command reads AIFF too
+        heard = self.call("pitch", str(path))
+        self.assertEqual((heard["pitch"]["note"], heard["rate"]), ("A3", rate))
+        self.assertNotIn("transposed", heard)
+        moved = self.call("pitch", "--transpose", "3", str(path))["transposed"]       # a sampler playing it 3 semitones up
+        self.assertEqual((moved["semitones"], moved["pitch"]["note"]), (3.0, "C4"))
+        self.assertAlmostEqual(moved["expected_hz"], 220 * 2 ** 0.25, delta=0.5)
+        self.assertLess(abs(moved["pitch"]["cents"]), 3)
+        self.assertIsNone(self.call("pitch", str(self._write("quiet.wav", [[0.0] * 64], rate=8000)))["pitch"])
+
     def test_inprocess_errors(self):
         self.fail_cli("wav-info", str(self.dir / "missing.wav"))
         path = self._write("ok.wav", [[0.0]])

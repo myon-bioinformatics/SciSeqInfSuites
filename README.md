@@ -260,13 +260,17 @@ and the boundary with the full pytest suite.
 
 ### Sampled-signal processing
 
-`ssislib.signal` owns channel-by-frame PCM WAV I/O, peak/RMS and dBFS,
-FFT/STFT, dominant frequency, RBJ low/high/band-pass filters, and silence
-intervals. These implementations and regression suites originate from
+`ssislib.signal` owns channel-by-frame PCM WAV / AIFF I/O, peak/RMS and dBFS,
+FFT/STFT, dominant frequency, 🎼 pitch (`fundamental_frequency`: the note a
+recording plays even under a louder overtone; `pitch`: its name and cents;
+`resample`: the recording played faster or slower, as a sampler transposes it),
+RBJ low/high/band-pass filters, and silence intervals. These implementations and regression suites originate from
 [SakAnalytics @ a7ed28d5b632](https://github.com/myon-bioinformatics/SakAnalytics/blob/a7ed28d5b632de62377c6b9a951ca1c80b79bcf1/sakanalytics.py).
 The existing `ssislib.wave.sample_wave` generates sinusoidal superpositions;
 pass `[record["values"]]` to signal processing functions. Audio playback,
 composition, and visualization remain consumer responsibilities.
 
 CLI: `python -S -m ssislib.signal wav-info tone.wav` (also `levels`,
-`spectrum [--stft]`, `silence`). JSON never emits nonfinite values.
+`spectrum [--stft]`, `silence`, `pitch [--transpose SEMITONES]`; each reads
+WAV or AIFF). `pitch --transpose 7 A4.aiff` answers the note heard and the
+note heard after playing it 7 semitones up. JSON never emits nonfinite values.

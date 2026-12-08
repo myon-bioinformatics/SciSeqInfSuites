@@ -599,5 +599,55 @@ class AudioIoTests(unittest.TestCase):
         self.assertEqual(expected[0][2], -0.5)
 
 
+def _aiff(frames, *, bits=16, rate=RATE, kind=None, channels=1):
+    """An AIFF (or, with ``kind``, AIFF-C) file of interleaved integer ``frames``."""
+    width = bits // 8
+    order = "little" if kind == b"sowt" else "big"
+    body = b"".join(value.to_bytes(width, order, signed=True) for value in frames)
+    top = rate.bit_length() - 1
+    common = struct.pack(">hLh", channels, len(frames) // channels, bits) + struct.pack(">HQ", 16383 + top, rate << (63 - top))
+    if kind is not None:
+        common += kind + b"\x00\x00"                       # compression type and an empty name
+    chunks = b"COMM" + struct.pack(">L", len(common)) + common
+    chunks += b"NAME" + struct.pack(">L", 3) + b"odd\x00"   # an odd-sized chunk is padded to even
+    chunks += b"SSND" + struct.pack(">LLL", len(body) + 8, 0, 0) + body + (b"\x00" if len(body) % 2 else b"")
+    return b"FORM" + struct.pack(">L", len(chunks) + 4) + (b"AIFF" if kind is None else b"AIFC") + chunks
+
+
+class AiffTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        self.dir = Path(self.temp.name)
+
+    def _file(self, name, data):
+        path = self.dir / name
+        path.write_bytes(data)
+        return path
+
+    def test_reads_the_same_samples_a_wav_holds(self):
+        for bits in (8, 16, 24, 32):
+            top = 1 << (bits - 1)
+            frames = [0, top - 1, -top, top // 2, -(top // 4), 3]
+            for kind in (None, b"NONE", b"twos", b"sowt"):
+                with self.subTest(bits=bits, kind=kind):
+                    aiff = signal.read_aiff(self._file("a.aiff", _aiff(frames, bits=bits, kind=kind, channels=2, rate=44100)))
+                    self.assertEqual((aiff["rate"], aiff["sampwidth"], aiff["channels"]), (44100, bits // 8, 2))
+                    self.assertEqual(aiff["samples"], [[frames[i] / top for i in (0, 2, 4)], [frames[i] / top for i in (1, 3, 5)]])
+                    wav = self.dir / "a.wav"                # … and they are what a WAV of that width keeps
+                    signal.write_wav(wav, aiff["samples"], rate=44100, sampwidth=bits // 8)
+                    self.assertEqual(signal.read_wav(wav)["samples"], aiff["samples"])
+                    self.assertEqual(signal.read_audio(wav), signal.read_wav(wav))
+                    self.assertEqual(signal.read_audio(self.dir / "a.aiff"), aiff)
+
+    def test_rejects_what_is_not_plain_pcm(self):
+        good = _aiff([1, 2, 3, 4])
+        for name, data in (("not a FORM", b"RIFF" + good[4:]), ("another FORM", good[:8] + b"8SVX" + good[12:]),
+                           ("compressed", _aiff([1, 2], kind=b"ulaw")), ("12-bit", _aiff([1, 2]).replace(struct.pack(">h", 16), struct.pack(">h", 12), 1)),
+                           ("cut short", good[:-3]), ("no sound", good[:good.index(b"SSND")]), ("empty", b"")):
+            with self.subTest(name=name), self.assertRaises(ValueError):
+                signal.read_aiff(self._file("bad.aiff", data))
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -447,5 +447,70 @@ class AudioSpectrumTests(unittest.TestCase):
             self.assertIn(name, doc)
 
 
+class PitchTests(unittest.TestCase):
+    """🎼 The note a recording plays, and where a sampler's transposition lands."""
+    RATE = 16000
+
+    def _note(self, frequency, amplitudes, frames=9000):
+        return [[sum(amplitude * math.sin(2 * math.pi * (k + 1) * frequency * n / self.RATE)
+                     for k, amplitude in enumerate(amplitudes) if (k + 1) * frequency < self.RATE / 2) for n in range(frames)]]
+
+    def _hear(self, samples):
+        return signal.fundamental_frequency(samples, rate=self.RATE, frames=8192)
+
+    def test_the_fundamental_is_heard_under_a_louder_overtone(self):
+        import random
+        rng = random.Random(20261208)
+        for frequency in [110.0, 440.0, 1975.5] + [rng.uniform(60, 1900) for _ in range(6)]:
+            amplitudes = [rng.uniform(0.05, 0.2), 1.0, rng.uniform(0.4, 0.8)]       # weak 1st, loud 2nd, clear 3rd
+            with self.subTest(frequency=frequency, amplitudes=amplitudes):
+                samples = self._note(frequency, amplitudes)
+                heard = self._hear(samples)
+                self.assertLess(abs(1200 * math.log2(heard / frequency)), 3)
+                if 3 * frequency < self.RATE / 2:
+                    loudest = signal.dominant_frequency([samples[0][:8192]], rate=self.RATE)
+                    self.assertLess(abs(1200 * math.log2(loudest / (2 * frequency))), 30)   # the loudest bin is the octave
+
+    def test_a_short_period_between_whole_lags(self):
+        for frequency in (3520.0, 4186.0):                                           # ~4 frames a period at 16 kHz
+            with self.subTest(frequency=frequency):
+                self.assertLess(abs(1200 * math.log2(self._hear(self._note(frequency, [1.0])) / frequency)), 3)
+
+    def test_a_transposed_recording_lands_on_the_expected_note(self):
+        recorded = self._note(220.0, [1.0, 0.5, 0.25], frames=20000)                 # A3
+        self.assertEqual(signal.pitch(self._hear(recorded))["note"], "A3")
+        for semitones, note in ((12, "A4"), (7, "E4"), (1, "A#3"), (-5, "E3"), (-12, "A2")):
+            with self.subTest(semitones=semitones):
+                played = signal.resample(recorded, 2 ** (semitones / 12))
+                self.assertEqual(len(played[0]), int(19999 / 2 ** (semitones / 12)) + 1)
+                heard = signal.pitch(self._hear(played))
+                self.assertEqual(heard["note"], note)
+                self.assertLess(abs(heard["cents"]), 3)
+
+    def test_note_names_and_cents(self):
+        self.assertEqual(signal.pitch(440), {"frequency_hz": 440.0, "midi": 69, "note": "A4", "note_hz": 440.0, "cents": 0.0})
+        flat = signal.pitch(440 * 2 ** (-8.25 / 12))                                 # a quarter of a semitone under C#4
+        self.assertEqual((flat["note"], flat["midi"]), ("C#4", 61))
+        self.assertAlmostEqual(flat["cents"], -25.0)
+        self.assertEqual(signal.pitch(415, a4=415)["note"], "A4")
+        self.assertEqual(signal.pitch(16.35)["note"], "C0")
+        json.dumps(flat, allow_nan=False)
+
+    def test_silence_and_bad_arguments(self):
+        self.assertIsNone(self._hear([[0.0] * 100]))
+        self.assertIsNone(self._hear([[]]))
+        self.assertEqual(signal.resample([[]], 2), [[]])
+        self.assertEqual(signal.resample([[0.0, 1.0, 2.0]], 0.5), [[0.0, 0.5, 1.0, 1.5, 2.0]])
+        for bad in ({"frames": 1000}, {"frames": 32}, {"low": 0}, {"high": 9000}, {"low": 500, "high": 400}):
+            with self.subTest(bad=bad), self.assertRaises(ValueError):
+                signal.fundamental_frequency([[0.0, 1.0]], rate=self.RATE, **bad)
+        for bad in (0, -1, float("nan"), True, "2"):
+            with self.subTest(bad=bad):
+                with self.assertRaises(ValueError):
+                    signal.resample([[0.0]], bad)
+                with self.assertRaises(ValueError):
+                    signal.pitch(bad)
+
+
 if __name__ == "__main__":
     unittest.main()
