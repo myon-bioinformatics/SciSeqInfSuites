@@ -47,8 +47,7 @@ def validate_traces(expected, observed):
 
 def capture(directory):
     from playwright.sync_api import sync_playwright
-    from btk import find_browser, write_capture_evidence_cli
-    from btklib.evidence_gif import serve
+    from btk import find_browser, serve_static, write_capture_evidence_cli
     root = Path(directory).resolve()
     receipt = json.loads((root/'benchmark.json').read_text(encoding='utf-8'))
     html = root/'structure.html'
@@ -84,7 +83,7 @@ def capture(directory):
         observed_html = source_html.replace('<head>', '<head><script type="module">' + INIT + '</script>', 1)
         result['observed_html_sha256'] = sha256(observed_html.encode()).hexdigest()
         result['render_method'] = 'react'
-        with serve(root) as site, sync_playwright() as pw:
+        with serve_static(root) as site, sync_playwright() as pw:
             bundle_url = site + '/assets/plotly.min.mjs'
             found = find_browser('chromium', pw.chromium.executable_path)
             if found['source'] == 'missing':
