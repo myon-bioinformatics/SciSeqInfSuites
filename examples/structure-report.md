@@ -65,7 +65,8 @@ ion or a canonical nucleotide phosphate site. For a monatomic ion, the
 HETATM component ID, atom name and element must agree
 with the [NA](https://www.rcsb.org/ligand/NA), [K](https://www.rcsb.org/ligand/K),
 [MG](https://www.rcsb.org/ligand/MG), [CA](https://www.rcsb.org/ligand/CA),
-[ZN](https://www.rcsb.org/ligand/ZN) or [CL](https://www.rcsb.org/ligand/CL)
+[ZN](https://www.rcsb.org/ligand/ZN), [MN](https://www.rcsb.org/ligand/MN) or
+[CL](https://www.rcsb.org/ligand/CL)
 chemical component. Opposite sites also include nonbridging phosphate oxygens
 (OP1/OP2, legacy O1P/O2P) of canonical DNA/RNA residues. The
 `phosphate-contact-candidate` label is a subset of ionic contacts; these
@@ -102,6 +103,41 @@ IDs and coordinates of all 30 target pairs. It checks both sets of IDs,
 distances, original excerpt SHA and label-filter invariance without fetching
 the full structure or adding a workflow. This excerpt is deliberately not
 a full-structure or energy benchmark.
+
+**RNA reference: [9EWW](https://www.rcsb.org/structure/9EWW) and
+[1EHZ](https://www.rcsb.org/structure/1EHZ).** Canonical RNA A-U/G-C
+Watson-Crick atom-site patterns and G-U wobble atom-site patterns use the
+same spatial scan with a sparse typed-site index. The two labels
+`rna-wc-edge-candidate` and `rna-wobble-edge-candidate` require matching
+N/O sites at 2.4–3.5 Å in different compatible residues of one model. These
+are individual heavy-atom contact screens, not assignment of whole base
+pairs, planes, stacking, cis/trans orientation, or hydrogen-bond geometry.
+See [RNA 3D Hub interaction definitions](https://rna.bgsu.edu/rna3dhub/pages/interactions)
+and [Leontis-Westhof geometry discussion](https://pmc.ncbi.nlm.nih.gov/articles/PMC2681097/).
+Do not infer identities for modified bases, DNA or unknown elements.
+
+The 9EWW original (120-nt human p53 mRNA coding-region fragment, EM
+resolution 8.57 Å) was restored from CI run 48046691973 / artifact
+16162390599. ZIP SHA-256
+`607737b96262b0d238c01bf821fa47d4ea8fcf2b3f2a158a8b6ded40934639b6`;
+source SHA-256
+`8bb224f632deeb951978c09addd9121c86e4e6d79b595ba95191c956b21b4f87`,
+397,875 bytes. Independent local mmCIF enumeration gives 3,828 coordinate
+records including 1,292 H, 95 deposited hydrog rows, 107 WC-site and 10
+wobble-site contact candidates. Of these, 77 and 6 respectively have the
+same partner atom identities as deposited hydrog rows; there are 34 other
+distance candidates and 12 deposited-only rows outside this narrow screen.
+All are model-coordinate comparisons; the low-resolution EM map does not
+independently establish these atomic contacts. There are no metal ions in
+this original. The existing unit suite checks a 16-atom excerpt with exact
+coordinates, seven matching contact pairs and one retained U-C mispair
+declaration outside the screen, source SHA, filters and top limits.
+
+Reuse the existing 1EHZ G19/C56 excerpt (1.93 Å X-ray structure) in
+`test_rna_neighbors.py`: the three WC-site distances agree with the existing
+base-neighbors closest-contact result (N2/O2, 2.8174 Å). Keep the original
+alignment and explicit mapping contracts. No full 1EHZ metal-site analysis
+is asserted: the available excerpt contains only the two bases.
 
 ## Opt-in integration check
 
