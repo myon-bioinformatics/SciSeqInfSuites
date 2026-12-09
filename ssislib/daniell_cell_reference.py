@@ -7,22 +7,13 @@ time-stepping transport simulation.
 
 import math
 
+from ssislib.vacuum_validation import _finite
+
 FARADAY_C_PER_MOL = 96485.33212
 GAS_CONSTANT_J_PER_MOL_K = 8.314462618
 E0_ZN_V = -0.7618
 E0_CU_V = 0.3419
 E0_CELL_V = E0_CU_V - E0_ZN_V  # 1.1037 V at 25 °C
-
-
-def _finite(value, name, *, positive=False, nonnegative=False):
-    if type(value) not in (int, float) or isinstance(value, bool):
-        raise ValueError(f"{name} must be a finite real number")
-    value = float(value)
-    if not math.isfinite(value):
-        raise ValueError(f"{name} must be a finite real number")
-    if (positive and value <= 0) or (nonnegative and value < 0):
-        raise ValueError(f"{name} is out of range")
-    return value
 
 
 def nernst_emf(zn_molarity=1.0, cu_molarity=1.0, temp_c=25.0):
