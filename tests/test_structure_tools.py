@@ -80,6 +80,38 @@ class StructureTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, message):
                 structure_analysis(CIF, **kwargs)
 
+    def test_structure_analysis_opt_in_deposited_connections_uses_one_source_call(self):
+        from ssislib.structure_tools import structure_connections
+
+        atom = ('ATOM      1  NZ  LYS A   1       0.000   1.250   2.500  1.00  0.00           N  \n'
+                'ATOM      2  OD1 ASP B   2       3.000   1.250   2.500  1.00  0.00           O  \n')
+        records = 'SSBOND  1 CYS A    1    CYS B    2\n' + ('CONECT    1    2\n' * 305)
+        pdb = atom + records
+        cif = CIF + ('\nloop_\n_struct_conn.id\n_struct_conn.conn_type_id\n'
+                     + '\n'.join(f'{index} disulf' for index in range(305)) + '\n#\n')
+        for text, fmt, model in ((pdb, 'pdb', '1'), (cif, 'cif', '1')):
+            with self.subTest(format=fmt):
+                separate = structure_connections(text, format=fmt)
+                with patch('ssislib.structure_tools.parse_structure', wraps=parse_structure) as parse:
+                    analysis = structure_analysis(text, format=fmt, model=model,
+                                                  distance_bin=0.1, top=1, include_connections=True)
+                    parse.assert_called_once_with(text, format=fmt, max_atoms=20000)
+                self.assertEqual(analysis['connections'], separate)
+                self.assertEqual(analysis['composition'],
+                                 element_composition(text, format=fmt, model=model))
+                self.assertEqual(analysis['geometry'],
+                                 geometry(text, format=fmt, model=model, distance_bin=0.1, top=1))
+                self.assertEqual({report['source_sha256'] for report in analysis.values()},
+                                 {hashlib.sha256(text.encode()).hexdigest()})
+                self.assertGreater(len(analysis['connections']['records']), 300)
+                self.assertLessEqual(len(analysis['geometry']['contacts']), 1)
+                self.assertNotIn('connections', structure_analysis(text, format=fmt, top=1))
+        with self.assertRaisesRegex(ValueError, 'original structure text'):
+            structure_analysis(parse_structure(CIF), include_connections=True)
+        for bad in (1, None, 'true'):
+            with self.subTest(value=bad), self.assertRaisesRegex(ValueError, 'boolean'):
+                structure_analysis(CIF, include_connections=bad)
+
     def test_cif_models_distance_candidates_and_evidence(self):
         structure=parse_structure(CIF)
         doc=geometry(structure,cutoff=3)
