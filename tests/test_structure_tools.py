@@ -162,6 +162,68 @@ class StructureTests(unittest.TestCase):
         filtered=geometry(structure,cutoff=3)
         self.assertEqual(filtered['contact_count'],expected-1)
 
+    def test_grid_neighbor_iteration_matches_bruteforce_across_models_and_negative_cells(self):
+        # 27-cell traversal order must not change either the selected shortest top
+        # contacts or the histogram/label-filter semantics at negative coordinates.
+        atoms = [
+            Atom(str(i + 1), 'CA', 'C', 'ALA', 'A' if i % 2 else 'B',
+                 str(i // 3), '1' if i % 3 else '2',
+                 'A' if i % 7 == 0 else ('B' if i % 11 == 0 else ''),
+                 ((i * 37) % 97 - 48) / 5, ((i * 59) % 79 - 39) / 5,
+                 ((i * 13) % 71 - 35) / 5)
+            for i in range(170)
+        ]
+        structure = {'atoms': atoms, 'source_sha256': 'grid-fixture'}
+        cutoff, bin_width, top = 3.0, 0.25, 5
+        pairs = []
+        for i, atom in enumerate(atoms):
+            for j, other in enumerate(atoms[:i]):
+                if atom.model != other.model or atom.residue_key == other.residue_key:
+                    continue
+                if atom.altloc and other.altloc and atom.altloc != other.altloc:
+                    continue
+                distance = math.dist((atom.x, atom.y, atom.z),
+                                     (other.x, other.y, other.z))
+                if distance <= cutoff:
+                    pairs.append((round(distance, 6), j, i))
+        pairs.sort()
+        self.assertTrue(any(atoms[i].chain != atoms[j].chain for _, j, i in pairs))
+        self.assertTrue(any(atoms[i].x < 0 for _, _, i in pairs))
+        expected_histogram = [0] * 12
+        for distance, _, _ in pairs:
+            index = min(len(expected_histogram) - 1,
+                        math.floor(round(distance / bin_width, 9)))
+            expected_histogram[index] += 1
+
+        actual = geometry(structure, cutoff=cutoff, top=top, distance_bin=bin_width)
+        self.assertEqual(actual['contact_count'], len(pairs))
+        self.assertEqual(actual['distance_histogram']['counts'], expected_histogram)
+        self.assertEqual(actual['omitted_contacts'], max(0, len(pairs) - top))
+        self.assertEqual([(c['distance_angstrom'], *c['atoms']) for c in actual['contacts']],
+                         pairs[:top])
+        for candidate in actual['contacts']:
+            for index in candidate['atoms']:
+                atom = atoms[index]
+                reference = actual['atom_references'][str(index)]
+                self.assertEqual((reference['x'], reference['y'], reference['z']),
+                                 (atom.x, atom.y, atom.z))
+
+        chosen_bin = next(k for k, count in enumerate(expected_histogram) if count)
+        selected_pairs = [entry for entry in pairs
+                          if min(11, math.floor(round(entry[0] / bin_width, 9))) == chosen_bin]
+        selected = geometry(structure, cutoff=cutoff, top=top, distance_bin=bin_width,
+                            bin_index=chosen_bin)
+        self.assertEqual(selected['listed_contacts'], len(selected_pairs))
+        self.assertEqual([(c['distance_angstrom'], *c['atoms']) for c in selected['contacts']],
+                         selected_pairs[:top])
+        interfaces = [entry for entry in pairs if atoms[entry[1]].chain != atoms[entry[2]].chain]
+        typed = geometry(structure, cutoff=cutoff, top=top, distance_bin=bin_width,
+                         labels=['interface-contact'])
+        self.assertEqual(typed['listed_contacts'], len(interfaces))
+        self.assertEqual([(c['distance_angstrom'], *c['atoms']) for c in typed['contacts']],
+                         interfaces[:top])
+        self.assertEqual(typed['distance_histogram']['counts'], expected_histogram)
+
     def test_distance_histogram_counts_every_contact_before_top(self):
         atoms=[Atom(str(i),'CA','C','ALA',str(i%2),str(i),'1','',i*1.1,(i%3)*1.2,0) for i in range(15)]
         structure={'atoms':atoms,'source_sha256':'synthetic'}
