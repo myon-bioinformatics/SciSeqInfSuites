@@ -171,7 +171,28 @@ def _parse_structure(text, *, format, max_atoms, connections=None):
 
 
 CONTACT_LABELS = ('geometry-contact', 'hydrogen-bond-candidate', 'disulfide-candidate', 'salt-bridge-candidate',
-                  'water-contact', 'metal-contact', 'hetero-contact', 'interface-contact')
+                  'ionic-contact-candidate', 'water-contact', 'metal-contact', 'metal-coordination-candidate',
+                  'hetero-contact', 'interface-contact')
+
+# Charge-site signs, not atomic partial charges or a protonation calculation.
+_RESIDUE_CHARGE_SITES = {('LYS','NZ','N'):1, ('ARG','NE','N'):1, ('ARG','NH1','N'):1,
+                         ('ARG','NH2','N'):1, ('ASP','OD1','O'):-1, ('ASP','OD2','O'):-1,
+                         ('GLU','OE1','O'):-1, ('GLU','OE2','O'):-1}
+# RCSB CCD monatomic component identities (NA, K, MG, CA, CL).
+_MONATOMIC_IONS = {'NA':1, 'K':1, 'MG':2, 'CA':2, 'CL':-1}
+_METALS = frozenset(('ZN','FE','MG','MN','CA','CU','CO','NI','NA','K'))
+
+
+def _charge_site(atom):
+    """Return (nominal sign/charge, is_monatomic_ion), or None for untyped sites."""
+    charge = _RESIDUE_CHARGE_SITES.get((atom.residue,atom.name,atom.element))
+    if charge is not None:
+        return charge,False
+    if atom.hetero and atom.residue==atom.name==atom.element:
+        charge = _MONATOMIC_IONS.get(atom.element)
+        if charge is not None:
+            return charge,True
+    return None
 
 
 def _select_structure(structure, *, format=None, max_atoms=None, model=None, connections=None):
@@ -212,6 +233,9 @@ def geometry(structure, *, cutoff=4.0, top=100, max_contacts=100000, distance_bi
     ``contact_types``, interfaces and histogram still cover every contact. ``bin_index`` (with ``distance_bin``) lists only
     the contacts histogram bin ``bin_index`` counts, so ``listed_contacts == counts[bin_index]`` (when ``labels`` is unset).
     Accept source text (PDB/mmCIF) or already parsed coordinates; ``model`` selects one coordinate model.
+    Salt bridges use standard residue charge-site proxies within 4 Å. Ionic contacts use the same
+    distance limit and at least one recognized monatomic ion component. Metal coordination candidates
+    are metal-to-N/O/S distances in (0,3] Å, not established coordination or oxidation states.
     """
     structure = _select_structure(structure, format=format, max_atoms=max_atoms, model=model)
     if isinstance(cutoff,bool) or not isinstance(cutoff,(int,float)) or not math.isfinite(cutoff) or not 0<cutoff<=20:
@@ -232,15 +256,14 @@ def geometry(structure, *, cutoff=4.0, top=100, max_contacts=100000, distance_bi
             raise ValueError('labels must be a non-empty subset of: ' + ', '.join(CONTACT_LABELS))
     atoms=structure['atoms'];cells=defaultdict(list)
     closest=[];contact_count=listed_count=0;types=Counter();interfaces=Counter();residue_pairs=set()
-    hydrogens=defaultdict(list)
-    for atom in atoms:
+    hydrogens=defaultdict(list);charge_sites={};metal_sites=set()
+    for index,atom in enumerate(atoms):
         if atom.element=='H':
             hydrogens[atom.residue_key].append(atom)
+        site=_charge_site(atom)
+        if site is not None: charge_sites[index]=site
+        if atom.element in _METALS: metal_sites.add(index)
     def distance(a,b): return math.dist((a.x,a.y,a.z),(b.x,b.y,b.z))
-    def charged(a):
-        if (a.residue=='LYS' and a.name=='NZ') or (a.residue=='ARG' and a.name in ('NE','NH1','NH2')): return 1
-        if (a.residue=='ASP' and a.name in ('OD1','OD2')) or (a.residue=='GLU' and a.name in ('OE1','OE2')): return -1
-        return 0
     def hydrogen_angle(donor,acceptor):
         # Deliberately narrow typing: explicit H on N/O, oxygen acceptors only.
         if donor.element not in ('N','O') or acceptor.element!='O': return None
@@ -259,6 +282,7 @@ def geometry(structure, *, cutoff=4.0, top=100, max_contacts=100000, distance_bi
     # for every atom. Keep itertools.product order: it defines contact tie order.
     offsets=tuple(itertools.product((-1,0,1),repeat=3))
     for i,a in enumerate(atoms):
+        site_a=charge_sites.get(i);metal_a=i in metal_sites
         cx,cy,cz=(math.floor(v/cutoff) for v in (a.x,a.y,a.z))
         for dx,dy,dz in offsets:
             for j in cells.get((a.model,cx+dx,cy+dy,cz+dz),()):
@@ -272,9 +296,19 @@ def geometry(structure, *, cutoff=4.0, top=100, max_contacts=100000, distance_bi
                 angles=[angle for angle in (hydrogen_angle(a,b),hydrogen_angle(b,a)) if angle is not None] if hydrogens and d<=3.5 else []
                 if angles: labels.append('hydrogen-bond-candidate')
                 if a.name==b.name=='SG' and a.residue==b.residue=='CYS' and 1.8<=d<=2.3: labels.append('disulfide-candidate')
-                if charged(a)*charged(b)==-1 and d<=4.0: labels.append('salt-bridge-candidate')
+                if site_a is not None and d<=4.0:
+                    site_b=charge_sites.get(j)
+                    if site_b is not None and site_a[0]*site_b[0]<0:
+                        if site_a[1] or site_b[1]:
+                            if d>0: labels.append('ionic-contact-candidate')
+                        else: labels.append('salt-bridge-candidate')
                 if a.residue in ('HOH','WAT') or b.residue in ('HOH','WAT'): labels.append('water-contact')
-                if a.element in ('ZN','FE','MG','MN','CA','CU','CO','NI') or b.element in ('ZN','FE','MG','MN','CA','CU','CO','NI'): labels.append('metal-contact')
+                metal_b=j in metal_sites
+                if metal_a or metal_b:
+                    labels.append('metal-contact')
+                    if 0<d<=3.0 and ((metal_a and b.element in ('N','O','S')) or
+                                     (metal_b and a.element in ('N','O','S'))):
+                        labels.append('metal-coordination-candidate')
                 if a.hetero or b.hetero: labels.append('hetero-contact')
                 if a.chain!=b.chain:
                     labels.append('interface-contact');interfaces[tuple(sorted((a.chain,b.chain)))]+=1
@@ -314,7 +348,9 @@ def geometry(structure, *, cutoff=4.0, top=100, max_contacts=100000, distance_bi
             'interfaces':[{'chains':list(pair),'contacts':count} for pair,count in sorted(interfaces.items())],
             'alternate_location_atoms':sum(bool(a.altloc) for a in atoms),
             'missing_coordinates':'not inferred from absent records',
-            'interpretation':'geometry-based candidates only; hydrogen subset uses explicit H on N/O and oxygen acceptors; no proven bonds'}
+            'interpretation':'geometry-based candidates only; hydrogen subset uses explicit H on N/O and oxygen acceptors; '
+                             'ionic candidates use nominal CCD ions and standard residue charge sites; '
+                             'metal coordination uses N/O/S proximity; no proven bonds'}
     if counts is not None:
         report['distance_histogram']={'bin_angstrom':distance_bin,'counts':counts,'scope':'every contact within cutoff, before top'}
     if wanted is not None or bin_index is not None:

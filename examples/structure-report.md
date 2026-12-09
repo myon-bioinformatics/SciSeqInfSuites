@@ -55,6 +55,33 @@ source coordinates; the report checks its SHA-256 before using it.
 No static 3D-to-SVG projection, artificial double-helix rungs, secondary
 structure inference or chemical bonds are generated.
 
+### Interaction candidates and chemical limits
+
+The same SSIS spatial contact scan supplies geometry, distance bins and
+candidate labels. Salt bridges are opposite standard LYS/ARG versus ASP/GLU
+charge-site proxies within 4 Å; the sites are typed once per atom, not once
+per contact. Ionic contacts use the same cutoff with at least one identified
+monatomic ion: the HETATM component ID, atom name and element must agree
+with the [NA](https://www.rcsb.org/ligand/NA), [K](https://www.rcsb.org/ligand/K),
+[MG](https://www.rcsb.org/ligand/MG), [CA](https://www.rcsb.org/ligand/CA) or
+[CL](https://www.rcsb.org/ligand/CL) chemical component. The CCD's nominal
+charge is a component-level proxy, not a measured partial charge. No charge
+is guessed for arbitrary ligand atoms, histidine or ambiguous metal valence.
+The ionic label is distinct from the protein salt-bridge label. Metal
+coordination candidates require a recognized metal element and an N/O/S
+neighbor at a nonzero distance up to 3 Å; the broader metal-contact label
+remains. These are deliberately narrow geometry screens, not PLIP-equivalent
+chemical typing, coordination-number/angle validation, a pH calculation,
+or an interaction-energy estimate.
+
+[PLIP's interaction definitions](https://github.com/pharmai/plip/blob/master/plip/basic/config.py)
+and [Arpeggio's interaction classes](https://github.com/PDBeurope/arpeggio)
+distinguish these from hydrophobic contacts, aromatic ring interactions,
+halogen bonds and water bridges. Those require independent chemical or
+multi-atom geometry evidence; they are not inferred from simple proximity
+alone. Deposited SSBOND/LINK/CONECT and struct_conn declarations remain
+separate from all calculated candidates.
+
 ## Opt-in integration check
 
 ```sh
