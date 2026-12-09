@@ -5,3 +5,4 @@ vendor/* -text
 tests/golden/* -text
 # Preserve the upstream digest of the reference alignment on Windows.
 tests/fixtures/tRNA5.sto text eol=lf
+AGENTS.md -text
