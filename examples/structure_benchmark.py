@@ -26,6 +26,76 @@ def _json_bytes(value):
                        separators=(',', ':')) + '\n').encode('utf-8')
 
 
+def measure_structure_selection(text, *, format='cif', model=None, cutoff=4.0,
+                                top=300, distance_bin=0.1, samples=6):
+    """Compare stateless graph queries with retaining one parsed structure.
+
+    Timings exclude allocation tracing, transport and rendering. Memory is
+    newly traced Python allocation, not RSS or browser/Worker heap. The input
+    string and imports exist before tracing; parsed retention is reported
+    separately from the allocations of a query using that retained structure.
+    """
+    import gc
+    import sys
+    import tracemalloc
+    from ssislib.result_summary import integer
+    from ssislib.structure_tools import geometry, parse_structure
+    from tools.benchmark_evaluation import measure_sample, planned_order, summarize_comparison
+
+    integer(samples, 'samples', 1)
+    _require(not tracemalloc.is_tracing(), 'selection measurement requires inactive tracemalloc')
+
+    def allocated(call):
+        gc.collect()
+        tracemalloc.start()
+        try:
+            result = call()
+            gc.collect()
+            retained, peak = tracemalloc.get_traced_memory()
+        finally:
+            tracemalloc.stop()
+        return result, dict(retained_after_call_bytes=retained, peak_allocated_bytes=peak)
+
+    parsed, parsing = allocated(lambda: parse_structure(text, format=format))
+    options = dict(model=model, cutoff=cutoff, top=top, distance_bin=distance_bin)
+    whole = geometry(parsed, **options)
+    # The furthest occupied bin can contain contacts omitted by the global top.
+    occupied = [i for i, count in enumerate(whole['distance_histogram']['counts']) if count]
+    labels = {key: count for key, count in whole['contact_types'].items() if key != 'geometry-contact'}
+    queries = {'distance_bin': dict(bin_index=occupied[-1] if occupied else 0),
+               'contact_label': dict(labels=[max(labels, key=labels.get) if labels else 'geometry-contact'])}
+    selections = {}
+    for name, query in queries.items():
+        calls = {'text': lambda: geometry(text, format=format, **options, **query),
+                 'parsed': lambda: geometry(parsed, **options, **query)}
+        expected = calls['parsed']()
+        rows = []
+        for turn in range(samples):
+            row, results = measure_sample(str(turn), planned_order(tuple(calls), turn), calls)
+            _require(results['text'] == results['parsed'] == expected,
+                     'selection reports differ: ' + name)
+            rows.append(row)
+        memory = {}
+        for method, call in calls.items():
+            report, memory[method] = allocated(call)
+            _require(report == expected, 'traced selection differs: ' + name)
+        selections[name] = dict(query=query, listed_contacts=expected['listed_contacts'],
+                                returned_contacts=len(expected['contacts']),
+                                omitted_contacts=expected['omitted_contacts'],
+                                report_sha256=sha256(_json_bytes(expected)).hexdigest(),
+                                output_equal=True, samples=rows, memory=memory,
+                                comparison=summarize_comparison(rows, 'text', 'parsed'))
+    return dict(schema='ssis-structure-selection-measurement/1',
+                source_sha256=parsed['source_sha256'], atom_count=len(parsed['atoms']),
+                source_utf8_bytes=len(text.encode('utf-8')), source_python_bytes=sys.getsizeof(text),
+                options=options, parsed_structure_memory=parsing, selections=selections,
+                samples_per_selection=samples, python=platform.python_version(), platform=platform.platform(),
+                timing_scope='untraced native calls; no transport, rendering or parse-cache setup',
+                memory_scope='new Python allocations only; retained bytes after gc with result alive; '
+                             'input string and imports excluded; cached parsed structure measured separately; '
+                             'not RSS, JS/Worker heap or process totals')
+
+
 def _cache_bytes(directory):
     return sum(p.stat().st_size for p in directory.glob('*.ccz'))
 
@@ -316,6 +386,7 @@ def benchmark(identifier, output, *, format='cif', step=.01, max_error=.01):
                     omitted_contacts=report_geometry['omitted_contacts'],
                     source_sha256=record['sha256'])
     del separate, shared, report_geometry
+    selection = measure_structure_selection(record['text'], format=format)
 
     exact = timed('report_exact_warm', lambda: build_report(record, parsed_cache=parsed_cache))
     report = timed('report_with_preview_warm', lambda: build_report(
@@ -351,7 +422,7 @@ def benchmark(identifier, output, *, format='cif', step=.01, max_error=.01):
                   basis='identity', step_angstrom=step, max_allowed_error_angstrom=max_error,
                   exact_max_error_angstrom=0., exact_rms_error_angstrom=0.,
                   preview_max_error_angstrom=maximum, preview_rms_error_angstrom=rms,
-                  sizes_bytes=sizes, seconds=seconds, analysis=analysis,
+                  sizes_bytes=sizes, seconds=seconds, analysis=analysis, selection=selection,
                   artifacts_bytes={name: len(content) for name,content in artifacts.items()},
                   python=platform.python_version(), platform=platform.platform(), samples=1,
                   browser_render_seconds=None, browser_render_status='not measured')
