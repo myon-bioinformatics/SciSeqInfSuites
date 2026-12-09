@@ -28,6 +28,7 @@ class FleetTests(unittest.TestCase):
             "vendor/xprobe_pytest.py": ("myon-bioinformatics/xprobe", "scripts/xprobe_pytest.py"),
             "vendor/xprobe-LICENSE": ("myon-bioinformatics/xprobe", "LICENSE"),
             "vendor/fleet_check.py": (fleet.PARENT, "tools/fleet_check.py"),
+            "AGENTS.md": (fleet.PARENT, "templates/AGENTS.md"),
             "vendor/myon-bioinformatics-LICENSE": (fleet.PARENT, "LICENSE"),
             "vendor/cli_args.py": ("myon-bioinformatics/cli_args", "cli_args.py"),
             "vendor/cli_args-LICENSE": ("myon-bioinformatics/cli_args", "LICENSE"),
