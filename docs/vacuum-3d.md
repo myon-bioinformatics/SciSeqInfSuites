@@ -315,7 +315,8 @@ field is bundled, and actual p53 parameterization/energy is unverified.
 
 ### Paired benchmark evidence
 
-The reusable benchmark protocol is in `tools/benchmark_evaluation.py`; the
+The reusable timing protocol is provided by locked `vendor/xprobe.py`;
+`tools/benchmark_evaluation.py` retains the evidence summary adapter, and the
 workload-specific command remains in `scripts/`.
 
 The compiled-vacuum benchmark records each trial's raw elapsed nanoseconds
