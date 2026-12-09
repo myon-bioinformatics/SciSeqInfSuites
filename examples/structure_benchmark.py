@@ -40,7 +40,10 @@ def measure_structure_selection(text, *, format='cif', model=None, cutoff=4.0,
     import tracemalloc
     from ssislib.result_summary import integer
     from ssislib.structure_tools import geometry, parse_structure
-    from tools.benchmark_evaluation import measure_sample, planned_order, summarize_comparison
+    from ssislib import load_vendored
+    from tools.benchmark_evaluation import summarize_comparison
+
+    probe = load_vendored("ssis_xprobe", "vendor/xprobe.py")
 
     integer(samples, 'samples', 1)
     _require(not tracemalloc.is_tracing(), 'selection measurement requires inactive tracemalloc')
@@ -71,7 +74,7 @@ def measure_structure_selection(text, *, format='cif', model=None, cutoff=4.0,
         expected = calls['parsed']()
         rows = []
         for turn in range(samples):
-            row, results = measure_sample(str(turn), planned_order(tuple(calls), turn), calls)
+            row, results = probe.measure_sample(str(turn), probe.planned_order(tuple(calls), turn), calls)
             _require(results['text'] == results['parsed'] == expected,
                      'selection reports differ: ' + name)
             rows.append(row)
