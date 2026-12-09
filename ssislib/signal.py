@@ -367,16 +367,31 @@ def peak_amplitude(samples):
     return _peak_amplitude(*_require_samples(samples))
 
 
-def _rms_amplitude(channels, nframes):
-    if nframes == 0:
-        return 0.0
+def _sample_energy(channels):
     total = 0.0
-    count = 0
     for channel in channels:
         for value in channel:
             total += value * value
-            count += 1
-    return math.sqrt(total / count)
+    return total
+
+
+def signal_energy(samples):
+    """Discrete sum of squared amplitudes over all channels and frames.
+
+    Empty frames have energy zero. No sample interval or physical unit
+    conversion is implied; the result has squared amplitude units.
+    """
+    channels, _nframes = _require_samples(samples)
+    energy = _sample_energy(channels)
+    if not math.isfinite(energy):
+        raise ValueError("signal energy must be finite")
+    return energy
+
+
+def _rms_amplitude(channels, nframes):
+    if nframes == 0:
+        return 0.0
+    return math.sqrt(_sample_energy(channels) / (len(channels) * nframes))
 
 
 def rms_amplitude(samples):
