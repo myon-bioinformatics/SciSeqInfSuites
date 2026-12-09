@@ -83,6 +83,25 @@ class AudioSpectrumTests(unittest.TestCase):
         time_energy = sum(value * value for value in values)
         freq_energy = sum(real * real + imag * imag for real, imag in bins) / len(values)
         self.assertAlmostEqual(time_energy, freq_energy, places=12)
+        self.assertAlmostEqual(signal.signal_energy([values]), time_energy, places=12)
+
+    def test_signal_energy_and_rms_share_discrete_sample_contract(self):
+        cases = (
+            ([[3.0, 4.0]], 25.0),
+            ([[0, 2, 0, 2]], 8.0),
+            ([[1, -2], [3, -4]], 30.0),
+            ([[]], 0.0),
+            ([[0, 0], [0, 0]], 0.0),
+        )
+        for samples, expected in cases:
+            with self.subTest(samples=samples):
+                self.assertEqual(signal.signal_energy(samples), expected)
+                count = sum(map(len, samples))
+                self.assertAlmostEqual(signal.rms_amplitude(samples) ** 2 * count, expected, places=12)
+        for invalid in ([], [[1], [1, 2]], [[float("nan")]], [[float("inf")]], [[True]], [[1e308]]):
+            with self.subTest(invalid=invalid):
+                with self.assertRaises(ValueError):
+                    signal.signal_energy(invalid)
 
     def test_fft_rejects_non_power_of_two_and_bad_values(self):
         cases = (
