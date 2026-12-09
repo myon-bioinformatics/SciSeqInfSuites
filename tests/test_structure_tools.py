@@ -351,9 +351,9 @@ class StructureTests(unittest.TestCase):
                         if label in expected:
                             self.assertEqual(listed['contacts'],all_contacts['contacts'])
                             self.assertEqual(listed['atom_references'],all_contacts['atom_references'])
-        for element,charge in [('NA',1),('K',1),('MG',2),('CA',2),('CL',-1)]:
+        for element,charge in [('NA',1),('K',1),('MG',2),('CA',2),('ZN',2),('CL',-1)]:
             ion=replace(mg,name=element,element=element,residue=element)
-            self.assertEqual(_charge_site(ion),(charge,True))
+            self.assertEqual(_charge_site(ion),(charge,'ion'))
         self.assertIsNone(_charge_site(replace(lys,residue='HIS',name='NE2')))
 
     def test_ionic_candidates_from_original_pdb_and_cif(self):
@@ -371,6 +371,129 @@ class StructureTests(unittest.TestCase):
                 self.assertEqual({a['element'] for a in geometry_report['atom_references'].values()},{'MG','CL'})
                 self.assertEqual({r['source_sha256'] for r in report.values()},{hashlib.sha256(source.encode()).hexdigest()})
                 self.assertEqual(report['connections']['records'],[])
+
+    def test_phosphate_charge_sites_and_boundaries(self):
+        from ssislib.structure_tools import _charge_site
+        lys=Atom('1','NZ','N','LYS','A','1','1','',0,0,0)
+        phosphate=Atom('2','OP1','O','DG','B','2','1','',4,0,0)
+        zn=Atom('3','ZN','ZN','ZN','A','3','1','',0,0,0,True)
+        label='phosphate-contact-candidate'
+        for comp in ('DA','DC','DG','DT','DI','A','C','G','U','I'):
+            for name in ('OP1','OP2','O1P','O2P'):
+                atom=replace(phosphate,residue=comp,name=name)
+                with self.subTest(comp=comp,name=name):
+                    self.assertEqual(_charge_site(atom),(-1,'phosphate'))
+                    for donor in (lys,zn):
+                        result=geometry({'atoms':[donor,atom],'source_sha256':'fixture'},labels=[label],cutoff=5)
+                        self.assertEqual(result['listed_contacts'],1)
+                        self.assertIn('ionic-contact-candidate',result['contacts'][0]['labels'])
+                        self.assertNotIn('salt-bridge-candidate',result['contacts'][0]['labels'])
+        for atom in (replace(phosphate,x=4.001),replace(phosphate,x=0),
+                     replace(phosphate,residue='LIG'),replace(phosphate,hetero=True),
+                     replace(phosphate,name="O5'"),replace(phosphate,element='N'),
+                     replace(phosphate,model='2'),replace(phosphate,altloc='B')):
+            with self.subTest(atom=atom):
+                result=geometry({'atoms':[replace(lys,altloc='A'),atom],'source_sha256':'fixture'},
+                                labels=[label],cutoff=5)
+                self.assertEqual(result['listed_contacts'],0)
+        negative=replace(lys,residue='ASP',name='OD1',element='O')
+        self.assertEqual(geometry({'atoms':[negative,phosphate],'source_sha256':'fixture'},
+                                  labels=[label])['listed_contacts'],0)
+
+    def test_p53_3kmd_deposited_coordinate_excerpt(self):
+        # 43 original atom IDs and exact coordinates (reduced atom_site fields).
+        # Full 3KMD source: SHA-256 1b5413c9854d6ec4923bedb7ce4fd50d9e8d39f10c42e2c5e3bb8faacdfec87c
+        # SSIS run 47324484656 / artifact 15834983015. Excerpt, not full source.
+        source='''data_3kmd_contact_excerpt
+loop_
+_atom_site.group_PDB
+_atom_site.id
+_atom_site.type_symbol
+_atom_site.auth_atom_id
+_atom_site.auth_comp_id
+_atom_site.auth_asym_id
+_atom_site.auth_seq_id
+_atom_site.Cartn_x
+_atom_site.Cartn_y
+_atom_site.Cartn_z
+_atom_site.label_alt_id
+_atom_site.pdbx_PDB_model_num
+ATOM 219 N NZ LYS A 120 6.362 4.173 -39.914 . 1
+ATOM 657 S SG CYS A 176 0.198 -2.979 -14.119 . 1
+ATOM 681 N ND1 HIS A 179 3.060 -1.458 -15.424 . 1
+ATOM 1159 S SG CYS A 238 0.539 0.952 -14.424 . 1
+ATOM 1185 S SG CYS A 242 0.476 -1.358 -17.745 . 1
+ATOM 1228 N NH2 ARG A 248 -9.431 -5.200 -22.430 . 1
+ATOM 1423 N NH1 ARG A 273 -4.319 3.406 -27.519 . 1
+ATOM 1424 N NH2 ARG A 273 -2.573 2.173 -28.318 . 1
+ATOM 2228 S SG CYS B 176 -0.772 -11.919 -13.873 . 1
+ATOM 2252 N ND1 HIS B 179 -3.637 -13.433 -15.284 . 1
+ATOM 2730 S SG CYS B 238 -0.921 -15.740 -14.394 . 1
+ATOM 2756 S SG CYS B 242 -1.081 -13.424 -17.490 . 1
+ATOM 2796 N NE ARG B 248 6.218 -10.482 -24.908 . 1
+ATOM 2994 N NH1 ARG B 273 3.797 -17.587 -27.674 . 1
+ATOM 2995 N NH2 ARG B 273 1.955 -16.388 -28.353 . 1
+ATOM 3799 S SG CYS D 176 -32.258 -16.247 -13.921 . 1
+ATOM 3823 N ND1 HIS D 179 -29.357 -14.864 -15.222 . 1
+ATOM 4301 S SG CYS D 238 -32.161 -12.381 -14.280 . 1
+ATOM 4327 S SG CYS D 242 -32.076 -14.641 -17.566 . 1
+ATOM 4367 N NE ARG D 248 -39.621 -17.057 -24.832 . 1
+ATOM 4565 N NH1 ARG D 273 -37.006 -9.895 -27.371 . 1
+ATOM 4566 N NH2 ARG D 273 -35.229 -11.135 -28.127 . 1
+ATOM 5370 S SG CYS C 176 -33.288 -25.269 -14.313 . 1
+ATOM 5394 N ND1 HIS C 179 -36.101 -26.670 -15.813 . 1
+ATOM 5872 S SG CYS C 238 -33.622 -29.123 -14.944 . 1
+ATOM 5898 S SG CYS C 242 -33.430 -26.661 -17.975 . 1
+ATOM 5938 N NE ARG C 248 -25.650 -23.878 -24.923 . 1
+ATOM 6136 N NH1 ARG C 273 -28.230 -30.862 -28.014 . 1
+ATOM 6137 N NH2 ARG C 273 -29.973 -29.572 -28.789 . 1
+ATOM 6389 O OP1 DT E 6 -38.490 -14.017 -26.787 . 1
+ATOM 6390 O OP2 DT E 6 -37.764 -12.365 -28.644 . 1
+ATOM 6595 O OP2 DT E 16 -5.600 1.118 -28.798 . 1
+ATOM 6693 O OP1 DG F 2 9.246 3.131 -41.874 . 1
+ATOM 6694 O OP2 DG F 2 7.663 1.916 -40.238 . 1
+ATOM 6777 O OP1 DT F 6 5.479 -13.583 -26.890 . 1
+ATOM 6778 O OP2 DT F 6 4.922 -15.180 -28.854 . 1
+ATOM 6838 O OP1 DC F 9 -12.521 -5.443 -24.170 . 1
+ATOM 6982 O OP1 DT F 16 -26.327 -27.163 -27.051 . 1
+ATOM 6983 O OP2 DT F 16 -26.939 -28.487 -29.188 . 1
+HETATM 7061 ZN ZN ZN A 1 1.034 -1.207 -15.519 . 1
+HETATM 7062 ZN ZN ZN B 1 -1.531 -13.658 -15.267 . 1
+HETATM 7063 ZN ZN ZN D 1 -31.512 -14.498 -15.286 . 1
+HETATM 7064 ZN ZN ZN C 1 -34.089 -26.957 -15.850 . 1
+#
+'''
+        digest=hashlib.sha256(source.encode()).hexdigest()
+        self.assertEqual(digest,'96fef3368ae642a5fe9fafd6c76cfcc1bcb0097c99887bc43eb451ccaf613d63')
+        expected={
+            'phosphate-contact-candidate':{(219,6693),(219,6694),(1228,6838),
+                (1423,6595),(1424,6595),(2796,6777),(2994,6778),(2995,6778),
+                (4367,6389),(4565,6390),(4566,6390),(5938,6982),(6136,6983),(6137,6983)},
+            'metal-coordination-candidate':{(657,7061),(681,7061),(1159,7061),(1185,7061),
+                (2228,7062),(2252,7062),(2730,7062),(2756,7062),
+                (3799,7063),(3823,7063),(4301,7063),(4327,7063),
+                (5370,7064),(5394,7064),(5872,7064),(5898,7064)},
+        }
+        parsed=parse_structure(source)
+        self.assertEqual(len(parsed['atoms']),43)
+        whole=geometry(parsed,distance_bin=0.1,top=300)
+        for label,pairs in expected.items():
+            with self.subTest(label=label):
+                report=geometry(parsed,labels=[label],distance_bin=0.1,top=300)
+                refs=report['atom_references']
+                actual={tuple(sorted(int(refs[str(i)]['id']) for i in c['atoms']))
+                        for c in report['contacts']}
+                self.assertEqual(actual,pairs)
+                self.assertEqual(report['listed_contacts'],len(pairs))
+                self.assertEqual(report['source_sha256'],digest)
+                self.assertEqual(report['contact_count'],whole['contact_count'])
+                self.assertEqual(report['distance_histogram'],whole['distance_histogram'])
+                for contact in report['contacts']:
+                    first,second=(refs[str(i)] for i in contact['atoms'])
+                    distance=math.dist(tuple(first[k] for k in ('x','y','z')),
+                                       tuple(second[k] for k in ('x','y','z')))
+                    self.assertEqual(contact['distance_angstrom'],round(distance,6))
+        self.assertEqual(whole['contact_types']['ionic-contact-candidate'],14)
 
     def test_bin_index_lists_exactly_what_that_bin_counted(self):
         atoms=[Atom(str(i),'CA','C','ALA',str(i%2),str(i),'1','',i*1.1,(i%3)*1.2,0) for i in range(15)]
