@@ -15,6 +15,77 @@ def pdb_line(i, atom, res, chain, number, x, y):
 
 
 class StructureReportTest(unittest.TestCase):
+    def test_graph_selection_measurement_preserves_omitted_contacts_and_coordinates(self):
+        import sys
+        import tracemalloc
+        from ssislib.structure_tools import geometry
+        from structure_benchmark import measure_structure_selection, _json_bytes
+
+        text = '\n'.join([pdb_line(1, 'CA', 'ALA', 'A', 1, 0., 0.),
+                          pdb_line(2, 'CA', 'GLY', 'B', 2, 1., 0.),
+                          pdb_line(3, 'CA', 'GLY', 'A', 3, 3.9, 0.)]) + '\n'
+        measured = measure_structure_selection(text, format='pdb', top=1, distance_bin=.5, samples=2)
+        self.assertEqual(measured['source_sha256'], hashlib.sha256(text.encode()).hexdigest())
+        self.assertEqual(measured['atom_count'], 3)
+        self.assertEqual(measured['source_utf8_bytes'], len(text.encode()))
+        self.assertEqual(measured['source_python_bytes'], sys.getsizeof(text))
+        self.assertIn('input string and imports excluded', measured['memory_scope'])
+        self.assertIn('no transport, rendering', measured['timing_scope'])
+        memory = [measured['parsed_structure_memory']]
+        whole = geometry(text, format='pdb', **measured['options'])
+        for name, selection in measured['selections'].items():
+            expected = geometry(text, format='pdb', **measured['options'], **selection['query'])
+            self.assertEqual(selection['report_sha256'], hashlib.sha256(_json_bytes(expected)).hexdigest())
+            self.assertTrue(selection['output_equal'])
+            self.assertEqual(selection['listed_contacts'], expected['listed_contacts'])
+            self.assertEqual(selection['returned_contacts'], len(expected['contacts']))
+            self.assertEqual(selection['omitted_contacts'], expected['omitted_contacts'])
+            self.assertEqual([row['order'] for row in selection['samples']],
+                             [['text', 'parsed'], ['parsed', 'text']])
+            self.assertEqual(selection['comparison']['paired']['matched_pairs'], 2)
+            self.assertTrue(all(type(ns) is int and ns >= 0
+                                for row in selection['samples'] for ns in row['ns'].values()))
+            memory.extend(selection['memory'].values())
+            if name == 'distance_bin':
+                self.assertEqual(selection['query'], {'bin_index': 7})
+                self.assertNotEqual(expected['contacts'], whole['contacts'])
+                self.assertEqual(expected['contacts'][0]['atoms'], [0, 2])
+                self.assertEqual(expected['atom_references']['2']['x'], 3.9)
+                self.assertEqual(expected['atom_references']['0']['model'], '1')
+        for row in memory:
+            self.assertGreater(row['retained_after_call_bytes'], 0)
+            self.assertGreaterEqual(row['peak_allocated_bytes'], row['retained_after_call_bytes'])
+        self.assertFalse(tracemalloc.is_tracing())
+
+    def test_graph_selection_measurement_rejects_coordinate_drift_and_cleans_up_tracing(self):
+        import tracemalloc
+        from unittest.mock import patch
+        from ssislib.structure_tools import geometry
+        from structure_benchmark import measure_structure_selection
+
+        text = '\n'.join([pdb_line(1, 'CA', 'ALA', 'A', 1, 0., 0.),
+                          pdb_line(2, 'CA', 'GLY', 'B', 2, 1., 0.)]) + '\n'
+
+        def changed(structure, **options):
+            result = geometry(structure, **options)
+            if not isinstance(structure, str) and 'bin_index' in options:
+                result['atom_references']['0']['x'] = 100.
+            return result
+
+        with patch('ssislib.structure_tools.geometry', side_effect=changed):
+            with self.assertRaisesRegex(ValueError, 'selection reports differ'):
+                measure_structure_selection(text, format='pdb', samples=2)
+        with self.assertRaisesRegex(ValueError, 'no supported atomic coordinates'):
+            measure_structure_selection('', format='pdb', samples=2)
+        self.assertFalse(tracemalloc.is_tracing())
+        tracemalloc.start()
+        try:
+            with self.assertRaisesRegex(ValueError, 'requires inactive tracemalloc'):
+                measure_structure_selection(text, format='pdb', samples=2)
+            self.assertTrue(tracemalloc.is_tracing())
+        finally:
+            tracemalloc.stop()
+
     def test_four_provider_report(self):
         from pysaiyanweboo import UI_FONT
         data = '\n'.join([pdb_line(1, 'CA', 'ALA', 'A', 1, 0., 0.),
@@ -502,6 +573,8 @@ class StructureBenchmarkTest(unittest.TestCase):
             self.assertLessEqual(result['analysis']['listed_contacts'], 300)
             self.assertIn('composition_geometry_separate', result['seconds'])
             self.assertIn('composition_geometry_shared', result['seconds'])
+            self.assertEqual(result['selection']['source_sha256'], result['source_sha256'])
+            self.assertEqual(result['selection']['atom_count'], result['parsed_atoms'])
             self.assertEqual(result['sizes_bytes']['source_utf8'],len(data))
             self.assertEqual(result['sizes_bytes']['parsed_xyz_binary64'],96)
             self.assertEqual(result['exact_max_error_angstrom'],0.)
