@@ -18,6 +18,56 @@ def result(*, stdout="", returncode=0, timed_out=False):
 
 
 class BrowserDispatchTests(unittest.TestCase):
+    def test_structure_capture_uses_canonical_server_and_preserves_failure(self):
+        import hashlib
+        import json
+        from unittest.mock import Mock
+        from examples import structure_browser
+
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory).resolve()
+            (root / "assets").mkdir()
+            bundle = b"export default {};"
+            originals = {
+                "benchmark.json": b'{"source_sha256":"fixture"}',
+                "structure.html": b"<html><head></head><body></body></html>",
+                "figure.json": b'{"data":[]}',
+                "preview-figure.json": b'{"data":[]}',
+                "assets/plotly.min.mjs": bundle,
+                "assets/plotly.build.json": json.dumps({
+                    "schema": "makimono-plotly-build/1",
+                    "bundle": {"sha256": hashlib.sha256(bundle).hexdigest(), "bytes": len(bundle)},
+                    "exports": ["renderFigure"],
+                }).encode(),
+            }
+            for name, data in originals.items():
+                (root / name).write_bytes(data)
+            # Only the provider boundary is replaced: a stale import is not available.
+            btk = SimpleNamespace(
+                find_browser=Mock(),
+                serve_static=Mock(side_effect=OSError("bind failed")),
+                write_capture_evidence_cli=Mock(return_value=0),
+            )
+            playwright = SimpleNamespace(sync_playwright=Mock())
+            with patch.dict(sys.modules, {"btk": btk, "playwright.sync_api": playwright,
+                                          "btklib.evidence_gif": None}), \
+                    patch.dict(os.environ, {"GITHUB_SHA": SHA, "GITHUB_RUN_ID": "123",
+                                            "GITHUB_RUN_ATTEMPT": "1"}), \
+                    patch("builtins.print"):
+                with self.assertRaisesRegex(OSError, "bind failed"):
+                    structure_browser.capture(root)
+            btk.serve_static.assert_called_once_with(root)
+            playwright.sync_playwright.assert_not_called()
+            btk.find_browser.assert_not_called()
+            btk.write_capture_evidence_cli.assert_called_once()
+            self.assertEqual(btk.write_capture_evidence_cli.call_args.args[0][-2:], ["--stage", "failed"])
+            receipt = json.loads((root / "browser/browser.json").read_text(encoding="utf-8"))
+            self.assertEqual(receipt["capture_status"], "failed")
+            self.assertNotEqual(receipt["stage"], "complete")
+            self.assertEqual(receipt["error"], "OSError: bind failed")
+            self.assertEqual(receipt["sha"], SHA)
+            self.assertTrue(all((root / name).read_bytes() == data for name, data in originals.items()))
+
     def test_browser_records_the_observed_checkout(self):
         with patch.object(checks._cli, "run_command", side_effect=[result(stdout="b" * 40), result()]) as run, \
                 patch("builtins.print") as shown:
