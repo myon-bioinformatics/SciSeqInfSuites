@@ -306,6 +306,72 @@ class StructureTests(unittest.TestCase):
         for bad in ((),('salt-bridge',),['geometry-contact','nope']):
             with self.assertRaises(ValueError): geometry(structure,labels=bad)
 
+    def test_ionic_and_coordination_candidates_use_sparse_atom_typing(self):
+        from ssislib.structure_tools import _charge_site
+        lys=Atom('1','NZ','N','LYS','A','1','1','',0,0,0)
+        asp=Atom('2','OD1','O','ASP','B','2','1','',3,0,0)
+        mg=Atom('3','MG','MG','MG','B','3','1','',0,0,0,True)
+        cl=Atom('4','CL','CL','CL','B','4','1','',3,0,0,True)
+        oxygen=replace(asp,residue='HOH',name='O')
+        cases=[
+            (lys,asp,{'salt-bridge-candidate'}),
+            (mg,asp,{'ionic-contact-candidate','metal-coordination-candidate'}),
+            (mg,cl,{'ionic-contact-candidate'}),
+            (lys,cl,{'ionic-contact-candidate'}),
+            (mg,oxygen,{'metal-coordination-candidate'}),
+            (mg,replace(asp,x=3.001),{'ionic-contact-candidate'}),
+            (mg,replace(asp,x=4.001),set()),
+            (mg,replace(asp,x=0),set()),
+            (mg,replace(cl,element='C'),set()),
+            (mg,replace(cl,hetero=False),set()),
+            (mg,replace(cl,residue='LIG'),set()),
+            (mg,replace(cl,name='C1'),set()),
+            (mg,replace(lys,x=3),{'metal-coordination-candidate'}),
+            (lys,replace(asp,element='C'),set()),
+            (replace(mg,model='2'),asp,set()),
+            (replace(mg,altloc='A'),replace(asp,altloc='B'),set()),
+            (replace(mg,name='CA',element='C',residue='ALA',hetero=False),asp,set()),
+        ]
+        selected_labels={'salt-bridge-candidate','ionic-contact-candidate','metal-coordination-candidate'}
+        for first,second,expected in cases:
+            for atoms in ([first,second],[second,first]):
+                with self.subTest(first=first,second=second,reverse=atoms[0]==second):
+                    structure={'atoms':atoms,'source_sha256':'fixture'}
+                    with patch('ssislib.structure_tools._charge_site', wraps=_charge_site) as typed:
+                        all_contacts=geometry(structure,cutoff=5,top=1,distance_bin=1)
+                        self.assertEqual(typed.call_count,len(atoms))
+                    observed={label for c in all_contacts['contacts'] for label in c['labels']} & selected_labels
+                    self.assertEqual(observed,expected)
+                    for label in selected_labels:
+                        listed=geometry(structure,cutoff=5,top=1,distance_bin=1,labels=[label])
+                        self.assertEqual(listed['listed_contacts'],int(label in expected))
+                        self.assertEqual(listed['distance_histogram'],all_contacts['distance_histogram'])
+                        self.assertEqual(listed['contact_count'],all_contacts['contact_count'])
+                        self.assertEqual(listed['contact_types'],all_contacts['contact_types'])
+                        if label in expected:
+                            self.assertEqual(listed['contacts'],all_contacts['contacts'])
+                            self.assertEqual(listed['atom_references'],all_contacts['atom_references'])
+        for element,charge in [('NA',1),('K',1),('MG',2),('CA',2),('CL',-1)]:
+            ion=replace(mg,name=element,element=element,residue=element)
+            self.assertEqual(_charge_site(ion),(charge,True))
+        self.assertIsNone(_charge_site(replace(lys,residue='HIS',name='NE2')))
+
+    def test_ionic_candidates_from_original_pdb_and_cif(self):
+        pdb=('HETATM    1 MG    MG A   1       0.000   0.000   0.000  1.00  0.00          MG  \n'
+             'HETATM    2 CL    CL B   2       3.000   0.000   0.000  1.00  0.00          CL  \n')
+        cif=CIF.replace('ATOM 1 S SG CYS A 1 0 0 0 . 1','HETATM 1 MG MG MG A 1 0 0 0 . 1').replace(
+            'ATOM 2 S SG CYS B 2 2.05 0 0 . 1','HETATM 2 CL CL CL B 2 3 0 0 . 1')
+        for source,fmt in ((pdb,'pdb'),(cif,'cif')):
+            with self.subTest(format=fmt):
+                report=structure_analysis(source,format=fmt,include_connections=True,model='1',
+                                          cutoff=4,top=1,distance_bin=0.1,labels=['ionic-contact-candidate'])
+                geometry_report=report['geometry']
+                self.assertEqual(geometry_report['listed_contacts'],1)
+                self.assertEqual(geometry_report['contacts'][0]['distance_angstrom'],3.)
+                self.assertEqual({a['element'] for a in geometry_report['atom_references'].values()},{'MG','CL'})
+                self.assertEqual({r['source_sha256'] for r in report.values()},{hashlib.sha256(source.encode()).hexdigest()})
+                self.assertEqual(report['connections']['records'],[])
+
     def test_bin_index_lists_exactly_what_that_bin_counted(self):
         atoms=[Atom(str(i),'CA','C','ALA',str(i%2),str(i),'1','',i*1.1,(i%3)*1.2,0) for i in range(15)]
         structure={'atoms':atoms,'source_sha256':'bins'}
