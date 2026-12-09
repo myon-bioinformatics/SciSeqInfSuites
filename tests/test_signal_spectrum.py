@@ -4,7 +4,7 @@
 """
 from __future__ import annotations
 
-import json, math, sys, unittest
+import json, math, random, sys, unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -513,7 +513,7 @@ class PitchTests(unittest.TestCase):
 
 
 class ScoreTests(unittest.TestCase):
-    """🎹 Note names ⇄ MIDI ⇄ Hz, and typed notes / chord degrees as a timed score (moved here from Ironmate's music_plan)."""
+    """🎹 Note names ⇄ MIDI ⇄ Hz, and a typed track (notes, rests, degrees, chords) as a timed score."""
 
     def test_note_names_keys_and_frequencies(self):
         self.assertEqual([signal.note_number(name) for name in ("A4", "a4", "C-1", "G9", "D♭4", "C#4", "Db4", "C♯4")],
@@ -541,42 +541,73 @@ class ScoreTests(unittest.TestCase):
         self.assertEqual(signal.note_plan("C-1", 300, 4)[0], {"note": "C-1", "midi": 0, "start_us": 0, "duration_us": 200000})
         self.assertEqual([row["start_us"] for row in signal.note_plan("A4 C5 E5", 137, 8)], [0, 218978, 437956])
         self.assertEqual(len(signal.note_plan("C4 " * 256)), 256)
-        for text, bpm, unit in (("", 120, 8), ("C4", True, 8), ("C4", 120, True), ("C4", 29, 8), ("C4", 301, 8), ("C4", 120, 16),
+        for text, bpm, unit in (("", 120, 8), ("C4", True, 8), ("C4", 120, True), ("C4", 29, 8), ("C4", 301, 8), ("C4", 120, 3),
                                 ("G#9", 120, 8), ("C4 " * 257, 120, 8), ("C", 120, 8), ("not-a-note", 120, 8), (None, 120, 8),
-                                ("C4 " + "x" * 8192, 120, 8)):
+                                ("C4 " + "x" * 8192, 120, 8), ("C4/3", 120, 8), ("C4/", 120, 8), ("Am", 120, 8), ([], 120, 8),
+                                (["C4", 4], 120, 8)):
             with self.subTest(text=str(text)[:12], bpm=bpm, unit=unit), self.assertRaises(ValueError):
                 signal.note_plan(text, bpm, unit)
 
-    def test_chord_degrees_in_a_key_as_a_timed_score(self):
-        parts = [{"name": "Chorus", "chords": ["vi"]}, {"name": "Verse", "chords": ["I", "V"]}, {"name": "Chorus", "chords": ["vi"]}]
+    def test_note_values_rests_degrees_and_a_moved_track(self):
+        # ♩ a pitch, then "/" and its note value; "-" rests; a degree of the key sounds its root (from middle C upward)
+        plan = signal.note_plan("C4/4 -/8 I/2 vi D♭4/16 -/1", 120, 8, "B♭", 2)
+        self.assertEqual([(row["note"], row["midi"], row["start_us"], row["duration_us"]) for row in plan], [
+            ("D4", 62, 0, 500_000), (None, None, 500_000, 250_000), ("C5", 72, 750_000, 1_000_000), ("A5", 81, 1_750_000, 250_000),
+            ("D#4", 63, 2_000_000, 125_000), (None, None, 2_125_000, 2_000_000)])
+        for unit, length in ((1, 2_000_000), (2, 1_000_000), (4, 500_000), (8, 250_000), (16, 125_000)):
+            self.assertEqual(signal.note_plan("C4 C4", 120, unit)[1]["start_us"], length)
+        # 🎚 a track moves as a whole: typed notes and degrees alike, −24…24 semitones; the key moves the degrees only
+        typed = [row["midi"] for row in signal.note_plan("C4 I E4 V", 120, 8, "C")]
+        for shift in (-24, -1, 0, 7, 24):
+            with self.subTest(shift=shift):
+                self.assertEqual([row["midi"] for row in signal.note_plan("C4 I E4 V", 120, 8, "C", shift)], [midi + shift for midi in typed])
+        self.assertEqual([row["midi"] for row in signal.note_plan("C4 I E4 V", 120, 8, "D")], [60, 62, 64, 69])
+        self.assertEqual(signal.note_plan("E♭4 e♭4", 120, 8, "C", 0)[0]["note"], "Eb4")                # as typed when it stays put
+        for seed in range(8):                                    # times come from the absolute position, never accumulated
+            rng = random.Random(seed)
+            bpm, values = rng.randint(30, 300), [rng.choice((1, 2, 4, 8, 16)) for _ in range(40)]
+            plan, ticks = signal.note_plan(" ".join(f"{rng.choice(('C4', '-', 'iii'))}/{value}" for value in values), bpm), 0
+            for row, value in zip(plan, values, strict=True):
+                self.assertEqual((row["start_us"], row["duration_us"]),
+                                 ((ticks * 15_000_000 + bpm // 2) // bpm, (16 // value * 15_000_000 + bpm // 2) // bpm))
+                ticks += 16 // value
+        for text, key, shift, says in (("C4", "H", 0, "key"), ("C4", "C4", 0, "key"), ("C4", "", 0, "key"), ("C4", None, 0, "key"),
+                                       ("C4", "C", 25, "transpose"), ("C4", "C", 1.0, "transpose"), ("C4", "C", True, "transpose"),
+                                       ("G9", "C", 1, "MIDI"), ("C-1", "C", -1, "MIDI"), ("IX", "C", 0, "invalid note: IX"),
+                                       ("Iv", "C", 0, "invalid note: Iv")):
+            with self.subTest(text=text, key=key, shift=shift), self.assertRaisesRegex(ValueError, says):
+                signal.note_plan(text, 120, 8, key, shift)
+
+    def test_chords_and_a_songs_parts_as_a_timed_score(self):
+        # 🎶 with chords every chord's tones sound one after another; a list of texts is a song's parts in order
+        parts = ["vi", "I V", "vi"]
         midi = [69, 72, 76, 60, 64, 67, 67, 71, 74, 69, 72, 76]
         for key, shift, bpm, step in (("C", 0, 120, 250_000), ("D", 2, 60, 500_000), ("B♭", 10, 120, 250_000), ("Bb", 10, 120, 250_000)):
             with self.subTest(key=key):
-                plan = signal.chord_plan(parts, key, bpm)
-                self.assertEqual(set(plan), {"notes", "starts_us"})
-                self.assertEqual(plan["starts_us"], [0, 3 * step, 9 * step])
-                for note, number in zip(plan["notes"], midi, strict=True):
-                    self.assertAlmostEqual(note["note"], 440 * 2 ** ((number + shift - 69) / 12))
-                self.assertEqual([note["start_us"] for note in plan["notes"]], [index * step for index in range(12)])
-                self.assertEqual({note["duration_us"] for note in plan["notes"]}, {step * 85 // 100})
-        for bpm, starts, duration in ((137, [0, 656_934, 1_970_803], 186_131), (256, [0, 351_563, 1_054_688], 99_609)):
-            plan = signal.chord_plan(parts, "C", bpm)
-            self.assertEqual((plan["starts_us"], {note["duration_us"] for note in plan["notes"]}), (starts, {duration}))
-            self.assertEqual([note["start_us"] for note in plan["notes"]], [(index * 30_000_000 + bpm // 2) // bpm for index in range(12)])
-        diminished = signal.chord_plan([{"chords": ["viidim7"]}], "C", 120)["notes"]
-        self.assertEqual(len(diminished), 4)
-        self.assertAlmostEqual(diminished[3]["note"] / diminished[0]["note"], 2 ** (9 / 12))
-        self.assertEqual(len(signal.chord_plan([{"chords": ["i", "vii°7", "V7"]}], "F#", 30)["notes"]), 3 + 4 + 4)
-        json.dumps(signal.chord_plan(parts, "E♭", 90), allow_nan=False)
-        self.assertEqual(len(signal.chord_plan([{"chords": ["I"] * 16}] * 2, "C", 120)["notes"]), 96)   # 32 chords fit
-        one = [{"chords": ["I"]}]
-        for part, key, bpm, says in ((one, "H", 120, "key"), (one, "C4", 120, "key"), (one, "", 120, "key"), (one, "B♭♭", 120, "key"),
-                                     (one, None, 120, "key"), (one, "C", 120.5, "bpm"), (one, "C", True, "bpm"), (one, "C", 301, "bpm"),
-                                     ([{"chords": ["IX"]}], "C", 120, "IX"), ([{"chords": ["Iv"]}], "C", 120, "Iv"),
-                                     ([{"chords": [7]}], "C", 120, "chord"), ([], "C", 120, "1..32 chords"),
-                                     ([{"chords": []}], "C", 120, "1..32 chords"), ([{"chords": ["I"] * 17}] * 2, "C", 120, "1..32 chords")):
-            with self.subTest(key=key, bpm=bpm, says=says), self.assertRaisesRegex(ValueError, says):
-                signal.chord_plan(part, key, bpm)
+                plan = signal.note_plan(parts, bpm, 8, key, 0, True)
+                self.assertEqual([row["midi"] for row in plan], [number + shift for number in midi])
+                self.assertEqual([row["part"] for row in plan], [0] * 3 + [1] * 6 + [2] * 3)
+                self.assertEqual([row["start_us"] for row in plan], [index * step for index in range(12)])
+                self.assertEqual({row["duration_us"] for row in plan}, {step})
+                self.assertAlmostEqual(signal.note_frequency(plan[0]["note"]), 440 * 2 ** ((midi[0] + shift - 69) / 12))
+        for bpm in (137, 256):
+            self.assertEqual([row["start_us"] for row in signal.note_plan(parts, bpm, 8, "C", 0, True)],
+                             [(index * 30_000_000 + bpm // 2) // bpm for index in range(12)])
+        self.assertEqual([row["midi"] for row in signal.note_plan("viidim7", 120, 8, "C", 0, True)], [71, 74, 77, 80])
+        self.assertEqual(len(signal.note_plan("i vii°7 V7", 30, 8, "F#", 0, True)), 3 + 4 + 4)
+        # typed directly: a chord name (G7 is the dominant seventh here, a G in octave 7 without chords)
+        self.assertEqual([[row["midi"] for row in signal.note_plan(chord, 120, 8, "C", 0, True)] for chord in ("C", "Am", "G7", "Bdim", "F♯m7", "B♭")],
+                         [[60, 64, 67], [69, 72, 76], [67, 71, 74, 77], [71, 74, 77], [66, 69, 73, 76], [70, 74, 77]])
+        self.assertEqual(signal.note_plan("G7")[0]["midi"], 103)
+        self.assertEqual([row["midi"] for row in signal.note_plan("C/4 -/4 Am", 120, 8, "C", 12, True)], [72, 76, 79, None, 81, 84, 88])
+        self.assertEqual([row["start_us"] for row in signal.note_plan("C/4 -/4 Am", 120, 8, "C", 12, True)][3:5], [1_500_000, 2_000_000])
+        self.assertEqual([row["part"] for row in signal.note_plan(["C4", "", "-"], 120)], [0, 2])   # an empty part adds nothing
+        json.dumps(signal.note_plan(parts, 90, 8, "E♭", 0, True), allow_nan=False)
+        self.assertEqual(len(signal.note_plan(["I " * 128] * 2, 120, 8, "C", 0, True)), 768)        # 256 tokens fit
+        for text, says in (("C4", "unsupported chord: C4"), ("H", "unsupported chord: H"), ("Cm7b5", "unsupported chord"),
+                           ("am", "unsupported chord: am"), (["I " * 129] * 2, "1..256"), (["", ""], "1..256")):
+            with self.subTest(text=str(text)[:12]), self.assertRaisesRegex(ValueError, says):
+                signal.note_plan(text, 120, 8, "C", 0, True)
 
 
 if __name__ == "__main__":
