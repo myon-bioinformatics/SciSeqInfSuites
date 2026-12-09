@@ -63,8 +63,12 @@ charge-site proxies within 4 Å; the sites are typed once per atom, not once
 per contact. Ionic contacts use the same cutoff with at least one identified
 monatomic ion: the HETATM component ID, atom name and element must agree
 with the [NA](https://www.rcsb.org/ligand/NA), [K](https://www.rcsb.org/ligand/K),
-[MG](https://www.rcsb.org/ligand/MG), [CA](https://www.rcsb.org/ligand/CA) or
-[CL](https://www.rcsb.org/ligand/CL) chemical component. The CCD's nominal
+[MG](https://www.rcsb.org/ligand/MG), [CA](https://www.rcsb.org/ligand/CA),
+[ZN](https://www.rcsb.org/ligand/ZN) or [CL](https://www.rcsb.org/ligand/CL)
+chemical component. Opposite sites also include nonbridging phosphate oxygens
+(OP1/OP2, legacy O1P/O2P) of canonical DNA/RNA residues. The
+`phosphate-contact-candidate` label is a subset of ionic contacts; these
+site signs do not assign partial charges or sum to nucleotide net charge. The CCD's nominal
 charge is a component-level proxy, not a measured partial charge. No charge
 is guessed for arbitrary ligand atoms, histidine or ambiguous metal valence.
 The ionic label is distinct from the protein salt-bridge label. Metal
@@ -81,6 +85,21 @@ halogen bonds and water bridges. Those require independent chemical or
 multi-atom geometry evidence; they are not inferred from simple proximity
 alone. Deposited SSBOND/LINK/CONECT and struct_conn declarations remain
 separate from all calculated candidates.
+
+**p53 reference: [3KMD](https://www.rcsb.org/structure/3KMD).** The
+original 1,499,967-byte mmCIF was restored from run 47324484656,
+artifact 15834983015, with SHA-256
+`1b5413c9854d6ec4923bedb7ce4fd50d9e8d39f10c42e2c5e3bb8faacdfec87c`.
+Independent coordinate enumeration of the 7,587-atom original identifies
+14 positive-site/phosphate atom pairs within 4 Å (Lys120: 2, Arg248: 4,
+Arg273: 8) and 16 Zn-to-N/S contacts within 3 Å, matching the 16 deposited
+`metalc` partner pairs. The source contains 48 deposited `hydrog` records
+but no explicit hydrogen atoms; that is not 48 computed hydrogen candidates.
+The existing structure unit suite includes a 43-atom excerpt with the exact
+IDs and coordinates of all 30 target pairs. It checks both sets of IDs,
+distances, original excerpt SHA and label-filter invariance without fetching
+the full structure or adding a workflow. This excerpt is deliberately not
+a full-structure or energy benchmark.
 
 ## Opt-in integration check
 

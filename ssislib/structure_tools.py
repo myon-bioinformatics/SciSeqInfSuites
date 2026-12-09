@@ -171,27 +171,35 @@ def _parse_structure(text, *, format, max_atoms, connections=None):
 
 
 CONTACT_LABELS = ('geometry-contact', 'hydrogen-bond-candidate', 'disulfide-candidate', 'salt-bridge-candidate',
-                  'ionic-contact-candidate', 'water-contact', 'metal-contact', 'metal-coordination-candidate',
+                  'ionic-contact-candidate', 'phosphate-contact-candidate', 'water-contact', 'metal-contact',
+                  'metal-coordination-candidate',
                   'hetero-contact', 'interface-contact')
 
 # Charge-site signs, not atomic partial charges or a protonation calculation.
 _RESIDUE_CHARGE_SITES = {('LYS','NZ','N'):1, ('ARG','NE','N'):1, ('ARG','NH1','N'):1,
                          ('ARG','NH2','N'):1, ('ASP','OD1','O'):-1, ('ASP','OD2','O'):-1,
                          ('GLU','OE1','O'):-1, ('GLU','OE2','O'):-1}
-# RCSB CCD monatomic component identities (NA, K, MG, CA, CL).
-_MONATOMIC_IONS = {'NA':1, 'K':1, 'MG':2, 'CA':2, 'CL':-1}
+# Canonical DNA/RNA component IDs; only nonbridging phosphate O sites.
+_NUCLEOTIDES = frozenset(('DA','DC','DG','DT','DI','A','C','G','U','I'))
+_PHOSPHATE_O = frozenset(('OP1','OP2','O1P','O2P'))
+# RCSB CCD monatomic component identities, including ZN (nominal +2).
+_MONATOMIC_IONS = {'NA':1, 'K':1, 'MG':2, 'CA':2, 'ZN':2, 'CL':-1}
 _METALS = frozenset(('ZN','FE','MG','MN','CA','CU','CO','NI','NA','K'))
 
 
 def _charge_site(atom):
-    """Return (nominal sign/charge, is_monatomic_ion), or None for untyped sites."""
+    """Return (charge-site proxy, kind), not a physical partial charge."""
     charge = _RESIDUE_CHARGE_SITES.get((atom.residue,atom.name,atom.element))
     if charge is not None:
-        return charge,False
+        return charge,'residue'
+    if (not atom.hetero and atom.residue in _NUCLEOTIDES and
+            atom.element=='O' and atom.name in _PHOSPHATE_O):
+        # Each oxygen marks a negative site; these signs must never be summed.
+        return -1,'phosphate'
     if atom.hetero and atom.residue==atom.name==atom.element:
         charge = _MONATOMIC_IONS.get(atom.element)
         if charge is not None:
-            return charge,True
+            return charge,'ion'
     return None
 
 
@@ -234,7 +242,8 @@ def geometry(structure, *, cutoff=4.0, top=100, max_contacts=100000, distance_bi
     the contacts histogram bin ``bin_index`` counts, so ``listed_contacts == counts[bin_index]`` (when ``labels`` is unset).
     Accept source text (PDB/mmCIF) or already parsed coordinates; ``model`` selects one coordinate model.
     Salt bridges use standard residue charge-site proxies within 4 Å. Ionic contacts use the same
-    distance limit and at least one recognized monatomic ion component. Metal coordination candidates
+    distance limit with a recognized monatomic ion or canonical nucleic-acid phosphate site.
+    Phosphate contacts are a separately filterable subset of those ionic contacts. Metal coordination candidates
     are metal-to-N/O/S distances in (0,3] Å, not established coordination or oxidation states.
     """
     structure = _select_structure(structure, format=format, max_atoms=max_atoms, model=model)
@@ -299,9 +308,12 @@ def geometry(structure, *, cutoff=4.0, top=100, max_contacts=100000, distance_bi
                 if site_a is not None and d<=4.0:
                     site_b=charge_sites.get(j)
                     if site_b is not None and site_a[0]*site_b[0]<0:
-                        if site_a[1] or site_b[1]:
-                            if d>0: labels.append('ionic-contact-candidate')
-                        else: labels.append('salt-bridge-candidate')
+                        if site_a[1]==site_b[1]=='residue':
+                            labels.append('salt-bridge-candidate')
+                        elif d>0:
+                            labels.append('ionic-contact-candidate')
+                            if 'phosphate' in (site_a[1],site_b[1]):
+                                labels.append('phosphate-contact-candidate')
                 if a.residue in ('HOH','WAT') or b.residue in ('HOH','WAT'): labels.append('water-contact')
                 metal_b=j in metal_sites
                 if metal_a or metal_b:
@@ -349,7 +361,7 @@ def geometry(structure, *, cutoff=4.0, top=100, max_contacts=100000, distance_bi
             'alternate_location_atoms':sum(bool(a.altloc) for a in atoms),
             'missing_coordinates':'not inferred from absent records',
             'interpretation':'geometry-based candidates only; hydrogen subset uses explicit H on N/O and oxygen acceptors; '
-                             'ionic candidates use nominal CCD ions and standard residue charge sites; '
+                             'ionic candidates use nominal CCD ions, standard residue and nucleotide phosphate charge-site proxies; '
                              'metal coordination uses N/O/S proximity; no proven bonds'}
     if counts is not None:
         report['distance_histogram']={'bin_angstrom':distance_bin,'counts':counts,'scope':'every contact within cutoff, before top'}
