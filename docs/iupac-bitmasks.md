@@ -54,7 +54,8 @@ python -S -m unittest discover -s tests -p test_fleet.py -k benchmark -v
 
 ## Paired evidence (reanalysis; no new measurements)
 
-The reusable benchmark protocol is in `tools/benchmark_evaluation.py`; the
+The reusable timing protocol is provided by locked `vendor/xprobe.py`;
+`tools/benchmark_evaluation.py` retains the evidence summary adapter, and the
 workload-specific command remains in `scripts/`.
 
 `python -S -m scripts.benchmark_iupac_masks --replay docs/iupac-mask-measurement.json`

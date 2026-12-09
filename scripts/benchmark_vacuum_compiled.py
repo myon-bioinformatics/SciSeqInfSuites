@@ -12,10 +12,13 @@ import sys
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
+from ssislib import load_vendored
 from ssislib.structure_tools import Atom
 from ssislib.vacuum_model import vacuum_evaluate
 from ssislib.vacuum_problem import prepare_vacuum
-from tools.benchmark_evaluation import environment, measure_sample, planned_order, summarize_comparison, timed_call
+from tools.benchmark_evaluation import environment, summarize_comparison
+
+_probe = load_vendored("ssis_xprobe", "vendor/xprobe.py")
 
 
 def benchmark(n=32, iterations=40, *, angular=False):
@@ -47,7 +50,7 @@ def benchmark(n=32, iterations=40, *, angular=False):
         params["impropers"] = [{"atoms": [0, 2, 1, 3], "phi0_deg": 0,
                                 "k_kj_mol_rad2": 20}]
     facts = environment()
-    problem, prepare_ns = timed_call(lambda: prepare_vacuum(structure, params))
+    problem, prepare_ns = _probe.timed_call(lambda: prepare_vacuum(structure, params))
     initial = list(problem.initial_coordinates_nm)
     samples = []
     # Pre-build shifted input objects outside timing; measure just evaluation.
@@ -67,7 +70,7 @@ def benchmark(n=32, iterations=40, *, angular=False):
         calls = {"canonical_report": lambda: vacuum_evaluate(shifted, params),
                  "prepared_report": lambda: problem.evaluate_at(coords),
                  "prepared_objective": lambda: problem.objective(coords)}
-        sample, results = measure_sample(str(turn + 1), planned_order(tuple(calls), turn), calls)
+        sample, results = _probe.measure_sample(str(turn + 1), _probe.planned_order(tuple(calls), turn), calls)
         old, new = results["canonical_report"], results["prepared_report"]
         energy, gradient = results["prepared_objective"]
         if (energy != old["energy_kj_mol"]["total"] or
