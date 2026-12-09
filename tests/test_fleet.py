@@ -103,7 +103,9 @@ class UnifiedCIProducerTests(unittest.TestCase):
         self.assertIn("name: junit-${{ matrix.artifact }}", job)
         self.assertIn("path: reports/${{ matrix.report }}", job)
         self.assertIn("if-no-files-found: error", job)
-        self.assertEqual(job.count("if: matrix.os == 'ubuntu-latest' && matrix.python-version == '3.15'"), 6)
+        self.assertEqual(job.count("if: matrix.os == 'ubuntu-latest' && matrix.python-version == '3.15'"), 7)
+        self.assertIn("repository: myon-bioinformatics/FluidFullSpeedSimulation", job)
+        self.assertIn("fluidlib/spring_launch_verlet.py", job)
 
     def test_native_junit_is_preserved_before_independent_stdlib_gate(self):
         job = fleet.workflow_job(ROOT, "test", "ci.yml")

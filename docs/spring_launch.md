@@ -19,16 +19,19 @@ particular, initial upward motion alone is not sufficient for release with
 positive speed. No drag, uniform gravity and a massless spring are assumed.
 
 The cross-repository test uses SSIS's already locked PythDRagoras conditions
-and xprobe cases. From SSIS, check out FFSS at the corresponding reviewed
-revision and run:
+and xprobe cases. The existing native pytest lane stages the merged FFSS
+revision (73f07d70a2a036f540d98d3e248150157fa52347) and reuses its DRAgoWing
+checkout, including the latter's locked Markdown and SVG renderer. The tests
+are collected in the existing JUnit report. No test downloads code or installs
+dependencies. To run the same cases locally, stage the repositories as
+`FluidFullSpeedSimulation` and `DRAgoWing` under a common directory:
 
 ```sh
-PYTHONPATH=/path/to/FluidFullSpeedSimulation python -S -m unittest discover -s tests -p spring_launch_cross_repo.py -v
+SSIS_STRUCTURE_PROVIDER_ROOT=/path/to/providers python -S -m unittest discover -s tests -p test_spring_launch_cross_repo.py -v
 ```
 
-No test downloads code or installs dependencies. The explicit cross test is
-outside default discovery while the two features are unmerged; individual
-unit tests continue to run in the existing CI.
+Without that explicit staging, the isolated unit suite skips the cross-provider
+cases; an incomplete declared staging fails.
 
 ## Presentation reuse
 
