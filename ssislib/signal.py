@@ -753,8 +753,8 @@ def note_plan(text, bpm=120, note_unit=8, key="C", transpose=0, chords=False):
       then optionally ``m`` or ``dim`` / ``°`` and ``7`` (``C``, ``Am``, ``G7`` — the dominant seventh, not a G in octave 7).
 
     A degree sounds its root; with ``chords`` every chord's tones sound one after another, each for the note value.
-    ``transpose`` moves the whole track by −24…24 semitones. Times are integer microseconds at ``bpm`` (30…300), back
-    to back, rounded from the absolute position (not accumulated). ``note`` is spelled as typed but for the letter's
+    ``transpose`` moves the whole track by −24…24 semitones. Times are integer microseconds at ``bpm`` (30…300), each
+    rounded from the absolute position (not accumulated); a note ends exactly where the next one starts. ``note`` is spelled as typed but for the letter's
     case and ``♯`` ``♭`` (``A4`` / ``C#4`` / ``Eb4``); a moved or derived one is spelled with sharps.
     """
     import re
@@ -778,6 +778,10 @@ def note_plan(text, bpm=120, note_unit=8, key="C", transpose=0, chords=False):
     scale, degrees = (0, 2, 4, 5, 7, 9, 11), ("I", "II", "III", "IV", "V", "VI", "VII")
     names = ("C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B")
     plan, ticks = [], 0                                       # a tick is a sixteenth note
+
+    def at(tick):                                             # its time, rounded from the absolute position
+        return (tick * 15_000_000 + bpm // 2) // bpm
+
     for index, tokens in enumerate(parts):
         for token in tokens:
             pitch_text, slash, value = token.partition("/")
@@ -810,8 +814,7 @@ def note_plan(text, bpm=120, note_unit=8, key="C", transpose=0, chords=False):
                 moved = None if midi is None else midi + transpose
                 plan.append({"note": None if midi is None else spelled if spelled and not transpose
                              else names[moved % 12] + str(moved // 12 - 1), "midi": moved,
-                             "start_us": (ticks * 15_000_000 + bpm // 2) // bpm,
-                             "duration_us": (length * 15_000_000 + bpm // 2) // bpm,
+                             "start_us": at(ticks), "duration_us": at(ticks + length) - at(ticks),
                              **({} if isinstance(text, str) else {"part": index})})
                 ticks += length
     return plan

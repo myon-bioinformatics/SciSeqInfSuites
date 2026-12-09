@@ -568,9 +568,10 @@ class ScoreTests(unittest.TestCase):
             bpm, values = rng.randint(30, 300), [rng.choice((1, 2, 4, 8, 16)) for _ in range(40)]
             plan, ticks = signal.note_plan(" ".join(f"{rng.choice(('C4', '-', 'iii'))}/{value}" for value in values), bpm), 0
             for row, value in zip(plan, values, strict=True):
-                self.assertEqual((row["start_us"], row["duration_us"]),
-                                 ((ticks * 15_000_000 + bpm // 2) // bpm, (16 // value * 15_000_000 + bpm // 2) // bpm))
+                start, end = ((tick * 15_000_000 + bpm // 2) // bpm for tick in (ticks, ticks + 16 // value))
+                self.assertEqual((row["start_us"], row["duration_us"]), (start, end - start))
                 ticks += 16 // value
+            self.assertTrue(all(left["start_us"] + left["duration_us"] == right["start_us"] for left, right in zip(plan, plan[1:])))
         for text, key, shift, says in (("C4", "H", 0, "key"), ("C4", "C4", 0, "key"), ("C4", "", 0, "key"), ("C4", None, 0, "key"),
                                        ("C4", "C", 25, "transpose"), ("C4", "C", 1.0, "transpose"), ("C4", "C", True, "transpose"),
                                        ("G9", "C", 1, "MIDI"), ("C-1", "C", -1, "MIDI"), ("IX", "C", 0, "invalid note: IX"),
@@ -593,6 +594,7 @@ class ScoreTests(unittest.TestCase):
         for bpm in (137, 256):
             self.assertEqual([row["start_us"] for row in signal.note_plan(parts, bpm, 8, "C", 0, True)],
                              [(index * 30_000_000 + bpm // 2) // bpm for index in range(12)])
+        self.assertEqual([row["duration_us"] for row in signal.note_plan(parts, 256, 8, "C", 0, True)][:4], [117188, 117187, 117188, 117187])
         self.assertEqual([row["midi"] for row in signal.note_plan("viidim7", 120, 8, "C", 0, True)], [71, 74, 77, 80])
         self.assertEqual(len(signal.note_plan("i vii°7 V7", 30, 8, "F#", 0, True)), 3 + 4 + 4)
         # typed directly: a chord name (G7 is the dominant seventh here, a G in octave 7 without chords)
