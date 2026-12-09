@@ -6,7 +6,7 @@ import sys
 import unittest
 
 from ssislib.rna_neighbors import neighbors
-from ssislib.structure_tools import parse_structure
+from ssislib.structure_tools import geometry, parse_structure
 
 FIX = Path(__file__).parent / 'fixtures'
 
@@ -41,6 +41,26 @@ class TestNeighbors(unittest.TestCase):
         result = json.loads(subprocess.check_output(command + ['--cutoff', '2']))
         self.assertEqual(result['coordinates']['mapped_positions'], 2)
         self.assertFalse(any(e['kind'] == 'spatial-contact' for e in result['edges']))
+
+    def test_existing_1ehz_excerpt_shares_geometry_edge_candidates(self):
+        source=(FIX / '1ehz-g19-c56.pdb').read_text()
+        parsed=parse_structure(source,format='pdb')
+        result=geometry(parsed,labels=['rna-wc-edge-candidate'],distance_bin=0.1)
+        refs=result['atom_references']
+        actual={tuple(sorted(int(refs[str(i)]['id']) for i in c['atoms'])):c['distance_angstrom']
+                for c in result['contacts']}
+        self.assertEqual(actual,{(404,1226):3.029884,(405,1224):2.927331,(407,1223):2.81737})
+        self.assertEqual(result['listed_contacts'],3)
+        self.assertEqual(result['source_sha256'],parsed['source_sha256'])
+        self.assertNotIn('hydrogen-bond-candidate',result['contact_types'])
+        # The existing base-neighbors API remains the owner of sequence/alignment
+        # context. Its closest base contact must agree with the geometry result.
+        mapping=json.loads((FIX / '1ehz-g19-c56-map.json').read_text())
+        with (FIX / 'tRNA5.sto').open() as f:
+            graph=neighbors(f,'tRNA1',19,structure=parsed,mapping=mapping)
+        edge,=[e for e in graph['edges'] if e['kind']=='spatial-contact']
+        self.assertEqual(tuple(sorted(map(int,edge['atom_ids']))),(407,1223))
+        self.assertEqual(edge['distance_angstrom'],round(actual[(407,1223)],4))
 
     def test_invalid_coordinate_mappings(self):
         structure = parse_structure((FIX / '1ehz-g19-c56.pdb').read_text(), format='pdb')

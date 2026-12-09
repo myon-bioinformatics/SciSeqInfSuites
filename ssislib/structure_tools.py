@@ -172,7 +172,7 @@ def _parse_structure(text, *, format, max_atoms, connections=None):
 
 CONTACT_LABELS = ('geometry-contact', 'hydrogen-bond-candidate', 'disulfide-candidate', 'salt-bridge-candidate',
                   'ionic-contact-candidate', 'phosphate-contact-candidate', 'water-contact', 'metal-contact',
-                  'metal-coordination-candidate',
+                  'metal-coordination-candidate', 'rna-wc-edge-candidate', 'rna-wobble-edge-candidate',
                   'hetero-contact', 'interface-contact')
 
 # Charge-site signs, not atomic partial charges or a protonation calculation.
@@ -182,9 +182,23 @@ _RESIDUE_CHARGE_SITES = {('LYS','NZ','N'):1, ('ARG','NE','N'):1, ('ARG','NH1','N
 # Canonical DNA/RNA component IDs; only nonbridging phosphate O sites.
 _NUCLEOTIDES = frozenset(('DA','DC','DG','DT','DI','A','C','G','U','I'))
 _PHOSPHATE_O = frozenset(('OP1','OP2','O1P','O2P'))
-# RCSB CCD monatomic component identities, including ZN (nominal +2).
-_MONATOMIC_IONS = {'NA':1, 'K':1, 'MG':2, 'CA':2, 'ZN':2, 'CL':-1}
+# RCSB CCD monatomic component identities, including ZN and MN (nominal +2).
+_MONATOMIC_IONS = {'NA':1, 'K':1, 'MG':2, 'CA':2, 'ZN':2, 'MN':2, 'CL':-1}
 _METALS = frozenset(('ZN','FE','MG','MN','CA','CU','CO','NI','NA','K'))
+
+# Canonical RNA A-U/G-C and G-U wobble heavy-atom contact patterns.
+# https://rna.bgsu.edu/rna3dhub/pages/interactions
+# These are atom-pair screens, not Leontis-Westhof base-pair assignments.
+_RNA_EDGE_PARTNERS = defaultdict(dict)
+for _label, _pairs in (
+    ('rna-wc-edge-candidate', ((('A','N6'),('U','O4')), (('A','N1'),('U','N3')),
+                               (('G','O6'),('C','N4')), (('G','N1'),('C','N3')),
+                               (('G','N2'),('C','O2')))),
+    ('rna-wobble-edge-candidate', ((('G','O6'),('U','N3')), (('G','N1'),('U','O2')))),
+):
+    for _left, _right in _pairs:
+        _RNA_EDGE_PARTNERS[_left][_right] = _label
+        _RNA_EDGE_PARTNERS[_right][_left] = _label
 
 
 def _charge_site(atom):
@@ -245,6 +259,8 @@ def geometry(structure, *, cutoff=4.0, top=100, max_contacts=100000, distance_bi
     distance limit with a recognized monatomic ion or canonical nucleic-acid phosphate site.
     Phosphate contacts are a separately filterable subset of those ionic contacts. Metal coordination candidates
     are metal-to-N/O/S distances in (0,3] Å, not established coordination or oxidation states.
+    RNA edge candidates require complementary canonical RNA atom sites at 2.4–3.5 Å.
+    They identify individual heavy-atom contacts only, without base-plane or H-angle validation.
     """
     structure = _select_structure(structure, format=format, max_atoms=max_atoms, model=model)
     if isinstance(cutoff,bool) or not isinstance(cutoff,(int,float)) or not math.isfinite(cutoff) or not 0<cutoff<=20:
@@ -265,13 +281,16 @@ def geometry(structure, *, cutoff=4.0, top=100, max_contacts=100000, distance_bi
             raise ValueError('labels must be a non-empty subset of: ' + ', '.join(CONTACT_LABELS))
     atoms=structure['atoms'];cells=defaultdict(list)
     closest=[];contact_count=listed_count=0;types=Counter();interfaces=Counter();residue_pairs=set()
-    hydrogens=defaultdict(list);charge_sites={};metal_sites=set()
+    hydrogens=defaultdict(list);charge_sites={};metal_sites=set();rna_sites={}
     for index,atom in enumerate(atoms):
         if atom.element=='H':
             hydrogens[atom.residue_key].append(atom)
         site=_charge_site(atom)
         if site is not None: charge_sites[index]=site
         if atom.element in _METALS: metal_sites.add(index)
+        rna_site=(atom.residue,atom.name)
+        if not atom.hetero and rna_site in _RNA_EDGE_PARTNERS and atom.element==atom.name[:1]:
+            rna_sites[index]=rna_site
     def distance(a,b): return math.dist((a.x,a.y,a.z),(b.x,b.y,b.z))
     def hydrogen_angle(donor,acceptor):
         # Deliberately narrow typing: explicit H on N/O, oxygen acceptors only.
@@ -292,6 +311,7 @@ def geometry(structure, *, cutoff=4.0, top=100, max_contacts=100000, distance_bi
     offsets=tuple(itertools.product((-1,0,1),repeat=3))
     for i,a in enumerate(atoms):
         site_a=charge_sites.get(i);metal_a=i in metal_sites
+        rna_partners=_RNA_EDGE_PARTNERS.get(rna_sites.get(i))
         cx,cy,cz=(math.floor(v/cutoff) for v in (a.x,a.y,a.z))
         for dx,dy,dz in offsets:
             for j in cells.get((a.model,cx+dx,cy+dy,cz+dz),()):
@@ -304,6 +324,9 @@ def geometry(structure, *, cutoff=4.0, top=100, max_contacts=100000, distance_bi
                 labels=['geometry-contact']
                 angles=[angle for angle in (hydrogen_angle(a,b),hydrogen_angle(b,a)) if angle is not None] if hydrogens and d<=3.5 else []
                 if angles: labels.append('hydrogen-bond-candidate')
+                if rna_partners and 2.4<=d<=3.5:
+                    rna_label=rna_partners.get(rna_sites.get(j))
+                    if rna_label is not None: labels.append(rna_label)
                 if a.name==b.name=='SG' and a.residue==b.residue=='CYS' and 1.8<=d<=2.3: labels.append('disulfide-candidate')
                 if site_a is not None and d<=4.0:
                     site_b=charge_sites.get(j)
@@ -362,7 +385,8 @@ def geometry(structure, *, cutoff=4.0, top=100, max_contacts=100000, distance_bi
             'missing_coordinates':'not inferred from absent records',
             'interpretation':'geometry-based candidates only; hydrogen subset uses explicit H on N/O and oxygen acceptors; '
                              'ionic candidates use nominal CCD ions, standard residue and nucleotide phosphate charge-site proxies; '
-                             'metal coordination uses N/O/S proximity; no proven bonds'}
+                             'metal coordination uses N/O/S proximity; RNA edge labels use canonical heavy-atom pairs; '
+                             'no proven bonds or assigned base-pair orientations'}
     if counts is not None:
         report['distance_histogram']={'bin_angstrom':distance_bin,'counts':counts,'scope':'every contact within cutoff, before top'}
     if wanted is not None or bin_index is not None:

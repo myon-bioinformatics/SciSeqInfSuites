@@ -351,7 +351,7 @@ class StructureTests(unittest.TestCase):
                         if label in expected:
                             self.assertEqual(listed['contacts'],all_contacts['contacts'])
                             self.assertEqual(listed['atom_references'],all_contacts['atom_references'])
-        for element,charge in [('NA',1),('K',1),('MG',2),('CA',2),('ZN',2),('CL',-1)]:
+        for element,charge in [('NA',1),('K',1),('MG',2),('CA',2),('ZN',2),('MN',2),('CL',-1)]:
             ion=replace(mg,name=element,element=element,residue=element)
             self.assertEqual(_charge_site(ion),(charge,'ion'))
         self.assertIsNone(_charge_site(replace(lys,residue='HIS',name='NE2')))
@@ -494,6 +494,126 @@ HETATM 7064 ZN ZN ZN C 1 -34.089 -26.957 -15.850 . 1
                                        tuple(second[k] for k in ('x','y','z')))
                     self.assertEqual(contact['distance_angstrom'],round(distance,6))
         self.assertEqual(whole['contact_types']['ionic-contact-candidate'],14)
+
+    def test_rna_edge_atom_types_distance_and_isolation(self):
+        first=Atom('1','N6','N','A','A','1','1','A',0,0,0)
+        second=Atom('2','O4','O','U','A','2','1','A',2.4,0,0)
+        wc='rna-wc-edge-candidate'; wobble='rna-wobble-edge-candidate'
+        for distance,expected in ((0,0),(2.399,0),(2.4,1),(3.5,1),(3.501,0)):
+            for atoms in ([first,replace(second,x=distance)],[replace(second,x=distance),first]):
+                with self.subTest(distance=distance,order=atoms[0].id):
+                    report=geometry({'atoms':atoms,'source_sha256':'fixture'},cutoff=4,labels=[wc])
+                    self.assertEqual(report['listed_contacts'],expected)
+                    self.assertNotIn('hydrogen-bond-candidate',report['contact_types'])
+        for bad in (replace(second,residue='DT'),replace(second,residue='PSU'),
+                    replace(second,name='O2'),replace(second,element='N'),
+                    replace(second,hetero=True),replace(second,model='2'),
+                    replace(second,altloc='B')):
+            with self.subTest(bad=bad):
+                report=geometry({'atoms':[first,bad],'source_sha256':'fixture'},labels=[wc,wobble])
+                self.assertEqual(report['listed_contacts'],0)
+        donor=replace(first,residue='G',name='N1')
+        acceptor=replace(second,name='O2',x=2.9)
+        report=geometry({'atoms':[donor,acceptor],'source_sha256':'fixture'},labels=[wobble])
+        self.assertEqual(report['listed_contacts'],1)
+        self.assertNotIn(wc,report['contact_types'])
+        # Preserve a recognized RNA-associated monatomic Mn(II) ion proxy.
+        mn=replace(first,name='MN',residue='MN',element='MN',hetero=True)
+        phosphate=replace(second,name='OP1',x=2.2)
+        report=geometry({'atoms':[mn,phosphate],'source_sha256':'fixture'})
+        self.assertTrue({'ionic-contact-candidate','phosphate-contact-candidate',
+                         'metal-coordination-candidate'} <= set(report['contacts'][0]['labels']))
+
+    def test_p53_9eww_rna_edge_excerpt(self):
+        # Original 9EWW atom IDs, coordinate fields and eight reduced deposited rows.
+        # Source SHA-256: 8bb224f632deeb951978c09addd9121c86e4e6d79b595ba95191c956b21b4f87
+        # SSIS run 48046691973 / artifact 16162390599; reduced excerpt, not full structure.
+        source='''data_9eww_rna_edge_excerpt
+loop_
+_atom_site.group_PDB
+_atom_site.id
+_atom_site.type_symbol
+_atom_site.auth_atom_id
+_atom_site.auth_comp_id
+_atom_site.auth_asym_id
+_atom_site.auth_seq_id
+_atom_site.Cartn_x
+_atom_site.Cartn_y
+_atom_site.Cartn_z
+_atom_site.label_alt_id
+_atom_site.pdbx_PDB_model_num
+_atom_site.label_seq_id
+_atom_site.label_atom_id
+_atom_site.label_comp_id
+_atom_site.label_asym_id
+ATOM 45 O O4 U A 1 93.994 87.518 63.487 . 1 2 O4 U A
+ATOM 75 O O6 G A 2 93.555 91.359 64.482 . 1 3 O6 G A
+ATOM 76 N N1 G A 2 95.759 90.861 64.210 . 1 3 N1 G A
+ATOM 78 N N2 G A 2 97.994 90.473 63.794 . 1 3 N2 G A
+ATOM 633 N N6 A A 19 81.752 105.966 112.741 . 1 20 N6 A A
+ATOM 634 N N1 A A 19 81.563 103.977 113.900 . 1 20 N1 A A
+ATOM 1235 N N3 U A 38 84.458 103.701 113.873 . 1 39 N3 U A
+ATOM 1237 O O4 U A 38 84.565 105.579 112.631 . 1 39 O4 U A
+ATOM 1841 O O2 U A 57 85.150 70.252 105.392 . 1 58 O2 U A
+ATOM 1842 N N3 U A 57 86.073 71.159 107.253 . 1 58 N3 U A
+ATOM 2194 O O6 G A 68 88.514 71.662 105.804 . 1 69 O6 G A
+ATOM 2195 N N1 G A 68 87.612 70.671 103.966 . 1 69 N1 G A
+ATOM 3145 O O2 C A 98 98.019 92.343 61.706 . 1 99 O2 C A
+ATOM 3146 N N3 C A 98 95.793 92.662 61.945 . 1 99 N3 C A
+ATOM 3148 N N4 C A 98 93.542 93.004 62.156 . 1 99 N4 C A
+ATOM 3179 N N4 C A 99 93.462 89.890 60.851 . 1 100 N4 C A
+#
+loop_
+_struct_conn.id
+_struct_conn.conn_type_id
+_struct_conn.ptnr1_auth_asym_id
+_struct_conn.ptnr1_auth_comp_id
+_struct_conn.ptnr1_auth_seq_id
+_struct_conn.ptnr1_label_atom_id
+_struct_conn.ptnr2_auth_asym_id
+_struct_conn.ptnr2_auth_comp_id
+_struct_conn.ptnr2_auth_seq_id
+_struct_conn.ptnr2_label_atom_id
+_struct_conn.details
+hydrog1 hydrog A U 1 O4 A C 99 N4 'U-C MISPAIR'
+hydrog2 hydrog A G 2 N1 A C 98 N3 'WATSON-CRICK'
+hydrog3 hydrog A G 2 N2 A C 98 O2 'WATSON-CRICK'
+hydrog4 hydrog A G 2 O6 A C 98 N4 'WATSON-CRICK'
+hydrog32 hydrog A A 19 N1 A U 38 N3 'WATSON-CRICK'
+hydrog33 hydrog A A 19 N6 A U 38 O4 'WATSON-CRICK'
+hydrog69 hydrog A U 57 N3 A G 68 O6 'TYPE_28_PAIR'
+hydrog70 hydrog A U 57 O2 A G 68 N1 'TYPE_28_PAIR'
+#
+'''
+        digest=hashlib.sha256(source.encode()).hexdigest()
+        self.assertEqual(digest,'3489ac5b620ab5cb36e2dc12d4f02728d83829ccfb62ac34729a32c688182b79')
+        whole=structure_analysis(source,include_connections=True,distance_bin=0.1,top=300)
+        self.assertEqual(whole['composition']['atom_count'],16)
+        self.assertEqual(whole['connections']['record_counts'],{'_struct_conn':8})
+        self.assertEqual(whole['connections']['records'][0]['fields']['_struct_conn.details'],'U-C MISPAIR')
+        self.assertNotIn('hydrogen-bond-candidate',whole['geometry']['contact_types'])
+        expected={
+            'rna-wc-edge-candidate':{(75,3148):2.848942,(76,3146):2.893956,(78,3145):2.803082,
+                                     (633,1237):2.841626,(634,1235):2.908252},
+            'rna-wobble-edge-candidate':{(1841,2195):2.875844,(1842,2194):2.882896},
+        }
+        parsed=parse_structure(source)
+        for label,pairs in expected.items():
+            with self.subTest(label=label):
+                report=geometry(parsed,labels=[label],distance_bin=0.1,top=300)
+                refs=report['atom_references']
+                actual={tuple(sorted(int(refs[str(i)]['id']) for i in contact['atoms'])):
+                        contact['distance_angstrom'] for contact in report['contacts']}
+                self.assertEqual(actual,pairs)
+                self.assertEqual(report['listed_contacts'],len(pairs))
+                self.assertEqual(report['source_sha256'],digest)
+                self.assertEqual(report['distance_histogram'],whole['geometry']['distance_histogram'])
+                self.assertEqual(report['contact_count'],whole['geometry']['contact_count'])
+                self.assertEqual(report['contact_types'],whole['geometry']['contact_types'])
+                limited=geometry(parsed,labels=[label],distance_bin=0.1,top=1)
+                self.assertEqual(limited['contacts'],report['contacts'][:1])
+                self.assertEqual(limited['omitted_contacts'],len(pairs)-1)
+        self.assertEqual({report['source_sha256'] for report in whole.values()},{digest})
 
     def test_bin_index_lists_exactly_what_that_bin_counted(self):
         atoms=[Atom(str(i),'CA','C','ALA',str(i%2),str(i),'1','',i*1.1,(i%3)*1.2,0) for i in range(15)]
