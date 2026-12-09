@@ -329,6 +329,40 @@ class StructureTests(unittest.TestCase):
         self.assertEqual((graph['contact_count'],graph['distance_histogram']['counts']),(1,[0,0,1]))   # model 2 only
         self.assertNotIn('distance_histogram',structure_graph(structure,model='1',cutoff=3))
 
+    def test_hydrogen_index_preserves_residue_model_altloc_and_best_angle(self):
+        # Only explicit H in the donor's residue and model may supply an angle.
+        # Each negative fixture has the same N/O geometry; decoys must not
+        # turn that ordinary contact into a hydrogen bond candidate.
+        donor=Atom('1','N','N','ALA','A','1','1','A',0,0,0)
+        acceptor=Atom('2','O','O','GLY','A','2','1','A',2.8,0,0)
+        good=Atom('3','H','H','ALA','A','1','1','A',1,0,0)
+        decoys=[
+            replace(good,model='2'),
+            replace(good,chain='B'),
+            replace(good,residue_id='3'),
+            replace(good,altloc='B'),
+            replace(good,element='C'),
+            replace(good,x=0.1),
+            replace(good,x=-1),
+        ]
+        for hydrogen in [None,*decoys]:
+            with self.subTest(hydrogen=hydrogen):
+                atoms=[donor,acceptor]+([] if hydrogen is None else [hydrogen])
+                report=geometry({'atoms':atoms,'source_sha256':'fixture'})
+                contact=next(c for c in report['contacts'] if c['atoms']==[0,1])
+                self.assertIsNone(contact['hydrogen_angle_degrees'])
+                self.assertNotIn('hydrogen-bond-candidate',contact['labels'])
+        bent=replace(good,id='4',y=0.25)
+        for hydrogens in ([bent,good],[good,bent]):
+            with self.subTest(hydrogens=hydrogens):
+                atoms=[donor,acceptor,*decoys,*hydrogens]
+                report=geometry({'atoms':atoms,'source_sha256':'fixture'},
+                                labels=['hydrogen-bond-candidate'],top=1,distance_bin=0.1)
+                self.assertEqual(report['contacts'][0]['atoms'],[0,1])
+                self.assertEqual(report['contacts'][0]['hydrogen_angle_degrees'],180)
+                self.assertEqual(report['atom_references']['0']['id'],'1')
+                self.assertEqual(report['atom_references']['1']['id'],'2')
+
     def test_explicit_hydrogen_angle_candidate(self):
         atoms=[Atom('1','N','N','ALA','A','1','1','',0,0,0),
                Atom('2','H','H','ALA','A','1','1','',1,0,0),
