@@ -8,16 +8,7 @@ cosine trajectory that brings both rod and cart to rest simultaneously.
 
 import math
 
-
-def _finite(value, name, *, positive=False, nonnegative=False):
-    if type(value) not in (int, float) or isinstance(value, bool):
-        raise ValueError(f"{name} must be a finite real number")
-    value = float(value)
-    if not math.isfinite(value):
-        raise ValueError(f"{name} must be a finite real number")
-    if (positive and value <= 0) or (nonnegative and value < 0):
-        raise ValueError(f"{name} is out of range")
-    return value
+from ssislib.vacuum_validation import _finite
 
 
 def stop_tilt_ratio(t1=1.0, t2=1.0):
