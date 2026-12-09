@@ -12,19 +12,7 @@ from __future__ import annotations
 
 import math
 
-
-def _finite(value: object, name: str, *, positive: bool = False, nonnegative: bool = False) -> float:
-    if type(value) not in (int, float):
-        raise ValueError(f"{name} must be a finite real number")
-    try:
-        out = float(value)
-    except OverflowError as error:
-        raise ValueError(f"{name} must be a finite real number") from error
-    if not math.isfinite(out):
-        raise ValueError(f"{name} must be a finite real number")
-    if (positive and out <= 0.0) or (nonnegative and out < 0.0):
-        raise ValueError(f"{name} is out of range")
-    return out
+from ssislib.vacuum_validation import _finite
 
 
 def analytic_launch(
