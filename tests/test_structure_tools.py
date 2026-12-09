@@ -83,20 +83,39 @@ class StructureTests(unittest.TestCase):
     def test_structure_analysis_opt_in_deposited_connections_uses_one_source_call(self):
         from ssislib.structure_tools import structure_connections
 
+        class CountedText(str):
+            scans = encodings = 0
+
+            def splitlines(self, *args, **kwargs):
+                self.scans += 1
+                return super().splitlines(*args, **kwargs)
+
+            def encode(self, *args, **kwargs):
+                self.encodings += 1
+                return super().encode(*args, **kwargs)
+
         atom = ('ATOM      1  NZ  LYS A   1       0.000   1.250   2.500  1.00  0.00           N  \n'
                 'ATOM      2  OD1 ASP B   2       3.000   1.250   2.500  1.00  0.00           O  \n')
         records = 'SSBOND  1 CYS A    1    CYS B    2\n' + ('CONECT    1    2\n' * 305)
-        pdb = atom + records
-        cif = CIF + ('\nloop_\n_struct_conn.id\n_struct_conn.conn_type_id\n'
+        pdb = 'HEADER    MOCK\nLINK        O   HOH A  10                 ZN   ZN B  11\n' + atom + records
+        cif = CIF.replace('loop_\n_atom_site.group_PDB',
+                          'loop_\n_struct_conn_type.id\n_struct_conn_type.criteria\n'
+                          'disulf "declared disulfide"\n#\nloop_\n_atom_site.group_PDB', 1) + ('\nloop_\n_struct_conn.id\n_struct_conn.conn_type_id\n'
                      + '\n'.join(f'{index} disulf' for index in range(305)) + '\n#\n')
         for text, fmt, model in ((pdb, 'pdb', '1'), (cif, 'cif', '1')):
             with self.subTest(format=fmt):
-                separate = structure_connections(text, format=fmt)
-                with patch('ssislib.structure_tools.parse_structure', wraps=parse_structure) as parse:
-                    analysis = structure_analysis(text, format=fmt, model=model,
+                separate_source = CountedText(text)
+                separate = structure_analysis(separate_source, format=fmt, model=model,
+                                              distance_bin=0.1, top=1)
+                separate['connections'] = structure_connections(separate_source, format=fmt)
+                self.assertEqual((separate_source.scans, separate_source.encodings), (2, 2))
+                combined_source = CountedText(text)
+                with patch('ssislib.structure_tools.hashlib.sha256', wraps=hashlib.sha256) as digest:
+                    analysis = structure_analysis(combined_source, format=fmt, model=model,
                                                   distance_bin=0.1, top=1, include_connections=True)
-                    parse.assert_called_once_with(text, format=fmt, max_atoms=20000)
-                self.assertEqual(analysis['connections'], separate)
+                    digest.assert_called_once()
+                self.assertEqual((combined_source.scans, combined_source.encodings), (1, 1))
+                self.assertEqual(analysis, separate)
                 self.assertEqual(analysis['composition'],
                                  element_composition(text, format=fmt, model=model))
                 self.assertEqual(analysis['geometry'],
@@ -106,6 +125,18 @@ class StructureTests(unittest.TestCase):
                 self.assertGreater(len(analysis['connections']['records']), 300)
                 self.assertLessEqual(len(analysis['geometry']['contacts']), 1)
                 self.assertNotIn('connections', structure_analysis(text, format=fmt, top=1))
+        self.assertEqual(structure_analysis(cif, include_connections=True),
+                         structure_analysis(cif, format='cif', include_connections=True))
+        mixed = CIF + '\nloop_\n_struct_conn.id\n_struct_conn_type.criteria\n1 covale\n#\n'
+        self.assertNotIn('connections', structure_analysis(mixed))
+        with self.assertRaisesRegex(ValueError, 'mixed selected CIF loop'):
+            structure_connections(mixed)
+        with self.assertRaisesRegex(ValueError, 'mixed selected CIF loop'):
+            structure_analysis(mixed, include_connections=True)
+        with self.assertRaisesRegex(ValueError, 'no supported atomic coordinates'):
+            structure_analysis(records, format='pdb', include_connections=True)
+        with self.assertRaisesRegex(ValueError, 'atom limit exceeded'):
+            structure_analysis(cif, include_connections=True, max_atoms=1)
         with self.assertRaisesRegex(ValueError, 'original structure text'):
             structure_analysis(parse_structure(CIF), include_connections=True)
         for bad in (1, None, 'true'):
