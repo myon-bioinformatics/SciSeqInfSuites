@@ -267,8 +267,10 @@ recording plays even under a louder overtone; `pitch`: its name and cents;
 RBJ low/high/band-pass filters, and silence intervals. 🎹 It also owns the
 note arithmetic a composer needs: `note_number` / `note_frequency` (note and
 key names with ♭ ♯ ⇄ MIDI ⇄ Hz), and `note_plan` (a typed track as a timed score in
-microseconds: note names, `-` rests, degrees `I`…`vii` of a key, chord names,
-`/4`-style note values, the whole track transposed). These implementations and regression suites originate from
+microseconds: note names, `-` rests, degrees `I`…`vii` of a major or minor key
+(`♭III`, `V7`, `ii7`, `Vm`), chord names (`Am7`, `Csus4`), a bass after `/` or
+` on ` (`I on ♭III`, `C/E`), note values as marks `♬ ♪ ♩ 🎵 🎶`, the whole track
+transposed). These implementations and regression suites originate from
 [SakAnalytics @ a7ed28d5b632](https://github.com/myon-bioinformatics/SakAnalytics/blob/a7ed28d5b632de62377c6b9a951ca1c80b79bcf1/sakanalytics.py).
 The existing `ssislib.wave.sample_wave` generates sinusoidal superpositions;
 pass `[record["values"]]` to signal processing functions. Audio playback,
