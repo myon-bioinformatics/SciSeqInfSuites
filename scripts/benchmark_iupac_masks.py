@@ -6,8 +6,11 @@ import argparse, json, random, subprocess, sys, types
 from pathlib import Path
 
 from ssislib import anchor_matcher
+from ssislib import load_vendored
 from ssislib import streaming_matcher
-from tools.benchmark_evaluation import environment, measure_sample, planned_order, summarize_comparison
+from tools.benchmark_evaluation import environment, summarize_comparison
+
+_probe = load_vendored("ssis_xprobe", "vendor/xprobe.py")
 
 BASELINE = '5ab1885919c52c46a255c7944ef475ae8061c46d'
 
@@ -61,7 +64,7 @@ def replay_iupac(document):
             raise ValueError("ambiguous sample positions; use explicit nulls")
         has_plan = known_protocol and name in ("whole", "chunks_1024")
         samples = [{"id": str(i + 1), "order": None,
-                    "planned_order": list(planned_order(("before", "after"), i)) if has_plan else None,
+                    "planned_order": list(_probe.planned_order(("before", "after"), i)) if has_plan else None,
                     "ns": {"before": before[i], "after": after[i]}}
                    for i in range(repeats)]
         rows.append({"case": name, "output_equal": row.get("output_equal"),
@@ -102,8 +105,8 @@ def main(argv=()):
         samples = []
         calls = {"before": before, "after": after}
         for turn in range(9):
-            order = planned_order(tuple(calls), turn)
-            sample, results = measure_sample(str(turn + 1), order, calls)
+            order = _probe.planned_order(tuple(calls), turn)
+            sample, results = _probe.measure_sample(str(turn + 1), order, calls)
             if results["before"] != results["after"]:
                 raise SystemExit(f"output mismatch: {name} sample {turn + 1}")
             samples.append(sample)
