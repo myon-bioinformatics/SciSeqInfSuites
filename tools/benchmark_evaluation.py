@@ -1,34 +1,14 @@
-"""SSIS benchmark protocol and evidence adapter; calculations are vendored."""
-from itertools import permutations
-
+"""SSIS benchmark evidence adapter; calculations and measurements are vendored."""
 from ssislib import load_vendored
 
 _sak = load_vendored("ssis_sakanalytics", "vendor/sakanalytics.py")
 _conditions = load_vendored("ssis_pyth_conditions", "vendor/pyth_conditions.py")
-_xprobe = load_vendored("ssis_xprobe", "vendor/xprobe.py")
 _yourself = load_vendored("ssis_yourself", "vendor/yourself.py")
-timed_call = _xprobe.timed_call
 
 
 def environment():
     """Observe conditions outside the measured interval, not a comparison verdict."""
     return {"facts": _yourself.collect(), "resources": _yourself.resource_facts()}
-
-
-def planned_order(methods, turn):
-    """Cycle all permutations; each method occupies each position equally per cycle."""
-    orders = tuple(permutations(methods))
-    return orders[turn % len(orders)]
-
-
-def measure_sample(sample_id, order, calls):
-    """One call per declared method; no retries or exception-to-zero conversion."""
-    if len(order) != len(calls) or set(order) != set(calls):
-        raise ValueError("order must contain each declared method exactly once")
-    results, durations = {}, {}
-    for method in order:
-        results[method], durations[method] = timed_call(calls[method])
-    return {"id": sample_id, "order": list(order), "ns": durations}, results
 
 
 def _duration(row, method):
