@@ -60,8 +60,9 @@ structure inference or chemical bonds are generated.
 The same SSIS spatial contact scan supplies geometry, distance bins and
 candidate labels. Salt bridges are opposite standard LYS/ARG versus ASP/GLU
 charge-site proxies within 4 Å; the sites are typed once per atom, not once
-per contact. Ionic contacts use the same cutoff with at least one identified
-monatomic ion: the HETATM component ID, atom name and element must agree
+per contact. Ionic contacts use the same cutoff with a recognized monatomic
+ion or a canonical nucleotide phosphate site. For a monatomic ion, the
+HETATM component ID, atom name and element must agree
 with the [NA](https://www.rcsb.org/ligand/NA), [K](https://www.rcsb.org/ligand/K),
 [MG](https://www.rcsb.org/ligand/MG), [CA](https://www.rcsb.org/ligand/CA),
 [ZN](https://www.rcsb.org/ligand/ZN) or [CL](https://www.rcsb.org/ligand/CL)
@@ -93,7 +94,8 @@ artifact 15834983015, with SHA-256
 Independent coordinate enumeration of the 7,587-atom original identifies
 14 positive-site/phosphate atom pairs within 4 Å (Lys120: 2, Arg248: 4,
 Arg273: 8) and 16 Zn-to-N/S contacts within 3 Å, matching the 16 deposited
-`metalc` partner pairs. The source contains 48 deposited `hydrog` records
+`metalc` partner pairs (maximum coordinate-distance discrepancy from the
+rounded deposited distance: 0.000451 Å). The source contains 48 deposited `hydrog` records
 but no explicit hydrogen atoms; that is not 48 computed hydrogen candidates.
 The existing structure unit suite includes a 43-atom excerpt with the exact
 IDs and coordinates of all 30 target pairs. It checks both sets of IDs,
