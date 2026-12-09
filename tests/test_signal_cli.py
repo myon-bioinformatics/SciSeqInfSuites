@@ -29,6 +29,22 @@ def _amp(dbfs):
     return 10 ** (dbfs / 20.0)
 
 
+class AmplitudeLevelTests(unittest.TestCase):
+    def test_matches_individual_levels_for_one_shot_input(self):
+        for samples in ([[]], [[0.0]], [[1e-100]], [[-1, 0.25], [0.5, -0.125]]):
+            with self.subTest(samples=samples):
+                expected = {
+                    key: getattr(signal, key)(samples)
+                    for key in ("peak_amplitude", "rms_amplitude", "peak_dbfs", "rms_dbfs")
+                }
+                self.assertEqual(signal.amplitude_levels(iter(map(iter, samples))), expected)
+
+    def test_rejects_invalid_samples(self):
+        for samples in ([], [[0.0], []], [[float("nan")]], [[True]]):
+            with self.subTest(samples=samples), self.assertRaises(ValueError):
+                signal.amplitude_levels(samples)
+
+
 class DetectTrimTests(unittest.TestCase):
     def test_zero_frames_are_empty(self):
         samples = [[]]
