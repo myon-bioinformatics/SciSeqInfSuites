@@ -1,6 +1,6 @@
 """Independent analytic reference for a spring-launched projectile (stdlib only).
 
-Computes closed-form launch speed, flight time, horizontal range, and optimal
+Computes closed-form launch speed, acceleration/flight/total times, horizontal range, and optimal
 launch angle for a mass launched from an inclined compressed spring under
 uniform gravity. Coordinates/lengths are metres, mass kilograms, spring
 stiffness N/m, time seconds, and gravity metres per second squared.
@@ -28,8 +28,11 @@ def analytic_launch(
 
     ``theta_deg`` must lie strictly inside ``(0, 90)``. If the stored elastic
     energy is insufficient to lift the mass along the compressed spring
-    distance ``compression_m * sin(theta)``, ``v0_mps``, ``flight_time_s``, and
-    ``range_m`` are returned as ``0.0``.
+    distance ``compression_m * sin(theta)``, speed, all three times, and
+    range are returned as ``0.0`` (no successful launch).
+    ``acceleration_time_s`` runs from rest to spring release; ``flight_time_s``
+    runs from release to landing; ``total_time_s`` is their sum. Range is
+    measured horizontally from the release point, not the compressed position.
     """
     angle = _finite(theta_deg, "theta_deg", positive=True)
     if angle >= 90.0:
@@ -51,11 +54,17 @@ def analytic_launch(
             "theta_deg": angle,
             "e0_j": e0,
             "v0_mps": 0.0,
+            "acceleration_time_s": 0.0,
             "flight_time_s": 0.0,
+            "total_time_s": 0.0,
             "range_m": 0.0,
             "launch_height_m": h0,
         }
     v0 = math.sqrt(v0_sq)
+    # s(t) = A * (1 - cos(omega*t)), with A the gravity-shifted amplitude.
+    amplitude = d - mass * g * sin_t / k
+    omega = math.sqrt(k / mass)
+    t_acceleration = 2.0 * math.asin(math.sqrt(min(1.0, d / (2.0 * amplitude)))) / omega
     vx = v0 * cos_t
     vy = v0 * sin_t
     t_flight = (vy + math.sqrt(vy * vy + 2.0 * g * h0)) / g
@@ -64,7 +73,9 @@ def analytic_launch(
         "theta_deg": angle,
         "e0_j": e0,
         "v0_mps": v0,
+        "acceleration_time_s": t_acceleration,
         "flight_time_s": t_flight,
+        "total_time_s": t_acceleration + t_flight,
         "range_m": rng,
         "launch_height_m": h0,
     }

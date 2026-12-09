@@ -42,8 +42,32 @@ class SpringLaunchReferenceTests(unittest.TestCase):
             gravity=9.8,
         )
         self.assertEqual(res["v0_mps"], 0.0)
-        self.assertEqual(res["flight_time_s"], 0.0)
+        for key in ("acceleration_time_s", "flight_time_s", "total_time_s"):
+            self.assertEqual(res[key], 0.0)
         self.assertEqual(res["range_m"], 0.0)
+
+    def test_phase_times_and_release_origin(self) -> None:
+        result = analytic_launch(39.3, gravity=9.8)
+        for key, expected in (
+            ("acceleration_time_s", 0.12112835950016423),
+            ("flight_time_s", 0.3962327708397337),
+            ("total_time_s", 0.517361130339898),
+            ("range_m", 0.9399033800003241),
+        ):
+            self.assertAlmostEqual(result[key], expected, delta=1e-10)
+        self.assertEqual(result["total_time_s"],
+                         result["acceleration_time_s"] + result["flight_time_s"])
+        elevated = analytic_launch(39.3, gravity=9.8, natural_length_m=0.5)
+        self.assertEqual(elevated["acceleration_time_s"], result["acceleration_time_s"])
+        self.assertGreater(elevated["flight_time_s"], result["flight_time_s"])
+
+    def test_zero_release_speed_is_not_a_launch(self) -> None:
+        angle, gravity, compression = 30.0, 8.0, 0.25
+        threshold_k = 2.0 * gravity * math.sin(math.radians(angle)) / compression
+        result = analytic_launch(angle, gravity=gravity, compression_m=compression,
+                                 spring_k=threshold_k)
+        for key in ("v0_mps", "acceleration_time_s", "flight_time_s", "total_time_s", "range_m"):
+            self.assertEqual(result[key], 0.0)
 
     def test_invalid_inputs_raise_value_error(self) -> None:
         with self.assertRaises(ValueError):
