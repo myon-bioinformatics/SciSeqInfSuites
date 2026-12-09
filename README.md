@@ -267,7 +267,7 @@ recording plays even under a louder overtone; `pitch`: its name and cents;
 RBJ low/high/band-pass filters, and silence intervals. 🎹 It also owns the
 note arithmetic a composer needs: `note_number` / `note_frequency` (note and
 key names with ♭ ♯ ⇄ MIDI ⇄ Hz), and `note_plan` (a typed track as a timed score in
-microseconds: note names, `-` rests, degrees `I`…`vii` of a major or minor key
+microseconds: note names, `null` rests, degrees `I`…`vii` of a major or minor key
 (`♭III`, `V7`, `ii7`, `Vm`), chord names (`Am7`, `Csus4`), a bass after `/` or
 ` on ` (`I on ♭III`, `C/E`), note values as marks `♬ ♪ ♩ 🎵 🎶`, the whole track
 transposed). These implementations and regression suites originate from

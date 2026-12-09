@@ -544,13 +544,14 @@ class ScoreTests(unittest.TestCase):
         for text, bpm, unit in (("", 120, 8), ("C4", True, 8), ("C4", 120, True), ("C4", 29, 8), ("C4", 301, 8), ("C4", 120, 3),
                                 ("G#9", 120, 8), ("C4 " * 257, 120, 8), ("C", 120, 8), ("not-a-note", 120, 8), (None, 120, 8),
                                 ("C4 " + "x" * 8192, 120, 8), ("C4/4", 120, 8), ("C4/", 120, 8), ("Am", 120, 8), ([], 120, 8),
-                                (["C4", 4], 120, 8), ("♩", 120, 8), ("♩C4", 120, 8), ("C4♩x", 120, 8), ("C4/E", 120, 8)):
+                                (["C4", 4], 120, 8), ("♩", 120, 8), ("♩C4", 120, 8), ("C4♩x", 120, 8), ("C4/E", 120, 8),
+                                ("-", 120, 8), ("C4 -♩", 120, 8), ("Null", 120, 8), ("none", 120, 8)):
             with self.subTest(text=str(text)[:12], bpm=bpm, unit=unit), self.assertRaises(ValueError):
                 signal.note_plan(text, bpm, unit)
 
     def test_note_values_rests_degrees_and_a_moved_track(self):
-        # ♩ a pitch, then its note value as marks that add up; "-" rests; a degree of the key sounds its root (from middle C upward)
-        plan = signal.note_plan("C4♩ -♪ I🎵 vi D♭4♬ -🎶 E4♩♪ G4\ufe0f", 120, 8, "B♭", 2)
+        # ♩ a pitch, then its note value as marks that add up; null rests; a degree of the key sounds its root (from middle C upward)
+        plan = signal.note_plan("C4♩ null♪ I🎵 vi D♭4♬ null🎶 E4♩♪ G4\ufe0f", 120, 8, "B♭", 2)
         self.assertEqual([(row["note"], row["midi"], row["start_us"], row["duration_us"]) for row in plan], [
             ("D4", 62, 0, 500_000), (None, None, 500_000, 250_000), ("C5", 72, 750_000, 1_000_000), ("A5", 81, 1_750_000, 250_000),
             ("D#4", 63, 2_000_000, 125_000), (None, None, 2_125_000, 2_000_000), ("F#4", 66, 4_125_000, 750_000), ("A4", 69, 4_875_000, 250_000)])
@@ -574,7 +575,7 @@ class ScoreTests(unittest.TestCase):
         for seed in range(8):                                    # times come from the absolute position, never accumulated
             rng = random.Random(seed)
             bpm, values = rng.randint(30, 300), [rng.choice((1, 2, 4, 8, 16)) for _ in range(40)]
-            plan, ticks = signal.note_plan(" ".join(rng.choice(("C4", "-", "iii")) + marks[value] for value in values), bpm), 0
+            plan, ticks = signal.note_plan(" ".join(rng.choice(("C4", "null", "iii")) + marks[value] for value in values), bpm), 0
             for row, value in zip(plan, values, strict=True):
                 start, end = ((tick * 15_000_000 + bpm // 2) // bpm for tick in (ticks, ticks + 16 // value))
                 self.assertEqual((row["start_us"], row["duration_us"]), (start, end - start))
@@ -615,8 +616,8 @@ class ScoreTests(unittest.TestCase):
         self.assertEqual(tones("C Am G7 Bdim F♯m7 B♭"), [[60, 64, 67], [69, 72, 76], [67, 71, 74, 77], [71, 74, 77], [66, 69, 73, 76], [70, 74, 77]])
         self.assertEqual(signal.note_plan("G7")[0]["midi"], 103)
         # every ending, on a name and on a degree: 6 / 7 / add9 / add11 keep the chord's own third; Vm is v
-        self.assertEqual(tones("C6 Cm6 Cmaj7 CM7 C△7 Cm7 Cm7♭5 Cm7b5 Cø7 Csus2 Csus4 Cadd9 Cadd11 Cdim C° Cdim7 Caug C+"), [
-            [60, 64, 67, 69], [60, 63, 67, 69], *[[60, 64, 67, 71]] * 3, [60, 63, 67, 70], *[[60, 63, 66, 70]] * 3, [60, 62, 67], [60, 65, 67],
+        self.assertEqual(tones("C6 Cm6 Cmaj7 CM7 C△7 Cm7 Cm7♭5 Cm7b5 Cm7-5 Cø7 Csus2 Csus4 Cadd9 Cadd11 Cdim C° Cdim7 Caug C+"), [
+            [60, 64, 67, 69], [60, 63, 67, 69], *[[60, 64, 67, 71]] * 3, [60, 63, 67, 70], *[[60, 63, 66, 70]] * 4, [60, 62, 67], [60, 65, 67],
             [60, 64, 67, 74], [60, 64, 67, 77], *[[60, 63, 66]] * 2, [60, 63, 66, 69], *[[60, 64, 68]] * 2])
         self.assertEqual(tones("ii7 II7 ii6 iiadd9 Vm v IVmaj7 vii° viiø7 I+"), [
             [62, 65, 69, 72], [62, 66, 69, 72], [62, 65, 69, 71], [62, 65, 69, 76], *[[67, 70, 74]] * 2, [65, 69, 72, 76], [71, 74, 77], [71, 74, 77, 81], [60, 64, 68]])
@@ -632,14 +633,14 @@ class ScoreTests(unittest.TestCase):
                          [51, 60, 64, 67, 65, 69, 72, 62, 65, 69, 67, 70, 74])
         self.assertEqual([(row["midi"], row["part"]) for row in signal.note_plan(["IV", "I on III♩"], 120, 8, "C", 0, True)],
                          [(65, 0), (69, 0), (72, 0), (52, 1), (60, 1), (67, 1)])                    # "on" joins within a part
-        self.assertEqual([(row["midi"], row["duration_us"]) for row in signal.note_plan("I on III♩ -♩ Am", 120, 8, "C", 12, True)],
+        self.assertEqual([(row["midi"], row["duration_us"]) for row in signal.note_plan("I on III♩ null♩ Am", 120, 8, "C", 12, True)],
                          [(64, 500_000), (72, 500_000), (79, 500_000), (None, 500_000), (81, 250_000), (84, 250_000), (88, 250_000)])
-        self.assertEqual([row["part"] for row in signal.note_plan(["C4", "", "-"], 120)], [0, 2])   # an empty part adds nothing
+        self.assertEqual([row["part"] for row in signal.note_plan(["C4", "", "null"], 120)], [0, 2])   # an empty part adds nothing
         json.dumps(signal.note_plan(parts, 90, 8, "E♭", 0, True), allow_nan=False)
         self.assertEqual(len(signal.note_plan(["I " * 128] * 2, 120, 8, "C", 0, True)), 768)        # 256 tokens fit
         for text, says in (("C4", "unsupported chord: C4"), ("H", "unsupported chord: H"), ("Cm7b5x", "unsupported chord"),
                            ("am", "unsupported chord: am"), (["I " * 129] * 2, "1..256"), (["", ""], "1..256"), ("C/", "unsupported chord: C/"),
-                           ("C/H", "unsupported chord: C/H"), ("C/E4", "unsupported chord"), ("Cmaj", "unsupported chord"), ("I/IX", "unsupported chord")):
+                           ("C/H", "unsupported chord: C/H"), ("C/E4", "unsupported chord"), ("Cmaj", "unsupported chord"), ("I/IX", "unsupported chord"), ("-", "unsupported chord: -")):
             with self.subTest(text=str(text)[:12]), self.assertRaisesRegex(ValueError, says):
                 signal.note_plan(text, 120, 8, "C", 0, True)
 
