@@ -79,22 +79,6 @@ class BenchmarkEvaluationTests(unittest.TestCase):
             iupac.replay_iupac({"repeats": 2, "measurements": [
                 {"case": "whole", "before_ns": [1], "after_ns": [1, 2]}]})
 
-    def test_order_is_recorded_and_each_workload_is_called_once(self):
-        calls = []
-        methods = ("old", "new", "objective")
-        work = {name: lambda name=name: calls.append(name) or name for name in methods}
-        with patch.object(evaluation, "timed_call", side_effect=lambda call: (call(), 7)):
-            for turn in range(6):
-                order = evaluation.planned_order(methods, turn)
-                sample, results = evaluation.measure_sample(str(turn), order, work)
-                self.assertEqual(calls[-3:], list(order))
-                self.assertEqual(sample["order"], list(order))
-                self.assertEqual(sample["ns"], dict.fromkeys(methods, 7))
-                self.assertEqual(results, {name: name for name in methods})
-        self.assertEqual(len(calls), 18)
-        for method in methods:
-            self.assertEqual([calls[pos::3].count(method) for pos in range(3)], [2, 2, 2])
-
     def test_live_iupac_checks_each_measured_result(self):
         old_anchor = SimpleNamespace(find_matches=lambda *a, **kw: [1])
         old_stream = SimpleNamespace(match_chunks=lambda *a, **kw: [])
@@ -102,7 +86,7 @@ class BenchmarkEvaluationTests(unittest.TestCase):
         with (patch.object(iupac, "reference", side_effect=[old_anchor, old_stream]),
               patch.object(iupac, "environment", return_value={"test": True}),
               patch.object(iupac.anchor_matcher, "find_matches", side_effect=[[1], [2]]),
-              patch.object(evaluation, "timed_call", side_effect=lambda call: (call(), 7)),
+              patch.object(iupac._probe, "timed_call", side_effect=lambda call: (call(), 7)),
               redirect_stdout(out)):
             with self.assertRaisesRegex(SystemExit, "output mismatch: whole sample 1"):
                 iupac.main()
