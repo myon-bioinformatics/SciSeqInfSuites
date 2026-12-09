@@ -242,9 +242,10 @@ The opt-in diagnostic fails if live acquisition or actual rendering fails;
 a synthetic test or missing capture is not a successful real-data sample.
 No new workflow or SSIS dependency is introduced.
 
-BrowserTestKit is checked out at main (the run prints the observed commit) and its
-existing locked optional browser group and `find_browser` /
-`write_capture_evidence_cli` APIs plus `btklib.evidence_gif.serve` are reused. The runner's available Chromium
+BrowserTestKit is checked out at the verified integrated commit `1af2a9bb099f07c71e02d6865feb8d7a40283198`
+(the run prints the observed commit; provider CI 48221032453 passed). Its existing
+locked optional browser group and `find_browser`, `write_capture_evidence_cli`
+and `btk.serve_static` APIs are reused. The runner's available Chromium
 is selected by BTK; no independent browser installer is added. The application
 observer `examples/structure_browser.py` imports MAKIMONO's module before the
 existing PSWB mounts, observes the actual `react` promise before initialization, compares actual trace IDs,

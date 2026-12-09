@@ -127,7 +127,7 @@ def cmd_unittest(log: Path) -> int:
 
 
 def cmd_run_structure_browser(out_dir: str) -> int:
-    """Record the BrowserTestKit checkout (main) and run structure_browser.py."""
+    """Record the pinned BrowserTestKit checkout and run structure_browser.py."""
     btk = ROOT / ".test-deps" / "BrowserTestKit"
     head = _cli.run_command(
         _cli.Command(["git", "-C", str(btk), "rev-parse", "HEAD"]),
