@@ -387,6 +387,28 @@ crossover map, genome-scale ARG inference or tree-sequence compression.
 Independent material replay and prior two-locus landmarks are checked
 with FFSS/ONTO/Ironmate in the existing staged-provider suite.
 
+Conditional finite-site JC69 substitutions use
+`ssislib.mutation.simulate_jc69_mutations(arg, root_sequence, mutation_rate=0.02,
+graph_factory=Graph, rooted_tree=rooted_tree, jump_events=jump_events, seed=0)`.
+The caller supplies one canonical uppercase DNA base per coordinate as the
+starting state at that interval's MRCA (not necessarily one historical
+ancestor). FFSS generates a Poisson process over concatenated branch-site
+exposure; SSIS assigns sites and alternative bases, then transmits states
+from older to younger nodes of the ONTO-validated local trees. Each branch-site
+has the given total substitution hazard per generation; the other three bases
+are equally likely. Mutation events retain recurrent/reverse substitutions,
+zero-based coordinates, branch endpoints, age and before/after bases.
+The resulting sequences are **simulated**, not inferred or observed. Bounds:
+2048 mutations and two million site-node operations. No indels, selection,
+rate heterogeneity, or continuous genome-scale ARG reconstruction.
+
+The staged-provider test suite also measures exact local-tree snapshot
+round trips through TalkCompress updates and CaChereCyCle's private binary
+cache, counting payload and receipt bytes. The original shared ancestry
+table and expanded local-tree projections are compared as distinct
+representations, not asserted to be byte-equivalent or mutually invertible.
+No new codec or persistence implementation; no universal compression claim.
+
 PhyloXML is the primary XML exchange format, owned by [Ironmate](https://github.com/myon-bioinformatics/Ironmate/pull/397). Pass the reconstruction result directly to `ironlib.phylo_xml.write_phylogeny(tree)` and read with `read_phylogeny(raw)`. No SSIS XML implementation or runtime import is needed. The existing cross-provider CI tests the complete round trip before querying ONTO; ONTO #86 additionally checks labelled topology under renamed IDs, connectivity and bridges with a swapped-taxon negative control. Generic topology checks are not XSD validation, biological support estimation or proof of ancestry. Newick remains an optional plain-text export.
 
 ```sh
