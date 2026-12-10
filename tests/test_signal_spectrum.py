@@ -747,7 +747,7 @@ class IntegerWaveletTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 func(itertools.repeat(0))
 
-    def test_integer_haar_with_existing_storage_providers(self):
+    def test_integer_wavelets_with_existing_storage_providers(self):
         import importlib
         import os
         from hashlib import sha256
@@ -772,6 +772,7 @@ class IntegerWaveletTests(unittest.TestCase):
         cases = {
             "constant": [1000]*1025,
             "smooth": [1000+i//8 for i in range(1025)],
+            "ramp": [1000+10*i for i in range(1025)],
             "periodic": [1000 + (i % 16) for i in range(1025)],
             "steps": [1000 if i < 512 else -1000 for i in range(1025)],
             "noise": [rng.randrange(-32768, 32768) for _ in range(1025)],
@@ -780,13 +781,18 @@ class IntegerWaveletTests(unittest.TestCase):
         for name, values in cases.items():
             original = talk.pack_integer_rows(([x] for x in values), columns=1)
             candidates = {}
-            for method, coefficients in (("identity", values), ("integer-haar/1", signal.integer_haar(values))):
+            transforms = {
+                "identity": (tuple, tuple),
+                "integer-haar/1": (signal.integer_haar, signal.inverse_integer_haar),
+                "integer-cdf53/1": (signal.integer_cdf53, signal.inverse_integer_cdf53),
+            }
+            for method, (forward, inverse) in transforms.items():
+                coefficients = forward(values)
                 packet = talk.pack_integer_rows(([x] for x in coefficients), columns=1)
                 width, rows = talk.unpack_integer_rows(packet)
                 self.assertEqual(width, 1)
                 restored = [row[0] for row in rows]
-                if method != "identity":
-                    restored = signal.inverse_integer_haar(restored)
+                restored = list(inverse(restored))
                 self.assertEqual(restored, values)
                 self.assertEqual(talk.pack_integer_rows(([x] for x in restored), columns=1), original)
                 receipt = json.dumps({"schema": "ssis-wavelet-storage-comparison/1",
@@ -814,6 +820,53 @@ class IntegerWaveletTests(unittest.TestCase):
             talk.pack_integer_rows(([x] for x in extreme), columns=1)), (1, [[x] for x in extreme]))
         print(json.dumps({"schema": "ssis-wavelet-storage-experiment/1", "cases": report},
                          sort_keys=True, allow_nan=False))
+
+
+class IntegerCDF53Tests(unittest.TestCase):
+    def test_cdf53_layout_and_inverse(self):
+        for values, expected in (([], []), ([9], [9]), ([-3, 0], [-1, 3]),
+                                 ([0, 1, 2, 3, 4], [2, 4, 0, 0, 0]),
+                                 ([0, 10, 20, 30, 40, 50, 60, 70, 80], [40, 80] + [0]*7)):
+            self.assertEqual(signal.integer_cdf53(iter(values)), expected)
+            self.assertEqual(signal.inverse_integer_cdf53(expected), values)
+
+    def test_cdf53_independent_exhaustive_oracle(self):
+        def oracle(xs):
+            n = len(xs)
+            if n < 2:
+                return list(xs)
+            # Reflect the missing neighbours in original index coordinates.
+            d = {j: xs[j] - (xs[j-1] + xs[j+1 if j+1 < n else j-1])//2
+                 for j in range(1, n, 2)}
+            low = [xs[j] + (d[j-1 if j > 0 else j+1]
+                            + d[j+1 if j+1 < n else j-1] + 2)//4
+                   for j in range(0, n, 2)]
+            return oracle(low) + list(d.values())
+
+        for n in range(8):
+            for values in itertools.product((-3, 0, 2), repeat=n):
+                got = signal.integer_cdf53(values)
+                self.assertEqual(got, oracle(values))
+                self.assertEqual(signal.inverse_integer_cdf53(got), list(values))
+
+    def test_cdf53_generated_and_invalid(self):
+        rng = random.Random(731)
+        for n in (0, 1, 2, 3, 4, 7, 15, 16, 17, 1023, 1024, 1025):
+            values = [rng.randrange(-(1 << 100), 1 << 100) for _ in range(n)]
+            saved = values[:]
+            coeff = signal.integer_cdf53(values)
+            saved_coeff = coeff[:]
+            self.assertEqual(len(coeff), n)
+            self.assertEqual(signal.inverse_integer_cdf53(coeff), saved)
+            self.assertEqual(signal.integer_cdf53(signal.inverse_integer_cdf53(values)), saved)
+            self.assertEqual(values, saved)
+            self.assertEqual(coeff, saved_coeff)
+        for func in (signal.integer_cdf53, signal.inverse_integer_cdf53):
+            for invalid in (None, 3, "123", b"123", bytearray(b"1"), [True], [1.0], [float("nan")], ["1"]):
+                with self.assertRaises(ValueError):
+                    func(invalid)
+            with self.assertRaises(ValueError):
+                func(itertools.repeat(0))
 
 
 if __name__ == "__main__":
