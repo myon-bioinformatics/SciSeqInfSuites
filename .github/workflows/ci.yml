@@ -220,6 +220,19 @@ jobs:
           sparse-checkout-cone-mode: false
           sparse-checkout: |
             cacherecycle.py
+      - name: Stage verified ONTO ancestry provider
+        if: matrix.os == 'ubuntu-latest' && matrix.python-version == '3.15'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: myon-bioinformatics/ONTO
+          ref: e49ae21dba5fcdf1cdb4e2c9025c70f3d9ca7b19 # merged ONTO #84
+          path: .test-deps/structure/ONTO
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            ontolib/__init__.py
+            ontolib/typed_graph.py
+            ontolib/graph_algorithms.py
       - name: Record native pytest outcomes and JUnit
         id: native-pytest
         env:
