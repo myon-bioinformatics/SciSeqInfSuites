@@ -16,6 +16,34 @@ class DaniellCellReferenceTests(unittest.TestCase):
         self.assertAlmostEqual(out["zn_dissolved_mol"], 1.0, places=9)
         self.assertAlmostEqual(out["cu_deposited_mol"], 1.0, places=9)
 
+    def test_charge_and_limiting_reagent(self):
+        for zn, cu, extent in ((0., 2., 0.), (2., 0., 0.), (1., 2., 1.), (2., 1., 1.), (2., 2., 2.)):
+            with self.subTest(zn=zn, cu=cu):
+                capacity = ref.reaction_capacity(zn, cu)
+                self.assertEqual(capacity["reaction_mol"], extent)
+                charge = capacity["charge_c"]
+                self.assertAlmostEqual(charge, 2 * ref.FARADAY_C_PER_MOL * extent)
+                self.assertAlmostEqual(ref.faraday_from_charge(charge)["zn_dissolved_mol"], extent)
+                self.assertEqual(ref.faraday_from_charge(charge), ref.faraday_stoichiometry(charge, 1.0))
+        for bad in (-1., math.nan, math.inf, True, "1"):
+            with self.subTest(bad=bad):
+                with self.assertRaises(ValueError):
+                    ref.faraday_from_charge(bad)
+                with self.assertRaises(ValueError):
+                    ref.reaction_capacity(bad, 1.)
+                with self.assertRaises(ValueError):
+                    ref.reaction_capacity(1., bad)
+        with self.assertRaises(ValueError):
+            ref.faraday_stoichiometry(1e308, 1e308)
+        with self.assertRaises(ValueError):
+            ref.reaction_capacity(1e308, 1e308)
+
+    def test_nernst_extreme_ratio_does_not_overflow_or_underflow(self):
+        self.assertTrue(math.isfinite(ref.nernst_emf(1e-300, 1e300)))
+        self.assertTrue(math.isfinite(ref.nernst_emf(1e300, 1e-300)))
+        self.assertAlmostEqual(ref.nernst_emf(1e-300, 1e300) +
+                               ref.nernst_emf(1e300, 1e-300), 2 * ref.E0_CELL_V)
+
     def test_partition_regimes_and_validation(self):
         self.assertFalse(ref.partition_regime("none")["sustained_external_current"])
         self.assertFalse(ref.partition_regime("impermeable")["sustained_external_current"])
