@@ -9,6 +9,7 @@ import unittest
 
 from ssislib.alignment import align_records
 from ssislib.ancestral import ancestral_parsimony
+from ssislib.gene_reconciliation import reconcile_gene_tree
 from ssislib.phylogeny import distance_matrix, neighbor_joining, to_newick, upgma
 
 RECORDS = {"A": "TAAAAAAA", "B": "ATAAAAAA", "C": "AATAGGAA", "D": "AAATGGAA"}
@@ -224,6 +225,85 @@ class ONTOPhylogenyTests(unittest.TestCase):
                 self.assertEqual(set(actual.traverse(root, direction="both")) | {root},
                                  set(actual.nodes))
                 self.assertEqual(len(self.onto.bridges(actual)), len(restored["edges"]))
+
+    def _lineage_graph(self, edges):
+        graph = self.Graph()
+        for child, parent in edges:
+            graph.add(child, "lineage")
+            graph.add(parent, "lineage")
+            graph.link(child, "parent", parent)
+        return graph
+
+    def _reconciliation_options(self):
+        return dict(gene_root="g", species_root="R", gene_predicate="parent",
+                    species_predicate="parent", dependency_order=self.dependency_order,
+                    common_ancestors=self.onto.common_ancestors)
+
+    def test_gene_reconciliation_independent_duplication_loss_fixture(self):
+        species = self._lineage_graph([("A", "X"), ("B", "X"), ("X", "R"), ("C", "R")])
+        edges = [("a1", "u"), ("b1", "u"), ("a2", "v"), ("c1", "v"), ("u", "g"), ("v", "g")]
+        genes = self._lineage_graph(edges)
+        leaf_species = {"a1": "A", "b1": "B", "a2": "A", "c1": "C"}
+        opts = self._reconciliation_options()
+        result = reconcile_gene_tree(genes, species, leaf_species, **opts)
+        self.assertEqual((result["duplications"], result["speciations"], result["inferred_losses"]),
+                         (1, 2, 2))
+        self.assertEqual(result["gene_to_species"],
+                         dict(leaf_species, u="X", v="R", g="R"))
+        self.assertEqual({row["gene_node"]: row["event"] for row in result["events"]},
+                         {"g": "duplication", "u": "speciation", "v": "speciation"})
+        self.assertEqual({(r["gene_parent"], r["gene_child"]): r["inferred_losses"]
+                          for r in result["edge_losses"]},
+                         {("g", "u"): 1, ("g", "v"): 0, ("u", "a1"): 0, ("u", "b1"): 0,
+                          ("v", "a2"): 1, ("v", "c1"): 0})
+        self.assertEqual({tuple(row["genes"]): row["relationship"] for row in result["gene_pairs"]},
+                         {("a1", "b1"): "ortholog", ("a2", "c1"): "ortholog",
+                          ("a1", "a2"): "paralog", ("a1", "c1"): "paralog",
+                          ("a2", "b1"): "paralog", ("b1", "c1"): "paralog"})
+        for pair in result["gene_pairs"]:
+            lca = self.onto.common_ancestors(genes, pair["genes"], predicate="parent")
+            self.assertEqual(lca["lowest_common_ancestors"], [pair["gene_lca"]])
+        self.assertEqual(result["evidence"], "inferred")
+        self.assertEqual(result["unrepresented_species"], [])
+        self.assertEqual(result, reconcile_gene_tree(
+            self._lineage_graph(reversed(edges)), species, leaf_species, **opts))
+
+    def test_gene_reconciliation_speciation_and_unrepresented_species(self):
+        species = self._lineage_graph([("A", "X"), ("B", "X"), ("X", "R"), ("C", "R")])
+        opts = self._reconciliation_options()
+        genes = self._lineage_graph([("a", "u"), ("b", "u"), ("u", "g"), ("c", "g")])
+        result = reconcile_gene_tree(genes, species, {"a": "A", "b": "B", "c": "C"}, **opts)
+        self.assertEqual((result["duplications"], result["speciations"], result["inferred_losses"]),
+                         (0, 2, 0))
+        self.assertTrue(all(row["relationship"] == "ortholog" for row in result["gene_pairs"]))
+        genes = self._lineage_graph([("a", "g"), ("b", "g")])
+        result = reconcile_gene_tree(genes, species, {"a": "A", "b": "A"}, **opts)
+        self.assertEqual((result["duplications"], result["speciations"], result["inferred_losses"]),
+                         (1, 0, 0))
+        self.assertEqual(result["mapped_gene_root"], "A")
+        self.assertEqual(result["unrepresented_species"], ["B", "C"])
+        self.assertEqual(result["gene_pairs"][0]["relationship"], "paralog")
+
+    def test_gene_reconciliation_rejects_invalid_hypotheses(self):
+        species = self._lineage_graph([("A", "X"), ("B", "X"), ("X", "R"), ("C", "R")])
+        opts = self._reconciliation_options()
+        genes = self._lineage_graph([("a", "g"), ("b", "g")])
+        for mapping in ({"a": "A"}, {"a": "A", "b": "X"}, {"a": "A", "b": "D"},
+                        {"a": "A", "b": "B", "c": "C"}):
+            with self.subTest(mapping=mapping), self.assertRaises(ValueError):
+                reconcile_gene_tree(genes, species, mapping, **opts)
+        valid = {"a": "A", "b": "B"}
+        with self.assertRaises(ValueError):
+            reconcile_gene_tree(genes, species, valid, **dict(opts, gene_predicate="inferred_branch"))
+        for edges in ([("a", "g"), ("b", "g"), ("c", "g")],
+                      [("a", "u"), ("u", "g"), ("b", "g")],
+                      [("a", "g"), ("b", "g"), ("x", "y"), ("y", "x")],
+                      [("a", "g"), ("b", "g"), ("a", "b")]):
+            with self.subTest(edges=edges), self.assertRaises(ValueError):
+                reconcile_gene_tree(self._lineage_graph(edges), species, valid, **opts)
+        unresolved = self._lineage_graph([("A", "R"), ("B", "R"), ("C", "R")])
+        with self.assertRaises(ValueError):
+            reconcile_gene_tree(genes, unresolved, valid, **opts)
 
     def test_ancestral_parsimony_matches_independent_exhaustive_oracle(self):
         tree = upgma(distance_matrix(RECORDS, aligned=True))
