@@ -664,5 +664,41 @@ class ScoreTests(unittest.TestCase):
                 signal.note_plan(text, 120, 8, "C", 0, True)
 
 
+class CochlearModelTests(unittest.TestCase):
+    def test_erb_scale_round_trip_and_tonotopy(self):
+        for freq in (100.0, 440.0, 1000.0, 3500.0):
+            self.assertAlmostEqual(signal.erb_to_hz(signal.erb_rate(freq)), freq, places=6)
+        bands = signal.cochlear_bands(rate=8000, channels=12, low_hz=120.0, high_hz=3200.0)
+        self.assertEqual(len(bands), 12)
+        self.assertTrue(all(bands[i]["center_hz"] < bands[i + 1]["center_hz"] for i in range(11)))
+
+        rate = 8000
+        low_tone = [[0.5 * math.sin(2 * math.pi * 250.0 * i / rate) for i in range(1600)]]
+        high_tone = [[0.5 * math.sin(2 * math.pi * 2200.0 * i / rate) for i in range(1600)]]
+        low_resp = signal.cochlear_response(low_tone, rate=rate, channels=12, low_hz=120.0, high_hz=3200.0)
+        high_resp = signal.cochlear_response(high_tone, rate=rate, channels=12, low_hz=120.0, high_hz=3200.0)
+        self.assertIsNotNone(low_resp["peak_channel"])
+        self.assertIsNotNone(high_resp["peak_channel"])
+        self.assertLess(low_resp["peak_channel"], high_resp["peak_channel"])
+        self.assertLess(low_resp["channels"][low_resp["peak_channel"]]["center_hz"], 400.0)
+        self.assertGreater(high_resp["channels"][high_resp["peak_channel"]]["center_hz"], 1500.0)
+
+        silence = signal.cochlear_response([[0.0] * 800], rate=rate, channels=8)
+        self.assertIsNone(silence["peak_channel"])
+        self.assertTrue(all(ch["firing"] == 0.0 and ch["db"] is None for ch in silence["channels"]))
+
+    def test_cochlear_rejects_invalid_arguments(self):
+        with self.assertRaises(ValueError):
+            signal.erb_rate(0.0)
+        with self.assertRaises(ValueError):
+            signal.erb_to_hz(-1.0)
+        with self.assertRaises(ValueError):
+            signal.cochlear_bands(rate=8000, channels=1)
+        with self.assertRaises(ValueError):
+            signal.cochlear_bands(rate=8000, low_hz=500.0, high_hz=400.0)
+        with self.assertRaises(ValueError):
+            signal.cochlear_response([[0.0] * 100], rate=8000, compression=0.0)
+
+
 if __name__ == "__main__":
     unittest.main()
