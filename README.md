@@ -218,17 +218,39 @@ rows, pairwise compared counts, gap/ambiguity policies and alignment source.
 Zero comparable columns are rejected; pairwise exclusion may produce
 nonmetric distances. Limits: 2–256 taxa, up to 8 million pairwise comparison
 columns including diagonal checks. Reconstruction accepts symmetric finite
-p-distances in [0,1] and has cubic time / quadratic working space.
+p-distances in [0,1] or finite corrected distances up to log(3 × 8 million),
+consistent with the site-count bound, and has cubic time / quadratic working space.
 
 UPGMA assumes an ultrametric model (equal root-to-tip distances). NJ does not
 imply a root; its representation root exists only for serialization and
 its edges have the distinct predicate `inferred_branch`. NJ can retain
 negative inferred branch lengths; the result reports their count. The
 `rooted` metadata is authoritative; plain Newick alone does not establish
-rootedness. Branch lengths are in p-distance units, not years, and are not
-corrected for multiple substitutions. Ties are deterministic for a fixed
+rootedness. Default branch lengths are in p-distance units; corrected model
+branches are in expected substitutions/site. Neither is a calendar age. Ties are deterministic for a fixed
 matrix label order (distance_matrix sorts the labels). No biological
 ancestor, ancestral sequence, homology, or confidence is established.
+
+The specialized sequence models are selected with `model="jukes-cantor-69"`
+(JC69, equal base frequencies/rates) or `model="kimura-2-parameter"` (K80,
+equal base frequencies with separate transition and transversion rates).
+Both require DNA/RNA and pairwise deletion of gaps and ambiguous symbols.
+K80 reuses `nucleotide_pairwise()`; JC69 reuses `compare_aligned()`.
+Saturated or uncomparable pairs raise rather than returning a fictitious
+finite value. The observed p-distance matrix remains separately available as
+`observed_p_distances`; the tree carries the model name in its method
+(e.g. `upgma:jukes-cantor-69`) and the branch unit `substitutions/site`
+through Ironmate without another XML mapping.
+
+`population_diversity(records, alphabet="dna")` treats each record as one
+phased haploid sample from a single population. It uses the same complete
+canonical alignment columns across all samples and reports segregating sites,
+mean pairwise differences, nucleotide diversity π per site, Watterson's θ
+per site, Tajima's D, haplotype groups and unbiased haplotype diversity.
+Undefined D (fewer than four samples, no segregating sites or zero variance)
+is null. These are sample statistics; a neutral-model interpretation requires
+additional assumptions (e.g. population history and mutation model), not
+proof of selection, ancestry, or phasing. No imputation.
 
 The existing CI stages [ONTO #84](https://github.com/myon-bioinformatics/ONTO/pull/84)
 for a test-only check with its canonical Graph, common_ancestors and
@@ -240,6 +262,7 @@ PhyloXML is the primary XML exchange format, owned by [Ironmate](https://github.
 
 ```sh
 python -S -m unittest discover -s tests -p test_phylogeny.py -v
+python -S -m unittest discover -s tests -p test_genealogy_models.py -v
 ```
 
 With the existing SSIS_STRUCTURE_PROVIDER_ROOT pointing to the staged

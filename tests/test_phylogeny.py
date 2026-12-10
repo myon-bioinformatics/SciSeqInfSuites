@@ -164,8 +164,9 @@ class ONTOPhylogenyTests(unittest.TestCase):
         matrix = distance_matrix(RECORDS, aligned=True)
         self.assertEqual(matrix["distances"], EXPECTED)
         for reconstruct in (upgma, neighbor_joining):
-            with self.subTest(method=reconstruct.__name__):
-                self._roundtrip(reconstruct(matrix))
+            for model in ("literal-p-distance", "jukes-cantor-69", "kimura-2-parameter"):
+                with self.subTest(method=reconstruct.__name__, model=model):
+                    self._roundtrip(reconstruct(distance_matrix(RECORDS, aligned=True, model=model)))
         negative = neighbor_joining({"labels": list("ABC"),
                                      "distances": [[0, .1, .1], [.1, 0, .5], [.1, .5, 0]]})
         self.assertEqual(self._roundtrip(negative)["negative_branch_lengths"], 1)
