@@ -1,4 +1,4 @@
-"""Interval ancestry projection and a bounded two-locus coalescent model."""
+"""Interval ancestry projection and a bounded linked-locus coalescent model."""
 import math
 from itertools import islice
 
@@ -6,6 +6,7 @@ from ssislib.coalescent import _scale
 from ssislib.phylogeny import MAX_TAXA, _check_labels
 
 MAX_EVENTS = 2048
+MAX_LOCI = 16
 MAX_NODES = MAX_TAXA + 2 * MAX_EVENTS
 MAX_EDGES = 4 * MAX_EVENTS
 MAX_PROJECTION_WORK = 2_000_000
@@ -93,30 +94,44 @@ def local_genealogies(arg, *, graph_factory):
             "coordinate_convention": "0-based-half-open", "intervals": intervals}
 
 
-def simulate_two_locus(labels, *, effective_size, recombination_rate, jump_events,
-                       ploidy=2, seed=0, max_events=MAX_EVENTS):
-    """Simulate two linked loci in a neutral constant-size population.
+def simulate_linked_loci(labels, *, effective_size, boundaries, recombination_rates,
+                         jump_events, ploidy=2, seed=0, max_events=MAX_EVENTS):
+    """Bounded neutral coalescent on 2..16 linked genomic intervals.
 
-    Each active lineage carries locus 0, locus 1, or both. All lineage pairs
-    merge at rate 1/(ploidy*Ne); a lineage carrying both splits at the given
-    rate per generation. Stop tracking a locus at its MRCA. FFSS owns event
-    time and randomness. No sequence/mutation model, inference or arbitrary
-    crossover map. Integer intervals [0,1), [1,2) denote loci, not base pairs.
+    Boundaries are increasing integer coordinates starting at zero; each
+    internal boundary has a crossover hazard per eligible lineage per
+    generation. A lineage is eligible when it carries material on both
+    sides, including across a gap. Stop each interval at its own MRCA.
+    FFSS owns event timing and weighted channel selection. No sequence,
+    mutation, changing demography or inference model.
     """
     if isinstance(labels, (str, bytes)) or type(seed) is not int:
         raise ValueError("expected a collection of labels and an integer seed")
     if type(max_events) is not int or not 1 <= max_events <= MAX_EVENTS:
         raise ValueError("invalid ancestry event budget")
-    if type(recombination_rate) not in (int, float) or not 0 <= recombination_rate <= 1:
-        raise ValueError("recombination hazard must be finite in [0,1]")
+    if isinstance(boundaries, (str, bytes)) or isinstance(recombination_rates, (str, bytes)):
+        raise ValueError("expected boundaries and crossover hazards as collections")
+    try:
+        cuts = list(islice(boundaries, MAX_LOCI + 2))
+        hazards = list(islice(recombination_rates, MAX_LOCI + 1))
+    except TypeError as exc:
+        raise ValueError("expected iterable boundaries and crossover hazards") from exc
+    if (not 3 <= len(cuts) <= MAX_LOCI + 1 or any(type(x) is not int for x in cuts)
+            or cuts[0] != 0 or cuts[-1] > 10**9 or any(a >= b for a, b in zip(cuts, cuts[1:]))):
+        raise ValueError("expected 2..16 intervals with strictly increasing integer boundaries from zero")
+    n_loci = len(cuts) - 1
+    if len(hazards) != n_loci - 1 or any(type(h) not in (int, float) or not 0 <= h <= 1 for h in hazards):
+        raise ValueError("one finite crossover hazard in [0,1] per internal boundary required")
     labels = list(islice(labels, MAX_TAXA + 1))
     _check_labels(labels)
     labels.sort()
     scale = _scale(len(labels), effective_size, ploidy)
     nodes = [{"id": f"n{i}", "label": label, "age_generations": 0.0}
              for i, label in enumerate(labels)]
-    initial = [(i, 3) for i in range(len(nodes))]
+    initial = [(i, (1 << n_loci) - 1) for i in range(len(nodes))]
     edges, resolved = [], {}
+    channels = {f"recombination:{i:02d}": (i, (1 << i) - 1, hazard)
+                for i, hazard in enumerate(hazards, 1)}
 
     def new_node(time):
         index = len(nodes)
@@ -124,31 +139,49 @@ def simulate_two_locus(labels, *, effective_size, recombination_rate, jump_event
         return index
 
     def link(child, parent, mask):
-        left, right = {1: (0, 1), 2: (1, 2), 3: (0, 2)}[mask]
-        edges.append({"source": f"n{child}", "target": f"n{parent}", "left": left, "right": right})
+        # One edge for each contiguous run of inherited intervals; no
+        # per-base expansion and no edge spanning a gap of absent material.
+        while mask:
+            start = (mask & -mask).bit_length() - 1
+            end = start + 1
+            while mask & (1 << end):
+                end += 1
+            if len(edges) >= MAX_EDGES:
+                raise ValueError("ancestry edge budget exceeded")
+            edges.append({"source": f"n{child}", "target": f"n{parent}",
+                          "left": cuts[start], "right": cuts[end]})
+            mask &= ~((1 << end) - 1)
+
+    def eligible(active, below):
+        return [row for row in active if row[1] & below and row[1] & ~below]
 
     def rates(active):
         return {"coalescence": math.comb(len(active), 2) / scale,
-                "recombination": recombination_rate * sum(mask == 3 for _, mask in active)}
+                **{name: hazard * len(eligible(active, below))
+                   for name, (_, below, hazard) in channels.items() if hazard}}
 
     def transition(active, channel, rng, time):
+        breakpoint = None
         if channel == "coalescence":
             a, b = sorted(rng.sample(active, 2))
             parent = new_node(time)
             for child, mask in (a, b):
                 link(child, parent, mask)
             consumed, created = [a, b], [(parent, a[1] | b[1])]
-        elif channel == "recombination":
-            a = rng.choice([row for row in active if row[1] == 3])
-            created = [(new_node(time), mask) for mask in (1, 2)]
+        elif channel in channels:
+            split, below, _ = channels[channel]
+            a = rng.choice(eligible(active, below))
+            created = [(new_node(time), mask) for mask in (a[1] & below, a[1] & ~below)]
             for parent, mask in created:
                 link(a[0], parent, mask)
             consumed = [a]
+            breakpoint = cuts[split]
         else:
             raise ValueError("unknown ancestry event channel")
         remaining = [row for row in active if row not in consumed] + created
         finished = []
-        for locus, mask in enumerate((1, 2)):
+        for locus in range(n_loci):
+            mask = 1 << locus
             carriers = [node for node, material in remaining if material & mask]
             if locus not in resolved and len(carriers) == 1:
                 resolved[locus] = f"n{carriers[0]}"
@@ -156,13 +189,18 @@ def simulate_two_locus(labels, *, effective_size, recombination_rate, jump_event
                 remaining = [(node, material & ~mask) for node, material in remaining if material & ~mask]
         payload = {"children": [f"n{i}" for i, _ in consumed],
                    "parents": [f"n{i}" for i, _ in created], "resolved_loci": finished}
+        if breakpoint is not None:
+            payload["breakpoint"] = breakpoint
         return remaining, payload
 
-    events = list(jump_events(initial, rates, transition, seed=seed, max_events=max_events))
-    if set(resolved) != {0, 1}:
+    events = []
+    for row in jump_events(initial, rates, transition, seed=seed, max_events=max_events):
+        events.append({**row, "event": "recombination" if row["event"] in channels else row["event"]})
+    if set(resolved) != set(range(n_loci)):
         raise ValueError("incomplete ancestry event stream")
-    return {"schema": "two-locus-coalescent/1", "evidence": "simulated", "seed": seed,
-            "effective_size": effective_size, "ploidy": ploidy, "recombination_rate": recombination_rate,
-            "roots": [resolved[i] for i in range(2)], "events": events,
-            "arg": {"schema": "interval-ancestry/1", "evidence": "simulated", "genome_length": 2,
+    return {"schema": "linked-locus-coalescent/1", "evidence": "simulated", "seed": seed,
+            "effective_size": effective_size, "ploidy": ploidy, "boundaries": cuts,
+            "recombination_rates": hazards, "roots": [resolved[i] for i in range(n_loci)],
+            "events": events,
+            "arg": {"schema": "interval-ancestry/1", "evidence": "simulated", "genome_length": cuts[-1],
                     "nodes": nodes, "edges": edges}}
