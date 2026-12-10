@@ -2,6 +2,7 @@ import math
 import unittest
 
 from ssislib import daniell_cell_reference as ref
+from ssislib.electrochemistry import FARADAY_C_PER_MOL
 
 
 class DaniellCellReferenceTests(unittest.TestCase):
@@ -11,7 +12,7 @@ class DaniellCellReferenceTests(unittest.TestCase):
         self.assertLess(ref.nernst_emf(1.0, 0.1, 25.0), ref.E0_CELL_V)
 
     def test_faraday_stoichiometry_conserves_charge(self):
-        out = ref.faraday_stoichiometry(2.0, 96485.33212)
+        out = ref.faraday_stoichiometry(2.0, FARADAY_C_PER_MOL)
         self.assertAlmostEqual(out["electrons_mol"], 2.0, places=9)
         self.assertAlmostEqual(out["zn_dissolved_mol"], 1.0, places=9)
         self.assertAlmostEqual(out["cu_deposited_mol"], 1.0, places=9)
@@ -22,7 +23,7 @@ class DaniellCellReferenceTests(unittest.TestCase):
                 capacity = ref.reaction_capacity(zn, cu)
                 self.assertEqual(capacity["reaction_mol"], extent)
                 charge = capacity["charge_c"]
-                self.assertAlmostEqual(charge, 2 * ref.FARADAY_C_PER_MOL * extent)
+                self.assertAlmostEqual(charge, 2 * FARADAY_C_PER_MOL * extent)
                 self.assertAlmostEqual(ref.faraday_from_charge(charge)["zn_dissolved_mol"], extent)
                 self.assertEqual(ref.faraday_from_charge(charge), ref.faraday_stoichiometry(charge, 1.0))
         for bad in (-1., math.nan, math.inf, True, "1"):
