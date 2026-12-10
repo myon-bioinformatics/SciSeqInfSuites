@@ -32,7 +32,7 @@ class FleetTests(unittest.TestCase):
             "vendor/myon-bioinformatics-LICENSE": (fleet.PARENT, "LICENSE"),
             "vendor/cli_args.py": ("myon-bioinformatics/cli_args", "cli_args.py"),
             "vendor/cli_args-LICENSE": ("myon-bioinformatics/cli_args", "LICENSE"),
-            "vendor/sakanalytics.py": ("myon-bioinformatics/SakAnalytics", "sakanalytics.py"),
+            "vendor/saka_metrics.py": ("myon-bioinformatics/SakAnalytics", "sakalib/metrics.py"),
             "vendor/sakanalytics-LICENSE": ("myon-bioinformatics/SakAnalytics", "LICENSE"),
             "vendor/yourself.py": ("myon-bioinformatics/yourself", "yourself.py"),
             "vendor/yourself-LICENSE": ("myon-bioinformatics/yourself", "LICENSE"),
@@ -103,7 +103,9 @@ class UnifiedCIProducerTests(unittest.TestCase):
         self.assertIn("name: junit-${{ matrix.artifact }}", job)
         self.assertIn("path: reports/${{ matrix.report }}", job)
         self.assertIn("if-no-files-found: error", job)
-        self.assertEqual(job.count("if: matrix.os == 'ubuntu-latest' && matrix.python-version == '3.15'"), 6)
+        self.assertEqual(job.count("if: matrix.os == 'ubuntu-latest' && matrix.python-version == '3.15'"), 7)
+        self.assertIn("repository: myon-bioinformatics/FluidFullSpeedSimulation", job)
+        self.assertIn("fluidlib/spring_launch_verlet.py", job)
 
     def test_native_junit_is_preserved_before_independent_stdlib_gate(self):
         job = fleet.workflow_job(ROOT, "test", "ci.yml")
