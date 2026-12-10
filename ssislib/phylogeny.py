@@ -223,6 +223,16 @@ def neighbor_joining(matrix):
     return _reconstruct(matrix, rooted=False)
 
 
+def _append_tree_join(nodes, edges, children, lengths, *, predicate, kind="inferred_internal"):
+    """Append one internal vertex to the existing flat tree exchange record."""
+    index = len(nodes)
+    nodes.append({"id": f"n{index}", "type": kind, "label": None})
+    for child, length in zip(children, lengths, strict=True):
+        edges.append({"source": f"n{child}", "target": f"n{index}",
+                      "predicate": predicate, "length": 0.0 if length == 0 else length})
+    return index
+
+
 def _reconstruct(matrix, *, rooted):
     labels, distances = _matrix(matrix)
     active = list(range(len(labels)))
@@ -236,20 +246,13 @@ def _reconstruct(matrix, *, rooted):
     def distance(i, j):
         return distances[min(i, j), max(i, j)]
 
-    def join(children, lengths):
-        index = len(nodes)
-        nodes.append({"id": f"n{index}", "type": "inferred_internal", "label": None})
-        for child, length in zip(children, lengths, strict=True):
-            edges.append({"source": f"n{child}", "target": f"n{index}",
-                          "predicate": predicate, "length": 0.0 if length == 0 else length})
-        return index
-
     while len(active) > (1 if rooted else 3):
         m = len(active)
         if rooted:
             a, b = min(combinations(active, 2), key=lambda pair: distance(*pair))
             height = distance(a, b) / 2
-            merged = join((a, b), (height - heights[a], height - heights[b]))
+            merged = _append_tree_join(nodes, edges, (a, b), (height - heights[a], height - heights[b]),
+                                       predicate=predicate)
             sizes[merged] = sizes[a] + sizes[b]
             heights[merged] = height
         else:
@@ -258,7 +261,8 @@ def _reconstruct(matrix, *, rooted):
             a, b = min(combinations(active, 2),
                        key=lambda pair: (m - 2) * distance(*pair) - totals[pair[0]] - totals[pair[1]])
             limb_a = (distance(a, b) + (totals[a] - totals[b]) / (m - 2)) / 2
-            merged = join((a, b), (limb_a, distance(a, b) - limb_a))
+            merged = _append_tree_join(nodes, edges, (a, b), (limb_a, distance(a, b) - limb_a),
+                                       predicate=predicate)
         remaining = [i for i in active if i not in (a, b)]
         for i in remaining:
             if rooted:
@@ -277,11 +281,13 @@ def _reconstruct(matrix, *, rooted):
         root = active[0]
     elif len(active) == 2:
         a, b = active
-        root = join(active, (distance(a, b) / 2,) * 2)
+        root = _append_tree_join(nodes, edges, active, (distance(a, b) / 2,) * 2, predicate=predicate)
     else:
         a, b, c = active
         ab, ac, bc = distance(a, b), distance(a, c), distance(b, c)
-        root = join(active, ((ab + ac - bc) / 2, (ab + bc - ac) / 2, (ac + bc - ab) / 2))
+        root = _append_tree_join(nodes, edges, active,
+                                 ((ab + ac - bc) / 2, (ab + bc - ac) / 2, (ac + bc - ab) / 2),
+                                 predicate=predicate)
     method = "upgma" if rooted else "neighbor-joining"
     model = matrix.get("metric", "literal-p-distance")
     corrected = model != "literal-p-distance"
@@ -313,17 +319,11 @@ def to_newick(tree):
     return render(tree["representation_root"]) + ";"
 
 
-def four_gamete_test(records, *, alphabet="dna"):
-    """Four-gamete incompatibilities among complete biallelic aligned sites.
-
-    Each row is one phased haploid sample. Ignore missing and multiallelic
-    columns rather than inventing alleles. Four observed gametes reject a
-    nonrecombining infinite-sites model; recurrent mutation is an alternative.
-    No breakpoint, recombination event count, or biological ancestry is inferred.
-    """
+def _biallelic_sites(records, alphabet, *, minimum_samples):
     rows, width, canonical = _canonical_alignment(records, alphabet)
-    if len(rows) < 4:
-        raise ValueError("four-gamete detection requires at least four samples")
+    n = len(rows)
+    if n < minimum_samples:
+        raise ValueError(f"at least {minimum_samples} phased haploid samples required")
     complete = multiallelic = 0
     sites = []
     for position, column in _complete_columns(rows, canonical):
@@ -335,21 +335,64 @@ def four_gamete_test(records, *, alphabet="dna"):
             mask = sum(1 << i for i, base in enumerate(column) if base == alleles[0])
             sites.append((position + 1, alleles, mask))
             if len(sites) * (len(sites) - 1) // 2 > 250_000:
-                raise ValueError("four-gamete site-pair budget exceeded")
+                raise ValueError("biallelic site-pair budget exceeded")
     if not complete:
         raise ValueError("no complete canonical alignment columns")
-    all_samples = (1 << len(rows)) - 1
-    incompatible = []
+    metadata = {"alphabet": alphabet, "coordinate_convention": "1-based-inclusive-alignment",
+                "sample_count": n, "aligned_sites": width, "complete_sites": complete,
+                "missing_sites": width - complete, "multiallelic_sites": multiallelic,
+                "biallelic_sites": len(sites), "tested_pairs": len(sites) * (len(sites) - 1) // 2}
+    return metadata, sites
+
+
+def _gamete_pairs(sites, n):
+    all_samples = (1 << n) - 1
     for (i, a, left), (j, b, right) in combinations(sites, 2):
         not_left, not_right = all_samples ^ left, all_samples ^ right
-        if left & right and left & not_right and not_left & right and not_left & not_right:
-            incompatible.append({"positions": [i, j], "alleles": [a, b]})
+        counts = [(left & right).bit_count(), (left & not_right).bit_count(),
+                  (not_left & right).bit_count(), (not_left & not_right).bit_count()]
+        yield {"positions": [i, j], "alleles": [a, b]}, counts
+
+
+def four_gamete_test(records, *, alphabet="dna"):
+    """Four-gamete incompatibilities among complete biallelic aligned sites.
+
+    Each row is one phased haploid sample. Ignore missing and multiallelic
+    columns rather than inventing alleles. Four observed gametes reject a
+    nonrecombining infinite-sites model; recurrent mutation is an alternative.
+    No breakpoint, recombination event count, or biological ancestry is inferred.
+    """
+    metadata, sites = _biallelic_sites(records, alphabet, minimum_samples=4)
+    incompatible = [row for row, counts in _gamete_pairs(sites, metadata["sample_count"])
+                    if all(counts)]
     return {"schema": "four-gamete-test/1", "evidence": "observed-site-incompatibility",
-            "alphabet": alphabet, "coordinate_convention": "1-based-inclusive-alignment",
-            "sample_count": len(rows), "aligned_sites": width, "complete_sites": complete,
-            "missing_sites": width - complete, "multiallelic_sites": multiallelic,
-            "biallelic_sites": len(sites), "tested_pairs": len(sites) * (len(sites) - 1) // 2,
-            "incompatible_pairs": incompatible}
+            **metadata, "incompatible_pairs": incompatible}
+
+
+def linkage_disequilibrium(records, *, alphabet="dna"):
+    """Sample D, signed D-prime and r-squared for complete biallelic site pairs.
+
+    Alleles are in lexical order, with the first at each site defining D.
+    Gamete counts are [00, 01, 10, 11] in that allele order. D and D-prime
+    change sign when one site's coding is reversed; r-squared is invariant.
+    Each row is a phased haploid sample. No phase estimation, significance
+    test, population correction, or inference of recombination rate.
+    """
+    metadata, sites = _biallelic_sites(records, alphabet, minimum_samples=2)
+    n = metadata["sample_count"]
+    pairs = []
+    for row, counts in _gamete_pairs(sites, n):
+        n00, n01, n10, n11 = counts
+        a, b = n00 + n01, n00 + n10
+        # Exact integer numerator of D avoids cancellation and zero-sign errors.
+        delta = n * n00 - a * b
+        limit = (min(a * (n - b), (n - a) * b) if delta >= 0
+                 else min(a * b, (n - a) * (n - b)))
+        pairs.append({**row, "gamete_counts": counts, "D": delta / (n * n),
+                      "D_prime": delta / limit,
+                      "r_squared": delta**2 / (a * (n - a) * b * (n - b))})
+    return {"schema": "linkage-disequilibrium/1", "evidence": "sample-statistics",
+            **metadata, "gamete_count_order": ["00", "01", "10", "11"], "pairs": pairs}
 
 
 def site_bootstrap(records, *, graph_factory, tree_partitions, method="upgma",

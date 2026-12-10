@@ -11,6 +11,7 @@ import unittest
 
 from ssislib.alignment import align_records
 from ssislib.ancestral import ancestral_parsimony
+from ssislib.coalescent import simulate_kingman
 from ssislib.gene_reconciliation import reconcile_gene_tree
 from ssislib.phylogeny import distance_matrix, neighbor_joining, site_bootstrap, to_newick, upgma
 
@@ -199,6 +200,32 @@ class ONTOPhylogenyTests(unittest.TestCase):
             self._bootstrap(dict.fromkeys("ABCD", "NN"))
         with self.assertRaises(ValueError):
             self._bootstrap(dict.fromkeys(map(str, range(32)), "AA"), replicates=1000)
+
+    def test_kingman_genealogy_xml_and_onto_paths(self):
+        result = simulate_kingman(list("ABCD"), effective_size=100, seed=17)
+        tree = self._roundtrip(result["tree"])
+        graph = self._graph(tree)
+        tips = [n["id"] for n in tree["nodes"] if n["type"] == "sample"]
+        root = tree["representation_root"]
+        ancestry = self.onto.common_ancestors(graph, tips, predicate="simulated_parent")
+        self.assertEqual(ancestry["lowest_common_ancestors"], [root])
+        weights = {(e["source"], e["predicate"], e["target"]): e["length"] for e in tree["edges"]}
+        distances = self.onto.all_pairs_shortest_paths(graph, predicates=["simulated_parent"],
+                                                      direction="out", weights=weights)
+        for tip in tips:
+            self.assertAlmostEqual(distances[tip][root], result["tmrca_generations"])
+        self.assertEqual(self.onto.tree_partitions(graph, root=root)["leaves"], sorted(tips))
+
+    def test_deep_tree_uses_ironmate_expanded_capacity(self):
+        # Strictly increasing pairwise merge distances force a caterpillar
+        # with 70 vertex levels, beyond the former 64-level XML limit.
+        n = 70
+        matrix = {"labels": [f"L{i:02d}" for i in range(n)],
+                  "distances": [[0 if i == j else max(i, j)/(n-1) for j in range(n)] for i in range(n)]}
+        tree = upgma(matrix)
+        graph = self._graph(self._roundtrip(tree))
+        result = self.onto.common_ancestors(graph, ["n0", "n1"], predicate="inferred_parent")
+        self.assertEqual(result["max_depth"], n)
 
     def test_phyloxml_roundtrip_preserves_reconstruction(self):
         matrix = distance_matrix(RECORDS, aligned=True)

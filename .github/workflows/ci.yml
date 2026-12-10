@@ -238,7 +238,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: myon-bioinformatics/Ironmate
-          ref: 9289381421c6c4fe58bf51db8985d522137091fc # merged Ironmate #397
+          ref: 9c28a874613df10604851c0751603cd195b65442 # merged Ironmate #399; expanded XML capacity
           path: .test-deps/structure/Ironmate
           persist-credentials: false
           sparse-checkout-cone-mode: false
