@@ -1,6 +1,7 @@
 """Independent distance/branch landmarks and actual staged ONTO verification."""
 import importlib
 import itertools
+import math
 import json
 import os
 import random
@@ -11,7 +12,7 @@ import unittest
 
 from ssislib.alignment import align_records
 from ssislib.ancestral import ancestral_parsimony
-from ssislib.coalescent import simulate_kingman
+from ssislib.coalescent import kingman_expectations, simulate_kingman
 from ssislib.gene_reconciliation import reconcile_gene_tree
 from ssislib.phylogeny import distance_matrix, neighbor_joining, site_bootstrap, to_newick, upgma
 
@@ -156,6 +157,9 @@ class ONTOPhylogenyTests(unittest.TestCase):
             if not Path(module.__file__).resolve().is_relative_to(ironmate):
                 raise ValueError("Ironmate must be imported from the explicitly staged checkout")
         cls.iron = phylo_xml
+        event_provider = cli.load_vendored("ssis_test_ffss_jump_events",
+            Path(root) / "FluidFullSpeedSimulation/fluidlib/stochastic_events.py")
+        cls.jump_events = staticmethod(event_provider.jump_events)
 
     def _roundtrip(self, tree):
         raw = self.iron.write_phylogeny(tree)
@@ -201,8 +205,64 @@ class ONTOPhylogenyTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             self._bootstrap(dict.fromkeys(map(str, range(32)), "AA"), replicates=1000)
 
+    def _simulate_kingman(self, labels, **kwargs):
+        return simulate_kingman(labels, jump_events=self.jump_events, **kwargs)
+
+    def test_seeded_genealogy_and_lineage_conservation(self):
+        result = self._simulate_kingman(list("ABCD"), effective_size=100, seed=7)
+        self.assertEqual(result, self._simulate_kingman(list("DCBA"), effective_size=100, seed=7))
+        # Fixed independent previous-stream landmarks: transfer must not change them.
+        self.assertEqual([event["children"] for event in result["events"]],
+                         [["n1", "n3"], ["n0", "n4"], ["n2", "n5"]])
+        self.assertAlmostEqual(result["tmrca_generations"], 174.25335818971325)
+        self.assertAlmostEqual(result["total_branch_generations"], 444.7607471998086)
+        haploid = self._simulate_kingman(list("ABCD"), effective_size=100, seed=7, ploidy=1)
+        self.assertAlmostEqual(result["tmrca_generations"], 2*haploid["tmrca_generations"])
+        self.assertAlmostEqual(result["total_branch_generations"], 2*haploid["total_branch_generations"])
+        active = {f"n{i}" for i in range(4)}
+        ages = dict.fromkeys(active, 0.0)
+        for event in result["events"]:
+            self.assertEqual(event["lineages"], len(active))
+            self.assertEqual(len(set(event["children"])), 2)
+            self.assertTrue(set(event["children"]) <= active)
+            self.assertNotIn(event["ancestor"], ages)
+            active.difference_update(event["children"])
+            active.add(event["ancestor"])
+            ages[event["ancestor"]] = event["age_generations"]
+        tree = result["tree"]
+        self.assertEqual(active, {tree["representation_root"]})
+        self.assertEqual((len(tree["nodes"]), len(tree["edges"])), (7, 6))
+        self.assertEqual(tree["evidence"], "simulated")
+        self.assertEqual(tree["branch_length_unit"], "generations")
+        for edge in tree["edges"]:
+            self.assertEqual(edge["predicate"], "simulated_parent")
+            self.assertAlmostEqual(edge["length"], ages[edge["target"]] - ages[edge["source"]])
+        self.assertAlmostEqual(result["total_branch_generations"],
+                               sum(e["lineages"]*e["waiting_generations"] for e in result["events"]))
+
+    def test_fixed_ensemble_agrees_with_analytic_expectation(self):
+        expected = kingman_expectations(4, 100)
+        runs = [self._simulate_kingman(list("ABCD"), effective_size=100, seed=i) for i in range(512)]
+        from ssislib import load_vendored
+        sak = load_vendored("ssis_saka_metrics", "vendor/saka_metrics.py")
+        conditions = load_vendored("ssis_pyth_conditions", "vendor/pyth_conditions.py")
+        facts, bounds = {}, {}
+        for key, mean, variance in (
+            ("tmrca_generations", "expected_tmrca_generations", "variance_tmrca_generations2"),
+            ("total_branch_generations", "expected_total_branch_generations", "variance_total_branch_generations2"),
+        ):
+            summary = sak.describe([r[key] for r in runs])
+            self.assertEqual(summary["count"], len(runs))
+            facts[key] = abs(summary["mean"] - expected[mean])
+            bounds[key] = {"col": key, "op": "<", "value": 5*math.sqrt(expected[variance]/len(runs))}
+        verdicts = conditions.compare_conditions(facts, bounds)
+        self.assertTrue(all(v is True for v in verdicts.values()), (facts, bounds, verdicts))
+        counts = Counter(tuple(r["events"][0]["children"]) for r in runs)
+        self.assertEqual(len(counts), 6)
+        self.assertTrue(all(abs(n-512/6) < 5*math.sqrt(512*(1/6)*(5/6)) for n in counts.values()))
+
     def test_kingman_genealogy_xml_and_onto_paths(self):
-        result = simulate_kingman(list("ABCD"), effective_size=100, seed=17)
+        result = self._simulate_kingman(list("ABCD"), effective_size=100, seed=17)
         tree = self._roundtrip(result["tree"])
         graph = self._graph(tree)
         tips = [n["id"] for n in tree["nodes"] if n["type"] == "sample"]

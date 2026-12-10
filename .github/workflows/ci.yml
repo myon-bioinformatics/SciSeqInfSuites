@@ -159,18 +159,21 @@ jobs:
             dragowing.py
             vendor/markdown/markdown.py
             vendor/tools/stdlib_min/plotly_min.py
-      - name: Stage verified FFSS spring and Daniell providers
+      - name: Stage verified FFSS scientific simulation providers
         if: matrix.os == 'ubuntu-latest' && matrix.python-version == '3.15'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: myon-bioinformatics/FluidFullSpeedSimulation
-          ref: e9b23d1f302bb3bb275acd0ea59606f7fd1e691a # merged FFSS #108, #109, #112
+          ref: 6bde9a9155b079a2c990eb23cb8f55f8abe04f0f # merged FFSS #117; stochastic execution and ion transport
           path: .test-deps/structure/FluidFullSpeedSimulation
           persist-credentials: false
           sparse-checkout-cone-mode: false
           sparse-checkout: |
+            fluidlib/__init__.py
             fluidlib/spring_launch_verlet.py
             fluidlib/daniell_cell.py
+            fluidlib/ion_transport.py
+            fluidlib/stochastic_events.py
       - name: Stage ascii_artist structure provider (main)
         if: matrix.os == 'ubuntu-latest' && matrix.python-version == '3.15'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

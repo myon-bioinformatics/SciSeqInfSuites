@@ -333,9 +333,15 @@ the four-gamete policy. No significance, phasing or recombination-rate inference
 analytic waiting times, TMRCA and total branch-length means/variances under
 the constant-size neutral Kingman model. Ploidy 1 means haploid individuals,
 2 means diploid autosomal individuals; the scale is ploidy times effective
-size in generations. `simulate_kingman(labels, effective_size=100, seed=0)`
-samples the waiting times and uniformly chosen lineage pairs, returning a
-simulated rooted tree plus separate event ages/settings. Sample count is
+size in generations. `simulate_kingman(labels, effective_size=100, seed=0,
+jump_events=jump_events)` uses FFSS's canonical `fluidlib.stochastic_events.jump_events`
+(merged [#117](https://github.com/myon-bioinformatics/FluidFullSpeedSimulation/pull/117)).
+SSIS supplies only the coalescence hazard, uniform pair transition and tree
+projection; FFSS owns the event clock, random stream and termination budget.
+No fallback simulator or package dependency. The analytic expectations API
+remains standalone. A simulated rooted tree plus event ages/settings is
+returned; the staged cross-provider CI evaluates the ensemble via the
+existing SakAnalytics describe and PythDRagoras compare_conditions providers. Sample count is
 2–256 and effective size an integer 1–10^12. No population-size estimation,
 mutation simulation, recombination, ARG reconstruction or inferred history.
 The same Ironmate tree profile carries the simulated tree, with explicit

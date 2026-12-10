@@ -4,7 +4,6 @@ from fractions import Fraction
 from itertools import combinations
 import math
 import random
-import statistics
 import unittest
 
 from ssislib.coalescent import kingman_expectations, simulate_kingman
@@ -96,46 +95,6 @@ class KingmanTests(unittest.TestCase):
         self.assertAlmostEqual(haploid["expected_total_branch_generations"], 1100/3)
         self.assertAlmostEqual(kingman_expectations(2, 100)["expected_tmrca_generations"], 200)
 
-    def test_seeded_genealogy_and_lineage_conservation(self):
-        result = simulate_kingman(list("ABCD"), effective_size=100, seed=7)
-        self.assertEqual(result, simulate_kingman(list("DCBA"), effective_size=100, seed=7))
-        haploid = simulate_kingman(list("ABCD"), effective_size=100, seed=7, ploidy=1)
-        self.assertAlmostEqual(result["tmrca_generations"], 2*haploid["tmrca_generations"])
-        self.assertAlmostEqual(result["total_branch_generations"], 2*haploid["total_branch_generations"])
-        active = {f"n{i}" for i in range(4)}
-        ages = dict.fromkeys(active, 0.0)
-        for event in result["events"]:
-            self.assertEqual(event["lineages"], len(active))
-            self.assertEqual(len(set(event["children"])), 2)
-            self.assertTrue(set(event["children"]) <= active)
-            self.assertNotIn(event["ancestor"], ages)
-            active.difference_update(event["children"])
-            active.add(event["ancestor"])
-            ages[event["ancestor"]] = event["age_generations"]
-        tree = result["tree"]
-        self.assertEqual(active, {tree["representation_root"]})
-        self.assertEqual((len(tree["nodes"]), len(tree["edges"])), (7, 6))
-        self.assertEqual(tree["evidence"], "simulated")
-        self.assertEqual(tree["branch_length_unit"], "generations")
-        for edge in tree["edges"]:
-            self.assertEqual(edge["predicate"], "simulated_parent")
-            self.assertAlmostEqual(edge["length"], ages[edge["target"]] - ages[edge["source"]])
-        self.assertAlmostEqual(result["total_branch_generations"],
-                               sum(e["lineages"]*e["waiting_generations"] for e in result["events"]))
-
-    def test_fixed_ensemble_agrees_with_analytic_expectation(self):
-        expected = kingman_expectations(4, 100)
-        runs = [simulate_kingman(list("ABCD"), effective_size=100, seed=i) for i in range(512)]
-        for key, mean, variance in (
-            ("tmrca_generations", "expected_tmrca_generations", "variance_tmrca_generations2"),
-            ("total_branch_generations", "expected_total_branch_generations", "variance_total_branch_generations2"),
-        ):
-            self.assertLess(abs(statistics.mean(r[key] for r in runs)-expected[mean]),
-                            5*math.sqrt(expected[variance]/len(runs)))
-        counts = Counter(tuple(r["events"][0]["children"]) for r in runs)
-        self.assertEqual(len(counts), 6)
-        self.assertTrue(all(abs(n-512/6) < 5*math.sqrt(512*(1/6)*(5/6)) for n in counts.values()))
-
     def test_invalid_inputs(self):
         for n, size, ploidy in ((True, 100, 2), (1, 100, 2), (257, 100, 2), (4, 0, 2),
                                (4, True, 2), (4, 1.5, 2), (4, 10**12+1, 2), (4, 100, True), (4, 100, 3)):
@@ -143,7 +102,13 @@ class KingmanTests(unittest.TestCase):
                 kingman_expectations(n, size, ploidy=ploidy)
         for labels, seed in ((["A"], 0), (["A", "A"], 0), ("AB", 0), (["A", "B"], True)):
             with self.subTest(labels=labels, seed=seed), self.assertRaises(ValueError):
-                simulate_kingman(labels, effective_size=100, seed=seed)
+                simulate_kingman(labels, effective_size=100, seed=seed,
+                                 jump_events=lambda *args, **kwargs: self.fail("invalid input invoked engine"))
+
+    def test_incomplete_event_stream_rejected(self):
+        with self.assertRaisesRegex(ValueError, "incomplete"):
+            simulate_kingman(["A", "B"], effective_size=100,
+                             jump_events=lambda *args, **kwargs: iter(()))
 
 
 if __name__ == "__main__":

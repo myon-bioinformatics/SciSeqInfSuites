@@ -1,6 +1,5 @@
-"""Kingman coalescent reference values and seeded simulated gene genealogies."""
+"""Kingman coalescent reference values and specialist genealogy transitions."""
 import math
-import random
 from itertools import islice
 
 from ssislib.phylogeny import MAX_TAXA, _append_tree_join, _check_labels
@@ -36,13 +35,13 @@ def kingman_expectations(sample_count, effective_size, *, ploidy=2):
             "variance_total_branch_generations2": math.fsum((k*t)**2 for k, t in waits)}
 
 
-def simulate_kingman(labels, *, effective_size, ploidy=2, seed=0):
+def simulate_kingman(labels, *, effective_size, jump_events, ploidy=2, seed=0):
     """One seeded genealogy from the neutral constant-size Kingman model.
 
-    Uniform unordered active-lineage pairs merge backward in continuous
-    generation time. The tree reuses the existing flat exchange record;
-    event ages and model settings are separate from the tree. No mutation,
-    recombination, gene conversion, selection, demography, or inference.
+    Pass FFSS's canonical jump_events. SSIS declares the biological merger
+    hazard and uniform lineage-pair transition; FFSS owns time, RNG and budget.
+    The tree reuses the flat exchange record; event ages/settings are separate.
+    No mutation, recombination, selection, demography, or inference.
     """
     if isinstance(labels, (str, bytes)) or type(seed) is not int:
         raise ValueError("expected a collection of labels and an integer seed")
@@ -50,31 +49,37 @@ def simulate_kingman(labels, *, effective_size, ploidy=2, seed=0):
     _check_labels(labels)
     labels.sort()
     scale = _scale(len(labels), effective_size, ploidy)
-    rng = random.Random(seed)
-    active = list(range(len(labels)))
+    initial = list(range(len(labels)))
     nodes = [{"id": f"n{i}", "type": "sample", "label": label}
              for i, label in enumerate(labels)]
-    ages = dict.fromkeys(active, 0.0)
-    edges, events = [], []
-    time = 0.0
-    while len(active) > 1:
+    ages = dict.fromkeys(initial, 0.0)
+    edges = []
+
+    def rates(active):
         k = len(active)
-        waiting = rng.expovariate(math.comb(k, 2) / scale)
-        time += waiting
+        return {"coalescence": math.comb(k, 2) / scale} if k > 1 else {}
+
+    def transition(active, channel, rng, time):
         a, b = sorted(rng.sample(active, 2))
         parent = _append_tree_join(nodes, edges, (a, b), (time - ages[a], time - ages[b]),
                                    predicate="simulated_parent", kind="simulated_internal")
         ages[parent] = time
-        events.append({"lineages": k, "children": [f"n{a}", f"n{b}"], "ancestor": f"n{parent}",
-                       "waiting_generations": waiting, "age_generations": time})
-        active = [i for i in active if i not in (a, b)] + [parent]
+        payload = {"lineages": len(active), "children": [f"n{a}", f"n{b}"],
+                   "ancestor": f"n{parent}"}
+        return [i for i in active if i not in (a, b)] + [parent], payload
 
+    events = [{**row["payload"], "waiting_generations": row["waiting"],
+               "age_generations": row["time"]}
+              for row in jump_events(initial, rates, transition, seed=seed,
+                                     max_events=len(labels) - 1)]
+    if len(events) != len(labels) - 1:
+        raise ValueError("incomplete coalescent event stream")
     tree = {"schema": "simulated-genealogy/1", "evidence": "simulated",
             "method": "kingman-coalescent", "rooted": True,
-            "representation_root": f"n{active[0]}", "branch_length_unit": "generations",
+            "representation_root": events[-1]["ancestor"], "branch_length_unit": "generations",
             "nodes": nodes, "edges": edges, "negative_branch_lengths": 0}
     return {"schema": "kingman-coalescent/1", "evidence": "simulated",
             "sample_count": len(labels), "effective_size": effective_size,
-            "ploidy": ploidy, "seed": seed, "tmrca_generations": time,
+            "ploidy": ploidy, "seed": seed, "tmrca_generations": events[-1]["age_generations"],
             "total_branch_generations": math.fsum(edge["length"] for edge in edges),
             "events": events, "tree": tree}

@@ -1,5 +1,5 @@
 """Compare the staged FFSS integer model with SSIS electrochemistry."""
-import base64, json, os, re, unittest
+import base64, importlib, json, os, re, sys, unittest
 from pathlib import Path
 from xml.etree import ElementTree
 
@@ -37,7 +37,17 @@ class DaniellCrossRepoTests(unittest.TestCase):
             if not re.fullmatch(r"[0-9a-f]{40}", sha):
                 raise ValueError(f"missing checkout identity: {provider}")
             print(f"{provider} {sha}")
-        cls.ffss = _cli.load_vendored("ssis_test_daniell_ffss", root / "FluidFullSpeedSimulation/fluidlib/daniell_cell.py")
+        # The accepted FFSS provider now imports its canonical ion-transport module.
+        checkout = (root / "FluidFullSpeedSimulation").resolve(strict=True)
+        sys.path.insert(0, str(checkout))
+        try:
+            cls.ffss = importlib.import_module("fluidlib.daniell_cell")
+            transport = importlib.import_module("fluidlib.ion_transport")
+        finally:
+            sys.path.pop(0)
+        for module in (cls.ffss, transport):
+            if not Path(module.__file__).resolve().is_relative_to(checkout):
+                raise ValueError("FFSS must be imported from the explicitly staged checkout")
         cls.dra = _cli.load_vendored("ssis_test_daniell_dra", root / "DRAgoWing/dragowing.py")
         cls.md = _cli.load_vendored("ssis_test_daniell_md", root / "DRAgoWing/vendor/markdown/markdown.py")
 
