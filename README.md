@@ -499,6 +499,36 @@ The existing `ssislib.wave.sample_wave` generates sinusoidal superpositions;
 pass `[record["values"]]` to signal processing functions. Audio playback,
 composition, and visualization remain consumer responsibilities.
 
+#### Reversible integer wavelet transform
+
+```python
+from ssislib.signal import integer_haar, inverse_integer_haar
+
+values = [100, 101] * 4
+coefficients = integer_haar(values)  # [100, 0, 0, 0, 1, 1, 1, 1]
+assert inverse_integer_haar(coefficients) == values
+```
+
+The full one-dimensional Haar lifting transform computes an integer detail
+`d = b - a` and low value `s = a + d // 2` for each adjacent pair.
+It carries an odd final sample unchanged into the next low band. The flat
+coefficient layout is the coarsest low followed by coarse-to-fine details;
+the length alone determines the inverse layout. Empty and singleton arrays
+are identities. At most 1,048,576 actual Python integers, including negative
+and arbitrary-precision values, are accepted; floats and bool are refused.
+No float conversion, padding, quantization or coefficient omission.
+Integer coefficients may require more bits than the input, so a narrower
+storage codec may reject a candidate even when the transform is reversible.
+
+SSIS owns the transform, not a new storage format. Existing TalkCompress
+integer row packets and CaChereCyCle verified binary storage are exercised
+in the staged provider regression (constant, smooth, periodic, step and
+noise inputs). Compare actual complete storage bytes, including receipts;
+keep the raw representation if the transform is unavailable or larger.
+Raw IEEE-754 floating-point data is not silently quantized. No claim of
+universal compression savings; this initial API is 1-D Haar, not CDF 5/3
+or a 2-D image transform.
+
 CLI: `python -S -m ssislib.signal wav-info tone.wav` (also `levels`,
 `spectrum [--stft]`, `silence`, `pitch [--transpose SEMITONES]`; each reads
 WAV or AIFF). `pitch --transpose 7 A4.aiff` answers the note heard and the
