@@ -282,6 +282,22 @@ The computation is bounded to 8 million node-site-state-pair evaluations;
 unrooted NJ's serialization edges are refused. CI checks the four-sequence
 fixture against exhaustive enumeration and rejects cycles/missing/duplicate parents.
 
+Gene/species-tree reconciliation is available through
+`ssislib.gene_reconciliation.reconcile_gene_tree`. Give both rooted binary
+ONTO graphs, their roots, child-to-parent predicates, a complete explicit
+gene-leaf to species-leaf mapping, and ONTO's `dependency_order` and
+`common_ancestors` callables. The function reuses the ancestral-state
+module's rooted lineage input contract and ONTO's LCA and traversal. It
+returns the species mapping for every gene node, inferred speciation and
+duplication events, model loss counts on gene edges, and all unordered
+gene-leaf pairs classified by the event at their gene LCA (ortholog or
+paralog). Both trees have the existing 511-node bound. Unresolved trees,
+unknown/missing leaf mappings, cycles and unrooted display edges are refused.
+Unrepresented species are reported separately; loss counts are not measured
+absence and exclude history above the mapped gene root. This is an
+explicit binary duplication/loss model: no HGT, incomplete lineage sorting,
+sequence-based homology discovery, dating, or statistical support.
+
 PhyloXML is the primary XML exchange format, owned by [Ironmate](https://github.com/myon-bioinformatics/Ironmate/pull/397). Pass the reconstruction result directly to `ironlib.phylo_xml.write_phylogeny(tree)` and read with `read_phylogeny(raw)`. No SSIS XML implementation or runtime import is needed. The existing cross-provider CI tests the complete round trip before querying ONTO; ONTO #86 additionally checks labelled topology under renamed IDs, connectivity and bridges with a swapped-taxon negative control. Generic topology checks are not XSD validation, biological support estimation or proof of ancestry. Newick remains an optional plain-text export.
 
 ```sh

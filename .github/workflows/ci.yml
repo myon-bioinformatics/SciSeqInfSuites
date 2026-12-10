@@ -225,7 +225,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: myon-bioinformatics/ONTO
-          ref: 274093cfb8b41735f99215bf20ee9db18057277b # ONTO #87 accepted main; canonical Graph in onto.py
+          ref: 157d0190b0f15af4cbae82b6ed05e3226e5b3785 # merged ONTO #88; canonical Graph in onto.py
           path: .test-deps/structure/ONTO
           persist-credentials: false
           sparse-checkout-cone-mode: false

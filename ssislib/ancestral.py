@@ -11,17 +11,8 @@ from ssislib.phylogeny import MAX_TAXA, _alignment_rows
 MAX_STATE_EVALUATIONS = 8_000_000
 
 
-def ancestral_parsimony(graph, records, *, root, predicate, dependency_order, alphabet="dna"):
-    """Equal-cost Sankoff parsimony; all globally optimal states per ancestor.
-
-    records maps each leaf ID to one aligned DNA/RNA sequence. The selected
-    child -> parent relation is an explicit rooted tree hypothesis, not a
-    biological observation. Use ONTO's canonical dependency_order callable.
-    IUPAC symbols constrain possible bases; gaps mean unknown, not deletion
-    events. Branch lengths and probabilities are deliberately not used.
-    """
-    if alphabet not in ("dna", "rna"):
-        raise ValueError("ancestral states require DNA or RNA")
+def _lineage_order(graph, root, predicate, dependency_order):
+    """Validate the declared rooted lineage hypothesis, with ONTO ordering."""
     if not isinstance(predicate, str) or not predicate or predicate == "inferred_branch":
         raise ValueError("select an explicit rooted ancestry predicate")
     graph.validate()
@@ -33,8 +24,21 @@ def ancestral_parsimony(graph, records, *, root, predicate, dependency_order, al
         if len(parents) != (0 if node == root else 1):
             raise ValueError("each nonroot must have exactly one selected parent")
         children[node] = graph.inc(node, predicate)
-    # Canonical topological ordering (and cycle rejection), children first.
-    order = dependency_order(children)
+    return children, dependency_order(children)
+
+
+def ancestral_parsimony(graph, records, *, root, predicate, dependency_order, alphabet="dna"):
+    """Equal-cost Sankoff parsimony; all globally optimal states per ancestor.
+
+    records maps each leaf ID to one aligned DNA/RNA sequence. The selected
+    child -> parent relation is an explicit rooted tree hypothesis, not a
+    biological observation. Use ONTO's canonical dependency_order callable.
+    IUPAC symbols constrain possible bases; gaps mean unknown, not deletion
+    events. Branch lengths and probabilities are deliberately not used.
+    """
+    if alphabet not in ("dna", "rna"):
+        raise ValueError("ancestral states require DNA or RNA")
+    children, order = _lineage_order(graph, root, predicate, dependency_order)
     leaves = {node for node in order if not children[node]}
     rows = _alignment_rows(records, aligned=True, alphabet=alphabet)
     if set(rows) != leaves:
