@@ -228,7 +228,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: myon-bioinformatics/ONTO
-          ref: d1e3f6196f25cccfd6e577cbe796590be28d1c86 # merged ONTO #89; canonical tree partitions
+          ref: 9d04365988f17e2887817ca39f2130ec12cc1781 # merged ONTO #92; rooted tree and LCA
           path: .test-deps/structure/ONTO
           persist-credentials: false
           sparse-checkout-cone-mode: false

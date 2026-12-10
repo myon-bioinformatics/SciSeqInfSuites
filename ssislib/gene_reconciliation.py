@@ -2,12 +2,12 @@
 from collections.abc import Mapping
 from itertools import product
 
-from ssislib.ancestral import _lineage_order
+from ssislib.ancestral import _lineage_tree
 
 
 def reconcile_gene_tree(gene_graph, species_graph, leaf_species, *, gene_root,
                         species_root, gene_predicate, species_predicate,
-                        dependency_order, common_ancestors):
+                        rooted_tree, tree_lca):
     """Reconcile binary rooted trees by the canonical ONTO lowest common ancestor.
 
     leaf_species maps every gene leaf to a species leaf, not an inferred match.
@@ -17,15 +17,15 @@ def reconcile_gene_tree(gene_graph, species_graph, leaf_species, *, gene_root,
     Losses are model counts on traversed species edges below the mapped gene
     root, not evidence of absence. The species tree is an explicit hypothesis.
     """
-    gene_children, gene_order = _lineage_order(
-        gene_graph, gene_root, gene_predicate, dependency_order)
-    species_children, _ = _lineage_order(
-        species_graph, species_root, species_predicate, dependency_order)
+    gene_tree = _lineage_tree(gene_graph, gene_root, gene_predicate, rooted_tree)
+    species_tree = _lineage_tree(species_graph, species_root, species_predicate, rooted_tree)
+    gene_children, gene_order = gene_tree["children"], gene_tree["order"]
+    species_children = species_tree["children"]
     for children in (gene_children, species_children):
         if any(len(kids) not in (0, 2) for kids in children.values()):
             raise ValueError("reconciliation requires fully resolved binary rooted trees")
-    gene_leaves = {node for node, kids in gene_children.items() if not kids}
-    species_leaves = {node for node, kids in species_children.items() if not kids}
+    gene_leaves = set(gene_tree["leaves"])
+    species_leaves = set(species_tree["leaves"])
     if not isinstance(leaf_species, Mapping) or set(leaf_species) != gene_leaves:
         raise ValueError("map every gene leaf exactly once to a species leaf")
     if any(not isinstance(value, str) or value not in species_leaves
@@ -39,14 +39,14 @@ def reconcile_gene_tree(gene_graph, species_graph, leaf_species, *, gene_root,
             continue
         left, right = sorted(gene_children[node])
         a, b = mapping[left], mapping[right]
-        result = common_ancestors(species_graph, [a, b], predicate=species_predicate)
-        ancestor, = result["lowest_common_ancestors"]
+        result = tree_lca(species_tree, [a, b])
+        ancestor = result["lowest_common_ancestor"]
         mapping[node] = ancestor
         duplication = ancestor in (a, b)
         event = "duplication" if duplication else "speciation"
         events.append({"gene_node": node, "species_node": ancestor, "event": event})
         for child in (left, right):
-            distance = result["ancestor_distances"][mapping[child]][ancestor]
+            distance = result["ancestor_distances"][mapping[child]]
             losses.append({"gene_parent": node, "gene_child": child,
                            "species_edges": distance,
                            "inferred_losses": distance - (0 if duplication else 1)})
