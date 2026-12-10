@@ -221,7 +221,7 @@ columns including diagonal checks. Reconstruction accepts symmetric finite
 p-distances in [0,1] and has cubic time / quadratic working space.
 
 UPGMA assumes an ultrametric model (equal root-to-tip distances). NJ does not
-imply a root; its representation root exists only to serialize Newick and
+imply a root; its representation root exists only for serialization and
 its edges have the distinct predicate `inferred_branch`. NJ can retain
 negative inferred branch lengths; the result reports their count. The
 `rooted` metadata is authoritative; plain Newick alone does not establish
@@ -236,12 +236,14 @@ all_pairs_shortest_paths. The independent synthetic lineage fixture is
 kept separate from the inferred tree; NJ is checked as an undirected
 branch graph, never rooted for ancestor queries. No ONTO runtime dependency.
 
+PhyloXML is the primary XML exchange format, owned by [Ironmate](https://github.com/myon-bioinformatics/Ironmate/pull/397). Pass the reconstruction result directly to `ironlib.phylo_xml.write_phylogeny(tree)` and read with `read_phylogeny(raw)`. No SSIS XML implementation or runtime import is needed. The existing cross-provider CI tests the complete round trip before querying ONTO; the candidate Ironmate pin must be replaced with the accepted main merge SHA before this branch is integrated. Newick remains an optional plain-text export.
+
 ```sh
 python -S -m unittest discover -s tests -p test_phylogeny.py -v
 ```
 
 With the existing SSIS_STRUCTURE_PROVIDER_ROOT pointing to the staged
-provider parent directory, the same suite checks the ONTO checkout; offline
+provider parent directory, the same suite checks the ONTO and Ironmate checkouts; offline
 runs without the variable skip only the cross-provider tests.
 
 ## SEARCH_SEQUENCE_IMAGE

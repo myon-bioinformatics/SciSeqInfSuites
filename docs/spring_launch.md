@@ -16,11 +16,14 @@ All times are seconds, distance metres, speed metres/second, energy joules.
 A physically insufficient spring is represented by zero launch quantities in
 SSIS (also used by the angle search); FFSS rejects it with ValueError. In
 particular, initial upward motion alone is not sufficient for release with
-positive speed. No drag, uniform gravity and a massless spring are assumed.
+positive speed. A physically feasible launch can still fail to resolve with a
+coarse but stable numerical step; FFSS reports this separately and callers
+should reduce `dt`. No drag, uniform gravity and a massless spring are assumed.
 
 The cross-repository test uses SSIS's already locked PythDRagoras conditions
 and xprobe cases. The existing native pytest lane stages the merged FFSS
-revision (73f07d70a2a036f540d98d3e248150157fa52347) and reuses its DRAgoWing
+revision pinned in `.github/workflows/ci.yml` (shared with the Daniell cell
+regression) and reuses its DRAgoWing
 checkout, including the latter's locked Markdown and SVG renderer. The tests
 are collected in the existing JUnit report. No test downloads code or installs
 dependencies. To run the same cases locally, stage the repositories as

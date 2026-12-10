@@ -164,7 +164,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: myon-bioinformatics/FluidFullSpeedSimulation
-          ref: 3668bcab4280820535a2015f2700604e600f783b # merged FFSS #108, #109; #108 CI 48454684625
+          ref: e9b23d1f302bb3bb275acd0ea59606f7fd1e691a # merged FFSS #108, #109, #112
           path: .test-deps/structure/FluidFullSpeedSimulation
           persist-credentials: false
           sparse-checkout-cone-mode: false
@@ -233,6 +233,19 @@ jobs:
             ontolib/__init__.py
             ontolib/typed_graph.py
             ontolib/graph_algorithms.py
+      - name: Stage Ironmate phyloXML candidate for integration testing
+        if: matrix.os == 'ubuntu-latest' && matrix.python-version == '3.15'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: myon-bioinformatics/Ironmate
+          ref: e50c4d0a045a6dd2c738953115aa2e60fecc6859 # Ironmate #397 candidate; repin to accepted main merge before integration
+          path: .test-deps/structure/Ironmate
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            ironlib/__init__.py
+            ironlib/xml_structure.py
+            ironlib/phylo_xml.py
       - name: Record native pytest outcomes and JUnit
         id: native-pytest
         env:

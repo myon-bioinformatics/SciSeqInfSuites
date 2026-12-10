@@ -36,6 +36,7 @@ def acceptance(reference, observed):
             observed["total_time_s"] - observed["acceleration_time_s"] - observed["flight_time_s"])
     conditions = {key: {"col": key, "op": "<=", "value": 2e-6} for key in METRICS}
     conditions["energy"] = {"col": "max_rel_energy_err", "op": "<=", "value": 1e-5}
+    conditions["energy_nonnegative"] = {"col": "max_rel_energy_err", "op": ">=", "value": 0.0}
     conditions["phase_sum"] = {"col": "phase_sum_error", "op": "<=", "value": 1e-12}
     return _conditions.compare_conditions(facts, conditions)
 
@@ -64,9 +65,12 @@ class SpringLaunchCrossRepoTests(unittest.TestCase):
             "ssis_test_spring_markdown", root / "DRAgoWing/vendor/markdown/markdown.py")
 
     def test_analytic_agreement_and_second_order_convergence(self):
-        for angle, height in ((39.3, 0.0), (20.0, 0.5), (60.0, 0.25)):
-            with self.subTest(angle=angle, height=height):
-                inputs = {"gravity": 9.8, "natural_length_m": height}
+        for angle, inputs in (
+                (39.3, {"gravity": 9.8, "natural_length_m": 0.0}),
+                (20.0, {"gravity": 9.8, "natural_length_m": 0.5}),
+                (60.0, {"gravity": 9.8, "natural_length_m": 0.25}),
+                (30.0, {"gravity": 8.0, "spring_k": 32.032})):
+            with self.subTest(angle=angle, inputs=inputs):
                 reference = analytic_launch(angle, **inputs)
                 runs = [self.ffss.simulate_spring_launch(angle, dt=dt, **inputs) for dt in STEPS]
                 results = acceptance(reference, runs[-1])
@@ -93,6 +97,8 @@ class SpringLaunchCrossRepoTests(unittest.TestCase):
              "expected": False},
             {"name": "missing-flight", "value": missing, "expected": False},
             {"name": "energy-drift", "value": dict(observed, max_rel_energy_err=0.01), "expected": False},
+            {"name": "negative-energy-drift", "value": dict(observed, max_rel_energy_err=-0.01), "expected": False},
+            {"name": "missing-energy", "value": dict(observed, max_rel_energy_err=None), "expected": False},
         ]
         result = _xprobe.run_cases(
             lambda value: all(v is True for v in acceptance(reference, value).values()), cases)
@@ -129,6 +135,20 @@ class SpringLaunchCrossRepoTests(unittest.TestCase):
             svg = ET.fromstring(base64.b64decode(encoded, validate=True))
             self.assertTrue(svg.tag.endswith("svg"))
         self.assertNotIn("<script", html)
+
+    def test_underresolved_launch_is_not_physical_failure(self):
+        # This spring has 10% more energy than the release threshold.
+        inputs = dict(gravity=8.0, spring_k=35.2)
+        reference = analytic_launch(30.0, **inputs)
+        self.assertTrue(all(reference[key] > 0.0 for key in METRICS))
+        for dt in (0.27, 0.2):
+            with self.subTest(dt=dt):
+                self.assertLess(dt * math.sqrt(inputs["spring_k"]), 2.0)
+                with self.assertRaisesRegex(ValueError, "dt cannot resolve positive-speed release"):
+                    self.ffss.simulate_spring_launch(30.0, dt=dt, **inputs)
+        observed = self.ffss.simulate_spring_launch(30.0, dt=STEPS[-1], **inputs)
+        results = acceptance(reference, observed)
+        self.assertTrue(all(value is True for value in results.values()), results)
 
     def test_no_successful_launch(self):
         angle, gravity, compression = 30.0, 8.0, 0.25

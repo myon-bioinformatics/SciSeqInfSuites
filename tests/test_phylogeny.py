@@ -139,6 +139,36 @@ class ONTOPhylogenyTests(unittest.TestCase):
                 raise ValueError("ONTO must be imported from the explicitly staged checkout")
         cls.onto = algorithms
         cls.Graph = typed.Graph
+        ironmate = (Path(root) / "Ironmate").resolve(strict=True)
+        sys.path.insert(0, str(ironmate))
+        try:
+            phylo_xml = importlib.import_module("ironlib.phylo_xml")
+            xml_structure = importlib.import_module("ironlib.xml_structure")
+        finally:
+            sys.path.pop(0)
+        for module in (phylo_xml, xml_structure):
+            if not Path(module.__file__).resolve().is_relative_to(ironmate):
+                raise ValueError("Ironmate must be imported from the explicitly staged checkout")
+        cls.iron = phylo_xml
+
+    def _roundtrip(self, tree):
+        raw = self.iron.write_phylogeny(tree)
+        restored = self.iron.read_phylogeny(raw)
+        self.assertEqual(restored, dict(
+            tree, nodes=sorted(tree["nodes"], key=lambda n: n["id"]),
+            edges=sorted(tree["edges"], key=lambda e: (e["source"], e["target"]))))
+        self.assertEqual(self.iron.write_phylogeny(restored), raw)
+        return restored
+
+    def test_phyloxml_roundtrip_preserves_reconstruction(self):
+        matrix = distance_matrix(RECORDS, aligned=True)
+        self.assertEqual(matrix["distances"], EXPECTED)
+        for reconstruct in (upgma, neighbor_joining):
+            with self.subTest(method=reconstruct.__name__):
+                self._roundtrip(reconstruct(matrix))
+        negative = neighbor_joining({"labels": list("ABC"),
+                                     "distances": [[0, .1, .1], [.1, 0, .5], [.1, .5, 0]]})
+        self.assertEqual(self._roundtrip(negative)["negative_branch_lengths"], 1)
 
     def _graph(self, tree):
         graph = self.Graph()
@@ -151,7 +181,7 @@ class ONTOPhylogenyTests(unittest.TestCase):
 
     def test_inferred_upgma_ancestors_match_independent_fixture(self):
         tree = upgma(distance_matrix(RECORDS, aligned=True))
-        graph = self._graph(tree)
+        graph = self._graph(self._roundtrip(tree))
         # This is a separate synthetic lineage fixture, not biological evidence
         # obtained from the alignment or inferred from the tree under test.
         observed = self.Graph()
@@ -183,7 +213,7 @@ class ONTOPhylogenyTests(unittest.TestCase):
     def test_both_trees_reproduce_observed_pair_distances(self):
         for reconstruct in (upgma, neighbor_joining):
             tree = reconstruct(distance_matrix(RECORDS, aligned=True))
-            graph = self._graph(tree)
+            graph = self._graph(self._roundtrip(tree))
             predicate = "inferred_parent" if tree["rooted"] else "inferred_branch"
             weights = {(e["source"], e["predicate"], e["target"]): e["length"]
                        for e in tree["edges"]}
