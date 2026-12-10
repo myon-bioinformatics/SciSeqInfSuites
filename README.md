@@ -321,6 +321,30 @@ can also explain incompatibility; it does not estimate recombination events,
 breakpoints or an ancestral recombination graph. At most 250,000 site pairs
 are tested; excess raises rather than silently truncating.
 
+The same biallelic-site and gamete-count implementation supplies
+`linkage_disequilibrium(records, alphabet="dna")`: D, signed D-prime and
+r-squared for complete biallelic site pairs, with the observed 00/01/10/11
+counts and lexical allele order. D and D-prime are signed with respect to
+the first allele at each site; r-squared is coding-invariant. At least two
+phased haploid records are required; missing and multiallelic columns follow
+the four-gamete policy. No significance, phasing or recombination-rate inference.
+
+`ssislib.coalescent.kingman_expectations(n, effective_size, ploidy=2)` gives
+analytic waiting times, TMRCA and total branch-length means/variances under
+the constant-size neutral Kingman model. Ploidy 1 means haploid individuals,
+2 means diploid autosomal individuals; the scale is ploidy times effective
+size in generations. `simulate_kingman(labels, effective_size=100, seed=0)`
+samples the waiting times and uniformly chosen lineage pairs, returning a
+simulated rooted tree plus separate event ages/settings. Sample count is
+2–256 and effective size an integer 1–10^12. No population-size estimation,
+mutation simulation, recombination, ARG reconstruction or inferred history.
+The same Ironmate tree profile carries the simulated tree, with explicit
+simulated evidence and branch unit generations; ONTO validates ancestry
+and root-to-tip distances. Existing distance-based trees share their flat
+internal-vertex append operation, not a second graph algorithm.
+The verified Ironmate #399 expansion (32 MiB, depth 256, 250,000 nodes)
+is exercised with a 70-level UPGMA tree in existing cross-provider CI.
+
 PhyloXML is the primary XML exchange format, owned by [Ironmate](https://github.com/myon-bioinformatics/Ironmate/pull/397). Pass the reconstruction result directly to `ironlib.phylo_xml.write_phylogeny(tree)` and read with `read_phylogeny(raw)`. No SSIS XML implementation or runtime import is needed. The existing cross-provider CI tests the complete round trip before querying ONTO; ONTO #86 additionally checks labelled topology under renamed IDs, connectivity and bridges with a swapped-taxon negative control. Generic topology checks are not XSD validation, biological support estimation or proof of ancestry. Newick remains an optional plain-text export.
 
 ```sh
