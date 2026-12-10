@@ -27,7 +27,7 @@ class DaniellCrossRepoTests(unittest.TestCase):
         if not value:
             raise unittest.SkipTest("sibling providers not staged")
         root = Path(value).resolve(strict=True)
-        for provider in ("FFSS-Daniell", "DRAgoWing"):
+        for provider in ("FluidFullSpeedSimulation", "DRAgoWing"):
             checkout = root / provider
             result = _cli.run_command(
                 _cli.Command(["git", "-C", str(checkout), "rev-parse", "HEAD"]),
@@ -36,7 +36,7 @@ class DaniellCrossRepoTests(unittest.TestCase):
             if not re.fullmatch(r"[0-9a-f]{40}", sha):
                 raise ValueError(f"missing checkout identity: {provider}")
             print(f"{provider} {sha}")
-        cls.ffss = _cli.load_vendored("ssis_test_daniell_ffss", root / "FFSS-Daniell/fluidlib/daniell_cell.py")
+        cls.ffss = _cli.load_vendored("ssis_test_daniell_ffss", root / "FluidFullSpeedSimulation/fluidlib/daniell_cell.py")
         cls.dra = _cli.load_vendored("ssis_test_daniell_dra", root / "DRAgoWing/dragowing.py")
         cls.md = _cli.load_vendored("ssis_test_daniell_md", root / "DRAgoWing/vendor/markdown/markdown.py")
 

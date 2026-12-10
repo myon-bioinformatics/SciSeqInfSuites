@@ -159,27 +159,17 @@ jobs:
             dragowing.py
             vendor/markdown/markdown.py
             vendor/tools/stdlib_min/plotly_min.py
-      - name: Stage verified FFSS spring provider
+      - name: Stage verified FFSS spring and Daniell providers
         if: matrix.os == 'ubuntu-latest' && matrix.python-version == '3.15'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: myon-bioinformatics/FluidFullSpeedSimulation
-          ref: 73f07d70a2a036f540d98d3e248150157fa52347 # merged FFSS #109
+          ref: 3668bcab4280820535a2015f2700604e600f783b # merged FFSS #108, #109; #108 CI 48454684625
           path: .test-deps/structure/FluidFullSpeedSimulation
           persist-credentials: false
           sparse-checkout-cone-mode: false
           sparse-checkout: |
             fluidlib/spring_launch_verlet.py
-      - name: Stage pinned FFSS Daniell provider
-        if: matrix.os == 'ubuntu-latest' && matrix.python-version == '3.15'
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          repository: myon-bioinformatics/FluidFullSpeedSimulation
-          ref: 68848712aeb613774d56c200bc26f440866c305f # FFSS #108 candidate; merge gated by provider CI
-          path: .test-deps/structure/FFSS-Daniell
-          persist-credentials: false
-          sparse-checkout-cone-mode: false
-          sparse-checkout: |
             fluidlib/daniell_cell.py
       - name: Stage ascii_artist structure provider (main)
         if: matrix.os == 'ubuntu-latest' && matrix.python-version == '3.15'
