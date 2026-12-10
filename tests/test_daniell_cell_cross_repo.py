@@ -4,7 +4,8 @@ from pathlib import Path
 from xml.etree import ElementTree
 
 from ssislib import load_vendored
-from ssislib.daniell_cell_reference import FARADAY_C_PER_MOL, faraday_from_charge, partition_regime, reaction_capacity
+from ssislib.daniell_cell_reference import faraday_from_charge, partition_regime, reaction_capacity
+from ssislib.electrochemistry import FARADAY_C_PER_MOL, ionic_charge_c
 
 _cli = load_vendored("ssis_cli_args", "vendor/cli_args.py")
 _conditions = load_vendored("ssis_pyth_conditions", "vendor/pyth_conditions.py")
@@ -90,6 +91,10 @@ class DaniellCrossRepoTests(unittest.TestCase):
                         # Charge is cumulative external electron amount, not net cell charge.
                         charge = row["external_electrons"] * PACKET_MOL * FARADAY_C_PER_MOL
                         faraday = faraday_from_charge(charge)
+                        self.assertAlmostEqual(ionic_charge_c(row["anode_charge"] * PACKET_MOL / 2, 2)
+                                               if row["anode_charge"] >= 0 else
+                                               ionic_charge_c(-row["anode_charge"] * PACKET_MOL / 2, -2),
+                                               imbalance * PACKET_MOL * FARADAY_C_PER_MOL, delta=1e-12)
                         self.assertAlmostEqual(faraday["cu_deposited_mol"],
                                                facts["cu_deposited"] * PACKET_MOL, delta=1e-15)
                         self.assertAlmostEqual(faraday["zn_dissolved_mol"] + direct * PACKET_MOL,
