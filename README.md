@@ -365,21 +365,26 @@ an explicit ancestry hypothesis, not reconstruction of an ARG from sequences.
 No XML implementation: each local tree can be passed to Ironmate's existing
 profile if it satisfies that profile's separate bounds and token rules.
 
-`simulate_two_locus(labels, effective_size=10, recombination_rate=.05,
-jump_events=jump_events, seed=0)` adds a neutral constant-size two-locus
-coalescent with recombination. SSIS supplies lineage material and merger/split
-rules, FFSS executes competing hazards and event time. The two model intervals
-[0,1), [1,2) represent loci, not base-pair coordinates. Each locus stops at its
-own MRCA, and unshared material may merge; no mutation, gene conversion,
-varying demography, arbitrary crossover map or inference from observed data.
-The rate is a hazard per eligible lineage per generation (not a probability);
-the reference accepts 0..1, up to 2048 events, with explicit exhaustion errors.
-Outputs distinguish simulated evidence, event history and the interval
-ancestry table. The zero-rate path is checked against the existing Kingman
-model; independent two-tree fixtures, negative cases and 64 positive-rate
-seeds are checked with the existing FFSS/ONTO/Ironmate staged providers.
-The projection has a 2-million interval-edge work bound. This first model is
-not a full genome-scale ARG inference or tree-sequence compression engine.
+The single linked-locus simulation API is
+`simulate_linked_loci(labels, effective_size=10, boundaries=[0,4,10,12,30],
+recombination_rates=[.02,.04,.01], jump_events=jump_events, seed=0)`.
+It replaces the former two-locus-only entry point; use boundaries [0,1,2]
+and a one-element rate list for that case. No duplicate implementation.
+The bounded neutral constant-size coalescent handles 2–16 genomic
+intervals with strictly increasing integer coordinates starting at zero.
+Each internal boundary has its own hazard (0..1 per eligible lineage per
+generation, not a probability); eligibility means ancestral material lies
+on both sides, including across a gap. FFSS selects competing event
+channels; SSIS supplies material masks and biological merger/split rules.
+Contiguous inherited intervals share one ancestry edge, without filling gaps.
+Each locus stops at its own MRCA; roots are in input interval order.
+The output distinguishes simulated evidence, crossover locations, event
+history, and the interval ancestry table. Bounds: 2048 events, 8192 edges,
+and two-million interval-edge projection work. Exhaustion raises an error.
+No mutation, gene conversion, changing demography, arbitrary continuous
+crossover map, genome-scale ARG inference or tree-sequence compression.
+Independent material replay and prior two-locus landmarks are checked
+with FFSS/ONTO/Ironmate in the existing staged-provider suite.
 
 PhyloXML is the primary XML exchange format, owned by [Ironmate](https://github.com/myon-bioinformatics/Ironmate/pull/397). Pass the reconstruction result directly to `ironlib.phylo_xml.write_phylogeny(tree)` and read with `read_phylogeny(raw)`. No SSIS XML implementation or runtime import is needed. The existing cross-provider CI tests the complete round trip before querying ONTO; ONTO #86 additionally checks labelled topology under renamed IDs, connectivity and bridges with a swapped-taxon negative control. Generic topology checks are not XSD validation, biological support estimation or proof of ancestry. Newick remains an optional plain-text export.
 

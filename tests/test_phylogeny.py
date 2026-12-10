@@ -14,7 +14,7 @@ from ssislib.alignment import align_records
 from ssislib.ancestral import ancestral_parsimony
 from ssislib.coalescent import kingman_expectations, simulate_kingman
 from ssislib.gene_reconciliation import reconcile_gene_tree
-from ssislib.recombination import local_genealogies, simulate_two_locus
+from ssislib.recombination import local_genealogies, simulate_linked_loci
 from ssislib.phylogeny import distance_matrix, neighbor_joining, site_bootstrap, to_newick, upgma
 
 RECORDS = {"A": "TAAAAAAA", "B": "ATAAAAAA", "C": "AATAGGAA", "D": "AAATGGAA"}
@@ -308,7 +308,7 @@ class ONTOPhylogenyTests(unittest.TestCase):
 
     def test_zero_recombination_matches_kingman(self):
         for seed in range(64):
-            result = simulate_two_locus(list("ABCD"), effective_size=100, recombination_rate=0,
+            result = simulate_linked_loci(list("ABCD"), effective_size=100, boundaries=[0, 1, 2], recombination_rates=[0],
                                         jump_events=self.jump_events, seed=seed)
             expected = self._simulate_kingman(list("ABCD"), effective_size=100, seed=seed)
             self.assertEqual(result["roots"], [expected["tree"]["representation_root"]] * 2)
@@ -324,9 +324,9 @@ class ONTOPhylogenyTests(unittest.TestCase):
 
     def test_two_locus_model_and_bounds(self):
         for seed in range(64):
-            opts = dict(effective_size=10, recombination_rate=.05, jump_events=self.jump_events, seed=seed)
-            result = simulate_two_locus(list("ABC"), **opts)
-            self.assertEqual(result, simulate_two_locus(list("CBA"), **opts))
+            opts = dict(effective_size=10, boundaries=[0, 1, 2], recombination_rates=[.05], jump_events=self.jump_events, seed=seed)
+            result = simulate_linked_loci(list("ABC"), **opts)
+            self.assertEqual(result, simulate_linked_loci(list("CBA"), **opts))
             rows = local_genealogies(result["arg"], graph_factory=self.Graph)["intervals"]
             roots = {locus: row["tree"]["representation_root"] for row in rows
                      for locus in range(row["left"], row["right"])}
@@ -349,14 +349,104 @@ class ONTOPhylogenyTests(unittest.TestCase):
                 self.assertEqual(result["roots"], ["n11", "n13"])
                 self.assertAlmostEqual(rows[0]["tmrca_generations"], 22.10018859445907)
                 self.assertAlmostEqual(rows[1]["tmrca_generations"], 35.57202443457005)
-        for options in ({"recombination_rate": -1}, {"recombination_rate": math.nan},
+        for options in ({"recombination_rates": [-1]}, {"recombination_rates": [math.nan]},
                         {"max_events": 1}, {"max_events": True}):
-            opts = dict(effective_size=10, recombination_rate=.05, jump_events=self.jump_events, seed=0)
+            opts = dict(effective_size=10, boundaries=[0, 1, 2], recombination_rates=[.05], jump_events=self.jump_events, seed=0)
             with self.subTest(options=options), self.assertRaises(ValueError):
-                simulate_two_locus(list("ABC"), **(opts | options))
+                simulate_linked_loci(list("ABC"), **(opts | options))
         with self.assertRaisesRegex(ValueError, "incomplete"):
-            simulate_two_locus(list("ABC"), effective_size=10, recombination_rate=.05,
+            simulate_linked_loci(list("ABC"), effective_size=10, boundaries=[0, 1, 2], recombination_rates=[.05],
                                jump_events=lambda *a, **k: iter(()))
+
+    def test_linked_loci_material_conservation_and_paths(self):
+        cuts = [0, 4, 10, 12, 30]
+        for seed in range(64):
+            result = simulate_linked_loci(list("ABC"), effective_size=10, boundaries=cuts,
+                                          recombination_rates=[.02, .04, .01],
+                                          jump_events=self.jump_events, seed=seed)
+            # Independent set-valued replay of the reported biological events.
+            active = {n: set(range(4)) for n in ("n0", "n1", "n2")}
+            expected = [set() for _ in range(4)]
+            resolved = {}
+            for event in result["events"]:
+                p = event["payload"]
+                if event["event"] == "coalescence":
+                    a, b = p["children"]
+                    parent, = p["parents"]
+                    left, right = active.pop(a), active.pop(b)
+                    for child, material in ((a, left), (b, right)):
+                        for locus in material:
+                            expected[locus].add((child, parent))
+                    active[parent] = left | right
+                else:
+                    self.assertEqual(event["event"], "recombination")
+                    child, = p["children"]
+                    a, b = p["parents"]
+                    split = cuts.index(p["breakpoint"])
+                    material = active.pop(child)
+                    left = {locus for locus in material if locus < split}
+                    right = material - left
+                    self.assertTrue(left and right)
+                    active[a], active[b] = left, right
+                    for parent, loci in ((a, left), (b, right)):
+                        for locus in loci:
+                            expected[locus].add((child, parent))
+                finished = []
+                for locus in range(4):
+                    holders = [node for node, material in active.items() if locus in material]
+                    if locus not in resolved and len(holders) == 1:
+                        resolved[locus] = holders[0]
+                        finished.append(locus)
+                        active = {node: material - {locus} for node, material in active.items()
+                                  if material - {locus}}
+                self.assertEqual(p["resolved_loci"], finished)
+            self.assertEqual(active, {})
+            self.assertEqual(result["roots"], [resolved[i] for i in range(4)])
+            rows = local_genealogies(result["arg"], graph_factory=self.Graph)["intervals"]
+            for locus, (start, end) in enumerate(zip(cuts, cuts[1:])):
+                row, = [row for row in rows if row["left"] <= start < end <= row["right"]]
+                tree = row["tree"]
+                root = tree["representation_root"]
+                self.assertEqual(root, resolved[locus])
+                self.assertEqual({(e["source"], e["target"]) for e in tree["edges"]}, expected[locus])
+                graph = self._graph(tree)
+                weights = {(e["source"], e["predicate"], e["target"]): e["length"] for e in tree["edges"]}
+                paths = self.onto.all_pairs_shortest_paths(graph, predicates=["local_parent"],
+                                                           direction="out", weights=weights)
+                for sample in ("n0", "n1", "n2"):
+                    self.assertAlmostEqual(paths[sample][root], row["tmrca_generations"])
+                if seed == 0:
+                    self._roundtrip(tree)
+            if seed == 0:
+                self.assertEqual(Counter(e["event"] for e in result["events"]),
+                                 {"coalescence": 5, "recombination": 3})
+                self.assertEqual(result["roots"], ["n13", "n13", "n13", "n12"])
+                self.assertEqual(Counter(e["payload"]["breakpoint"] for e in result["events"]
+                                         if e["event"] == "recombination"), {4: 1, 10: 1, 12: 1})
+                self.assertEqual(len(result["arg"]["edges"]), 17)
+                self.assertAlmostEqual(rows[0]["tmrca_generations"], 22.898870376724062)
+                self.assertAlmostEqual(rows[-1]["tmrca_generations"], 19.140462575371043)
+
+    def test_linked_loci_maximum_intervals_zero_rate_and_invalid_map(self):
+        for seed in range(64):
+            result = simulate_linked_loci(list("ABC"), effective_size=10,
+                                          boundaries=list(range(17)), recombination_rates=[0]*15,
+                                          jump_events=self.jump_events, seed=seed)
+            expected = self._simulate_kingman(list("ABC"), effective_size=10, seed=seed)
+            self.assertEqual(result["roots"], [expected["tree"]["representation_root"]]*16)
+            row, = local_genealogies(result["arg"], graph_factory=self.Graph)["intervals"]
+            self.assertEqual((row["left"], row["right"]), (0, 16))
+            self.assertEqual(row["tmrca_generations"], expected["tmrca_generations"])
+            self.assertEqual({(e["source"], e["target"], e["length"]) for e in row["tree"]["edges"]},
+                             {(e["source"], e["target"], e["length"]) for e in expected["tree"]["edges"]})
+        for cuts, rates in (([1, 2, 3], [.1]), ([0, 1, 1], [.1]), ([0, 1, 2], []),
+                            ([0, 1, 2], [True]), ([0, 1, 2], [math.nan]),
+                            ([0, 1, 2], [1.1]), ([0, 1, True], [.1]),
+                            (list(range(18)), [0]*16), ([0, 1, 10**9+1], [.1]),
+                            (None, [.1]), ([0, 1, 2], None)):
+            with self.subTest(cuts=cuts, rates=rates), self.assertRaises(ValueError):
+                simulate_linked_loci(list("ABC"), effective_size=10, boundaries=cuts,
+                                     recombination_rates=rates, jump_events=self.jump_events)
 
     def test_kingman_genealogy_xml_and_onto_paths(self):
         result = self._simulate_kingman(list("ABCD"), effective_size=100, seed=17)
