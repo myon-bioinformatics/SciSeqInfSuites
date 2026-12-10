@@ -8,6 +8,7 @@ from collections import Counter
 from collections.abc import Mapping
 from itertools import combinations, compress
 import math
+import random
 import re
 
 from ssislib.alignment import align_records
@@ -122,34 +123,44 @@ def distance_matrix(records, *, aligned, alphabet="dna", gap_policy="exclude",
     return document
 
 
-def population_diversity(records, *, alphabet="dna"):
-    """One phased haploid sample per record; complete-case aligned nucleotide sites.
-
-    Descriptive diversity and Tajima's D, not a test of selection by itself.
-    Excluded columns are shared across all samples; no imputation or phasing.
-    """
+def _canonical_alignment(records, alphabet):
     if alphabet not in ("dna", "rna"):
-        raise ValueError("population diversity requires DNA or RNA")
+        raise ValueError("complete canonical alignment requires DNA or RNA")
     rows = _alignment_rows(records, aligned=True, alphabet=alphabet)
     n = len(rows)
     width = len(next(iter(rows.values())))
     if not width or any(len(seq) != width for seq in rows.values()):
         raise ValueError("expected nonempty equal-length aligned samples")
     if n * width > MAX_PAIR_COLUMNS:
-        raise ValueError("population alignment exceeds 8 million symbols")
+        raise ValueError("alignment exceeds 8 million symbols")
     canonical, _ = _alphabet_tables(alphabet)
     for label, sequence in rows.items():
         _validate(sequence, alphabet, label)
-    mask = bytearray()
+    return rows, width, canonical
+
+
+def _complete_columns(rows, canonical):
+    for position, column in enumerate(zip(*rows.values(), strict=True)):
+        if set(column) <= canonical:
+            yield position, column
+
+
+def population_diversity(records, *, alphabet="dna"):
+    """One phased haploid sample per record; complete-case aligned nucleotide sites.
+
+    Descriptive diversity and Tajima's D, not a test of selection by itself.
+    Excluded columns are shared across all samples; no imputation or phasing.
+    """
+    rows, width, canonical = _canonical_alignment(records, alphabet)
+    n = len(rows)
+    mask = bytearray(width)
     segregating = mismatch_pairs = 0
     pairs = n * (n - 1) // 2
-    for column in zip(*rows.values(), strict=True):
+    for position, column in _complete_columns(rows, canonical):
         counts = Counter(column)
-        include = counts.keys() <= canonical
-        mask.append(include)
-        if include:
-            segregating += len(counts) > 1
-            mismatch_pairs += pairs - sum(k * (k - 1) // 2 for k in counts.values())
+        mask[position] = 1
+        segregating += len(counts) > 1
+        mismatch_pairs += pairs - sum(k * (k - 1) // 2 for k in counts.values())
     sites = sum(mask)
     if not sites:
         raise ValueError("no complete canonical alignment columns")
@@ -300,3 +311,99 @@ def to_newick(tree):
         return "(" + ",".join(f"{render(child)}:{length!r}" for child, length in children[node]) + ")"
 
     return render(tree["representation_root"]) + ";"
+
+
+def four_gamete_test(records, *, alphabet="dna"):
+    """Four-gamete incompatibilities among complete biallelic aligned sites.
+
+    Each row is one phased haploid sample. Ignore missing and multiallelic
+    columns rather than inventing alleles. Four observed gametes reject a
+    nonrecombining infinite-sites model; recurrent mutation is an alternative.
+    No breakpoint, recombination event count, or biological ancestry is inferred.
+    """
+    rows, width, canonical = _canonical_alignment(records, alphabet)
+    if len(rows) < 4:
+        raise ValueError("four-gamete detection requires at least four samples")
+    complete = multiallelic = 0
+    sites = []
+    for position, column in _complete_columns(rows, canonical):
+        complete += 1
+        alleles = sorted(set(column))
+        if len(alleles) > 2:
+            multiallelic += 1
+        elif len(alleles) == 2:
+            mask = sum(1 << i for i, base in enumerate(column) if base == alleles[0])
+            sites.append((position + 1, alleles, mask))
+            if len(sites) * (len(sites) - 1) // 2 > 250_000:
+                raise ValueError("four-gamete site-pair budget exceeded")
+    if not complete:
+        raise ValueError("no complete canonical alignment columns")
+    all_samples = (1 << len(rows)) - 1
+    incompatible = []
+    for (i, a, left), (j, b, right) in combinations(sites, 2):
+        not_left, not_right = all_samples ^ left, all_samples ^ right
+        if left & right and left & not_right and not_left & right and not_left & not_right:
+            incompatible.append({"positions": [i, j], "alleles": [a, b]})
+    return {"schema": "four-gamete-test/1", "evidence": "observed-site-incompatibility",
+            "alphabet": alphabet, "coordinate_convention": "1-based-inclusive-alignment",
+            "sample_count": len(rows), "aligned_sites": width, "complete_sites": complete,
+            "missing_sites": width - complete, "multiallelic_sites": multiallelic,
+            "biallelic_sites": len(sites), "tested_pairs": len(sites) * (len(sites) - 1) // 2,
+            "incompatible_pairs": incompatible}
+
+
+def site_bootstrap(records, *, graph_factory, tree_partitions, method="upgma",
+                   replicates=100, seed=0, alphabet="dna"):
+    """Nonparametric complete-case alignment-column bootstrap using p-distance.
+
+    Pass ONTO's Graph and tree_partitions. Resample the same column indices
+    for every leaf, with replacement, and reconstruct each replicate with the
+    existing method. Report support for reference clades (UPGMA) or unrooted
+    splits (NJ), never rooted NJ clades. Deterministic reconstruction ties
+    can inflate support; support is not a posterior probability or proof.
+    """
+    if type(replicates) is not int or not 1 <= replicates <= 1000 or type(seed) is not int:
+        raise ValueError("replicates must be 1..1000 and seed an integer")
+    methods = {"upgma": upgma, "neighbor-joining": neighbor_joining}
+    if method not in methods:
+        raise ValueError("unknown reconstruction method")
+    rows, width, canonical = _canonical_alignment(records, alphabet)
+    positions = [p for p, _ in _complete_columns(rows, canonical)]
+    n, sites = len(rows), len(positions)
+    if not sites:
+        raise ValueError("no complete canonical alignment columns")
+    if ((replicates + 1) * sites * n * (n + 1) // 2 > MAX_PAIR_COLUMNS
+            or (replicates + 1) * n**3 > MAX_PAIR_COLUMNS):
+        raise ValueError("bootstrap comparison or tree reconstruction budget exceeded")
+
+    def infer(indices):
+        sampled = {label: "".join(sequence[i] for i in indices) for label, sequence in rows.items()}
+        tree = methods[method](distance_matrix(sampled, aligned=True, alphabet=alphabet))
+        graph = graph_factory()
+        ids = {node["id"]: ("leaf:" + node["label"] if node["label"] is not None
+                             else "internal:" + node["id"]) for node in tree["nodes"]}
+        for node in tree["nodes"]:
+            graph.add(ids[node["id"]], node["type"])
+        for edge in tree["edges"]:
+            graph.link(ids[edge["source"]], edge["predicate"], ids[edge["target"]])
+        root = ids[tree["representation_root"]] if tree["rooted"] else None
+        result = tree_partitions(graph, root=root)
+        if result["rooted"] != tree["rooted"] or result["leaves"] != ["leaf:" + label for label in rows]:
+            raise ValueError("partition provider returned a different tree leaf set or rootedness")
+        parts = {tuple(leaf.removeprefix("leaf:") for leaf in part) for part in result["partitions"]}
+        return tree, parts
+
+    reference, expected = infer(positions)
+    rng = random.Random(seed)
+    counts = Counter()
+    for _ in range(replicates):
+        _, partitions = infer([positions[rng.randrange(sites)] for _ in positions])
+        counts.update(expected & partitions)
+    return {"schema": "site-bootstrap/1", "evidence": "resampling-support",
+            "method": method, "metric": "literal-p-distance", "alphabet": alphabet,
+            "seed": seed, "replicates": replicates, "aligned_sites": width,
+            "resampled_sites": sites, "excluded_sites": width - sites,
+            "reference_tree": reference,
+            "support": [{"partition": list(part), "replicates_present": counts[part],
+                         "fraction": counts[part] / replicates}
+                        for part in sorted(expected, key=lambda part: (len(part), part))]}
