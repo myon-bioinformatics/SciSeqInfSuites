@@ -524,6 +524,72 @@ def _one_sided_magnitudes(bins):
     return magnitudes
 
 
+_MAX_WAVELET_LENGTH = 1_048_576
+
+
+def _integer_wavelet_values(values):
+    """Copy bounded integer input without converting it to floating point."""
+    from itertools import islice
+
+    if isinstance(values, (str, bytes, bytearray)):
+        raise ValueError("wavelet values must be an iterable of integers")
+    try:
+        data = list(islice(values, _MAX_WAVELET_LENGTH + 1))
+    except TypeError as exc:
+        raise ValueError("wavelet values must be an iterable of integers") from exc
+    if len(data) > _MAX_WAVELET_LENGTH or any(type(x) is not int for x in data):
+        raise ValueError("expected at most 1048576 integers, excluding bool")
+    return data
+
+
+def integer_haar(values):
+    """Full reversible 1-D integer Haar lifting transform, finest pairs first.
+
+    For a pair (a, b), detail = b - a and low = a + detail // 2.
+    Carry an unpaired final value unchanged into the next low band.
+    Return the coarsest low followed by detail bands from coarse to fine.
+    Length alone determines the layout; empty and singleton inputs are identities.
+    Python integers are exact, and coefficients may need more bits than input.
+    No padding, quantization, entropy coding or storage policy is performed.
+    """
+    data = _integer_wavelet_values(values)
+    width = len(data)
+    while width > 1:
+        low, detail = [], []
+        for i in range(0, width - 1, 2):
+            a, b = data[i], data[i + 1]
+            d = b - a
+            low.append(a + d // 2)
+            detail.append(d)
+        if width % 2:
+            low.append(data[width - 1])
+        data[:width] = low + detail
+        width = len(low)
+    return data
+
+
+def inverse_integer_haar(coefficients):
+    """Restore exactly the original integer sequence from integer_haar's layout."""
+    data = _integer_wavelet_values(coefficients)
+    widths = []
+    width = len(data)
+    while width > 1:
+        widths.append(width)
+        width = (width + 1) // 2
+    for width in reversed(widths):
+        half = width // 2
+        low_width = width - half
+        restored = []
+        for i in range(half):
+            d = data[low_width + i]
+            a = data[i] - d // 2
+            restored.extend((a, a + d))
+        if width % 2:
+            restored.append(data[low_width - 1])
+        data[:width] = restored
+    return data
+
+
 def fft(values):
     """Forward DFT via radix-2 Cooley–Tukey.
 

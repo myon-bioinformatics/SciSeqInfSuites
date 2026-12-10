@@ -4,6 +4,7 @@
 """
 from __future__ import annotations
 
+import itertools
 import json, math, random, sys, unittest
 from pathlib import Path
 
@@ -698,6 +699,121 @@ class CochlearModelTests(unittest.TestCase):
             signal.cochlear_bands(rate=8000, low_hz=500.0, high_hz=400.0)
         with self.assertRaises(ValueError):
             signal.cochlear_response([[0.0] * 100], rate=8000, compression=0.0)
+
+
+class IntegerWaveletTests(unittest.TestCase):
+    def test_integer_haar_layout_and_inverse(self):
+        for values, expected in (([], []), ([9], [9]), ([100, 101]*4, [100, 0, 0, 0, 1, 1, 1, 1]),
+                                 ([1, 2, 3], [2, 2, 1]), ([-3, 0], [-2, 3]),
+                                 ([0, 1, 2, 3, 4], [2, 3, 2, 1, 1])):
+            with self.subTest(values=values):
+                self.assertEqual(signal.integer_haar(iter(values)), expected)
+                self.assertEqual(signal.inverse_integer_haar(expected), values)
+        values = [-(1 << 63), (1 << 63) - 1, 1 << 100, -(1 << 100)]
+        self.assertEqual(signal.inverse_integer_haar(signal.integer_haar(values)), values)
+
+    def test_integer_haar_independent_exhaustive_oracle(self):
+        def oracle(values):
+            if len(values) < 2:
+                return list(values)
+            pairs = list(zip(values[::2], values[1::2]))
+            averages = [(a + b) // 2 for a, b in pairs]
+            if len(values) % 2:
+                averages.append(values[-1])
+            return oracle(averages) + [b - a for a, b in pairs]
+
+        for n in range(8):
+            for values in itertools.product((-2, 0, 3), repeat=n):
+                coefficients = signal.integer_haar(values)
+                self.assertEqual(coefficients, oracle(values))
+                self.assertEqual(signal.inverse_integer_haar(coefficients), list(values))
+
+    def test_integer_haar_generated_and_invalid(self):
+        rng = random.Random(713)
+        for n in (2, 3, 7, 16, 31, 63, 64, 65, 127, 128, 129, 1023, 1024, 1025):
+            values = [rng.randrange(-(1 << 63), 1 << 63) for _ in range(n)]
+            saved = values[:]
+            coeff = signal.integer_haar(values)
+            saved_coeff = coeff[:]
+            self.assertEqual(len(coeff), n)
+            self.assertEqual(signal.inverse_integer_haar(coeff), saved)
+            self.assertEqual(values, saved)
+            self.assertEqual(coeff, saved_coeff)
+            self.assertEqual(signal.integer_haar(signal.inverse_integer_haar(values)), saved)
+        for func in (signal.integer_haar, signal.inverse_integer_haar):
+            for invalid in (None, 3, "123", b"123", bytearray(b"1"), [True], [1.0], [float("nan")], ["1"]):
+                with self.subTest(func=func.__name__, invalid=invalid), self.assertRaises(ValueError):
+                    func(invalid)
+            with self.assertRaises(ValueError):
+                func(itertools.repeat(0))
+
+    def test_integer_haar_with_existing_storage_providers(self):
+        import importlib
+        import os
+        from hashlib import sha256
+
+        staged = os.environ.get("SSIS_STRUCTURE_PROVIDER_ROOT")
+        if not staged:
+            self.skipTest("sibling providers not staged")
+        root = Path(staged).resolve(strict=True)
+        talk_root = (root / "TalkCompress").resolve(strict=True)
+        ccc_root = (root / "CaChereCyCle").resolve(strict=True)
+        sys.path[:0] = [str(talk_root), str(ccc_root)]
+        try:
+            talk = importlib.import_module("talkcompress")
+            codec = importlib.import_module("RulePeerCodec.numeric_rows")
+            ccc = importlib.import_module("cacherecycle")
+        finally:
+            del sys.path[:2]
+        for module, checkout in ((talk, talk_root), (codec, talk_root), (ccc, ccc_root)):
+            self.assertTrue(Path(module.__file__).resolve().is_relative_to(checkout))
+
+        rng = random.Random(827)
+        cases = {
+            "constant": [1000]*1025,
+            "smooth": [1000+i//8 for i in range(1025)],
+            "periodic": [1000 + (i % 16) for i in range(1025)],
+            "steps": [1000 if i < 512 else -1000 for i in range(1025)],
+            "noise": [rng.randrange(-32768, 32768) for _ in range(1025)],
+        }
+        report = {}
+        for name, values in cases.items():
+            original = talk.pack_integer_rows(([x] for x in values), columns=1)
+            candidates = {}
+            for method, coefficients in (("identity", values), ("integer-haar/1", signal.integer_haar(values))):
+                packet = talk.pack_integer_rows(([x] for x in coefficients), columns=1)
+                width, rows = talk.unpack_integer_rows(packet)
+                self.assertEqual(width, 1)
+                restored = [row[0] for row in rows]
+                if method != "identity":
+                    restored = signal.inverse_integer_haar(restored)
+                self.assertEqual(restored, values)
+                self.assertEqual(talk.pack_integer_rows(([x] for x in restored), columns=1), original)
+                receipt = json.dumps({"schema": "ssis-wavelet-storage-comparison/1",
+                                      "method": method, "length": len(values),
+                                      "source_sha256": sha256(original).hexdigest(),
+                                      "packet_sha256": sha256(packet).hexdigest()},
+                                     sort_keys=True, separators=(",", ":")).encode("utf-8")
+                measured = ccc.measure_binary_cache({"coefficients": packet}, receipt=receipt)
+                self.assertEqual(measured["logical_bytes"], len(packet) + len(receipt))
+                self.assertEqual(measured["total_bytes"], measured["ccz_bytes"] + len(receipt))
+                candidates[method] = {"packet_bytes": len(packet), "ccz_bytes": measured["ccz_bytes"],
+                                      "receipt_bytes": measured["receipt_bytes"],
+                                      "total_bytes": measured["total_bytes"]}
+            # Measure rather than assuming that a transform always wins.
+            report[name] = {"candidates": candidates,
+                            "preferred": min(candidates, key=lambda k: candidates[k]["total_bytes"])}
+        # A wider-than-int64 detail is valid in the transform, but cannot be
+        # silently truncated into the existing signed integer packet.
+        extreme = [-(1 << 63), (1 << 63) - 1]
+        coefficients = signal.integer_haar(extreme)
+        self.assertEqual(signal.inverse_integer_haar(coefficients), extreme)
+        with self.assertRaises(ValueError):
+            talk.pack_integer_rows(([x] for x in coefficients), columns=1)
+        self.assertEqual(talk.unpack_integer_rows(
+            talk.pack_integer_rows(([x] for x in extreme), columns=1)), (1, [[x] for x in extreme]))
+        print(json.dumps({"schema": "ssis-wavelet-storage-experiment/1", "cases": report},
+                         sort_keys=True, allow_nan=False))
 
 
 if __name__ == "__main__":
