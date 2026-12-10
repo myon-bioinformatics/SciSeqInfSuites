@@ -197,6 +197,102 @@ identity/local divergence and an ASCII aligned diff while preserving the same
 gap and ambiguity policies. Details and scientific boundaries:
 [docs/comparison.md](docs/comparison.md).
 
+## Distance-based phylogeny (stdlib)
+
+```python
+from ssislib.phylogeny import distance_matrix, upgma, neighbor_joining, to_newick
+
+records = {"A": "TAAAAAAA", "B": "ATAAAAAA", "C": "AATAGGAA", "D": "AAATGGAA"}
+matrix = distance_matrix(records, aligned=True, alphabet="dna")
+rooted = upgma(matrix)
+unrooted = neighbor_joining(matrix)
+print(to_newick(rooted))    # ((A:0.125,B:0.125):0.125,(C:0.125,D:0.125):0.125);
+print(to_newick(unrooted))  # (C:0.125,D:0.125,(A:0.125,B:0.125):0.25);
+```
+
+Choose `aligned=True` for supplied columns, or `aligned=False` for one
+estimated nucleotide multiple alignment via `align_records()`. Distances
+use the exact mismatch/compared counts from `compare_aligned()`, not
+rounded percentages or compatible-symbol scores. The result records aligned
+rows, pairwise compared counts, gap/ambiguity policies and alignment source.
+Zero comparable columns are rejected; pairwise exclusion may produce
+nonmetric distances. Limits: 2–256 taxa, up to 8 million pairwise comparison
+columns including diagonal checks. Reconstruction accepts symmetric finite
+p-distances in [0,1] or finite corrected distances up to log(3 × 8 million),
+consistent with the site-count bound, and has cubic time / quadratic working space.
+
+UPGMA assumes an ultrametric model (equal root-to-tip distances). NJ does not
+imply a root; its representation root exists only for serialization and
+its edges have the distinct predicate `inferred_branch`. NJ can retain
+negative inferred branch lengths; the result reports their count. The
+`rooted` metadata is authoritative; plain Newick alone does not establish
+rootedness. Default branch lengths are in p-distance units; corrected model
+branches are in expected substitutions/site. Neither is a calendar age. Ties are deterministic for a fixed
+matrix label order (distance_matrix sorts the labels). No biological
+ancestor, ancestral sequence, homology, or confidence is established.
+
+The specialized sequence models are selected with `model="jukes-cantor-69"`
+(JC69, equal base frequencies/rates) or `model="kimura-2-parameter"` (K80,
+equal base frequencies with separate transition and transversion rates).
+Both require DNA/RNA and pairwise deletion of gaps and ambiguous symbols.
+K80 reuses `nucleotide_pairwise()`; JC69 reuses `compare_aligned()`.
+Saturated or uncomparable pairs raise rather than returning a fictitious
+finite value. The observed p-distance matrix remains separately available as
+`observed_p_distances`; the tree carries the model name in its method
+(e.g. `upgma:jukes-cantor-69`) and the branch unit `substitutions/site`
+through Ironmate without another XML mapping.
+
+`population_diversity(records, alphabet="dna")` treats each record as one
+phased haploid sample from a single population. It uses the same complete
+canonical alignment columns across all samples and reports segregating sites,
+mean pairwise differences, nucleotide diversity π per site, Watterson's θ
+per site, Tajima's D, haplotype groups and unbiased haplotype diversity.
+Undefined D (fewer than four samples, no segregating sites or zero variance)
+is null. These are sample statistics; a neutral-model interpretation requires
+additional assumptions (e.g. population history and mutation model), not
+proof of selection, ancestry, or phasing. No imputation.
+
+The existing CI stages [ONTO #87](https://github.com/myon-bioinformatics/ONTO/pull/87)
+with its canonical Graph and dependency_order from `onto.py`, common_ancestors and
+all_pairs_shortest_paths. The independent synthetic lineage fixture is
+kept separate from the inferred tree; NJ is checked as an undirected
+branch graph, never rooted for ancestor queries. Distance reconstruction and population
+statistics have no ONTO runtime import.
+
+For ancestral nucleotide states on an explicitly rooted ONTO graph, use:
+
+```python
+from onto import Graph, dependency_order
+from ssislib.ancestral import ancestral_parsimony
+# graph uses the selected child -> parent predicate; leaf_records keys are leaf IDs.
+# graph and leaf_records must describe the caller's explicit rooted hypothesis.
+result = ancestral_parsimony(graph, leaf_records, root=root_id, predicate="inferred_parent",
+                            dependency_order=dependency_order)
+```
+
+The caller supplies the canonical ONTO graph and ordering operation; SSIS
+does not implement a second graph traversal or cycle detector. Equal-cost
+Sankoff parsimony returns per-site minimum changes and the set of states
+that occurs in at least one globally optimal reconstruction at each internal
+node. IUPAC ambiguity is a constraint; gaps and fully ambiguous symbols are
+unknown (no inferred indel event). DNA/RNA only; no branch length or likelihood
+model, dating, confidence, or single arbitrary ancestor sequence. Sitewise
+sets are not a claim that every combination of states is jointly optimal.
+The computation is bounded to 8 million node-site-state-pair evaluations;
+unrooted NJ's serialization edges are refused. CI checks the four-sequence
+fixture against exhaustive enumeration and rejects cycles/missing/duplicate parents.
+
+PhyloXML is the primary XML exchange format, owned by [Ironmate](https://github.com/myon-bioinformatics/Ironmate/pull/397). Pass the reconstruction result directly to `ironlib.phylo_xml.write_phylogeny(tree)` and read with `read_phylogeny(raw)`. No SSIS XML implementation or runtime import is needed. The existing cross-provider CI tests the complete round trip before querying ONTO; ONTO #86 additionally checks labelled topology under renamed IDs, connectivity and bridges with a swapped-taxon negative control. Generic topology checks are not XSD validation, biological support estimation or proof of ancestry. Newick remains an optional plain-text export.
+
+```sh
+python -S -m unittest discover -s tests -p test_phylogeny.py -v
+python -S -m unittest discover -s tests -p test_genealogy_models.py -v
+```
+
+With the existing SSIS_STRUCTURE_PROVIDER_ROOT pointing to the staged
+provider parent directory, the same suite checks the ONTO and Ironmate checkouts; offline
+runs without the variable skip only the cross-provider tests.
+
 ## SEARCH_SEQUENCE_IMAGE
 ![SciSeqInfSuites search illustration](docs/images/ssis-search.jpg)
 

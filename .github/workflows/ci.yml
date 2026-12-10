@@ -220,6 +220,32 @@ jobs:
           sparse-checkout-cone-mode: false
           sparse-checkout: |
             cacherecycle.py
+      - name: Stage verified ONTO ancestry provider
+        if: matrix.os == 'ubuntu-latest' && matrix.python-version == '3.15'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: myon-bioinformatics/ONTO
+          ref: 274093cfb8b41735f99215bf20ee9db18057277b # ONTO #87 accepted main; canonical Graph in onto.py
+          path: .test-deps/structure/ONTO
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            ontolib/__init__.py
+            onto.py
+            ontolib/graph_algorithms.py
+      - name: Stage verified Ironmate phyloXML provider
+        if: matrix.os == 'ubuntu-latest' && matrix.python-version == '3.15'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: myon-bioinformatics/Ironmate
+          ref: 9289381421c6c4fe58bf51db8985d522137091fc # merged Ironmate #397
+          path: .test-deps/structure/Ironmate
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            ironlib/__init__.py
+            ironlib/xml_structure.py
+            ironlib/phylo_xml.py
       - name: Record native pytest outcomes and JUnit
         id: native-pytest
         env:

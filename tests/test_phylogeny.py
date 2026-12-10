@@ -1,0 +1,342 @@
+"""Independent distance/branch landmarks and actual staged ONTO verification."""
+import importlib
+import itertools
+import json
+import os
+from pathlib import Path
+import sys
+import unittest
+
+from ssislib.alignment import align_records
+from ssislib.ancestral import ancestral_parsimony
+from ssislib.phylogeny import distance_matrix, neighbor_joining, to_newick, upgma
+
+RECORDS = {"A": "TAAAAAAA", "B": "ATAAAAAA", "C": "AATAGGAA", "D": "AAATGGAA"}
+EXPECTED = [
+    [0, .25, .5, .5],
+    [.25, 0, .5, .5],
+    [.5, .5, 0, .25],
+    [.5, .5, .25, 0],
+]
+
+
+class PhylogenyTests(unittest.TestCase):
+    def test_independent_aligned_and_raw_landmarks(self):
+        for aligned in (True, False):
+            with self.subTest(aligned=aligned):
+                result = distance_matrix(RECORDS, aligned=aligned)
+                self.assertEqual(result["labels"], list(RECORDS))
+                self.assertEqual(result["aligned_records"], RECORDS)
+                self.assertEqual(result["distances"], EXPECTED)
+                self.assertEqual(result["compared_positions"], [[8] * 4 for _ in range(4)])
+                self.assertEqual(result["alignment"], "provided" if aligned else "estimated")
+                self.assertEqual(result["evidence"], "aligned-comparison")
+                for i, a in enumerate(RECORDS.values()):
+                    for j, b in enumerate(RECORDS.values()):
+                        self.assertEqual(sum(x != y for x, y in zip(a, b, strict=True)) / 8,
+                                         result["distances"][i][j])
+
+    def test_upgma_and_nj_landmarks_and_ties(self):
+        for order in itertools.permutations(RECORDS.items()):
+            matrix = distance_matrix(order, aligned=True)
+            for reconstruct, rooted, newick in (
+                (upgma, True, "((A:0.125,B:0.125):0.125,(C:0.125,D:0.125):0.125);"),
+                (neighbor_joining, False, "(C:0.125,D:0.125,(A:0.125,B:0.125):0.25);"),
+            ):
+                tree = reconstruct(matrix)
+                self.assertIs(tree["rooted"], rooted)
+                self.assertEqual(tree["evidence"], "inferred")
+                self.assertEqual(tree["negative_branch_lengths"], 0)
+                self.assertEqual(to_newick(tree), newick)
+                self.assertEqual(len(tree["edges"]), 6 if rooted else 5)
+                self.assertEqual(len(tree["nodes"]), len(tree["edges"]) + 1)
+                self.assertEqual({edge["predicate"] for edge in tree["edges"]},
+                                 {"inferred_parent" if rooted else "inferred_branch"})
+                json.dumps(tree, allow_nan=False)
+
+    def test_unequal_cluster_sizes_use_weighted_average(self):
+        matrix = {"labels": list("ABCD"), "distances": [
+            [0, .1, .3, .8], [.1, 0, .3, .8], [.3, .3, 0, .5], [.8, .8, .5, 0]]}
+        tree = upgma(matrix)
+        lengths = {(edge["source"], edge["target"]): edge["length"] for edge in tree["edges"]}
+        # (A,B) height=.05; ((A,B),C) height=.15; final height=(.8+.8+.5)/6=.35.
+        self.assertAlmostEqual(lengths["n0", "n4"], .05)
+        self.assertAlmostEqual(lengths["n4", "n5"], .1)
+        self.assertAlmostEqual(lengths["n5", "n6"], .2)
+        self.assertAlmostEqual(lengths["n3", "n6"], .35)
+
+    def test_nj_preserves_negative_limbs_and_two_taxa(self):
+        tree = neighbor_joining({"labels": list("ABC"),
+                                "distances": [[0, .1, .1], [.1, 0, .5], [.1, .5, 0]]})
+        self.assertFalse(tree["rooted"])
+        self.assertEqual(tree["negative_branch_lengths"], 1)
+        self.assertAlmostEqual(tree["edges"][0]["length"], -.15)
+        self.assertAlmostEqual(tree["edges"][1]["length"], .25)
+        self.assertAlmostEqual(tree["edges"][2]["length"], .25)
+        matrix = distance_matrix({"A": "AA", "B": "AT"}, aligned=True)
+        for method in (upgma, neighbor_joining):
+            self.assertEqual(to_newick(method(matrix)), "(A:0.25,B:0.25);")
+
+    def test_gap_ambiguity_and_real_alignment(self):
+        rows = {"A": "AC-G", "B": "ATCG"}
+        excluded = distance_matrix(rows, aligned=True)
+        self.assertAlmostEqual(excluded["distances"][0][1], 1 / 3)
+        self.assertEqual(excluded["compared_positions"][0][1], 3)
+        self.assertEqual(distance_matrix(rows, aligned=True, gap_policy="mismatch")["distances"][0][1], .5)
+        for policy, expected in (("exclude", 0), ("strict", .5), ("compatible", .5)):
+            self.assertEqual(distance_matrix({"A": "AN", "B": "AT"}, aligned=True,
+                                             ambiguity_policy=policy)["distances"][0][1], expected)
+        raw = {"A": "ACGT", "B": "ACGGT"}
+        result = distance_matrix(raw, aligned=False)
+        self.assertEqual(result["aligned_records"], align_records(raw.items()))
+        self.assertIn("-", result["aligned_records"]["A"])
+        self.assertEqual(result["distances"][0][1], 0)
+
+    def test_invalid_inputs(self):
+        for rows in ([], [("A", "AT")], [("A", "AT"), ("A", "AT")],
+                     [("A", "A-"), ("B", "-C")], [("A", "AT"), ("B", "N")],
+                     [("A", "AT"), ("B", "AZ")], [("", "AA"), ("B", "AA")],
+                     [("A", "AA"), ("B", "NN")], [("A", "AA"), ("B", 1)]):
+            with self.subTest(rows=rows), self.assertRaises(ValueError):
+                distance_matrix(rows, aligned=True)
+        with self.assertRaises(ValueError):
+            distance_matrix(RECORDS, aligned=1)
+        with self.assertRaises(ValueError):
+            distance_matrix({"A": "AC", "B": "AC"}, aligned=False, alphabet="protein")
+        for rows in ([[0, .1], [.2, 0]], [[1, .1], [.1, 0]], [[0]],
+                     [[0, float("nan")], [float("nan"), 0]],
+                     [[0, float("inf")], [float("inf"), 0]],
+                     [[0, -.1], [-.1, 0]], [[0, True], [True, 0]]):
+            for method in (upgma, neighbor_joining):
+                with self.subTest(rows=rows, method=method), self.assertRaises(ValueError):
+                    method({"labels": ["A", "B"], "distances": rows})
+
+    def test_newick_quoting_and_zero_distance(self):
+        matrix = distance_matrix({"A_B": "AA", "O'Neil (x)": "AA"}, aligned=True)
+        for method in (upgma, neighbor_joining):
+            self.assertEqual(to_newick(method(matrix)), "('A_B':0.0,'O''Neil (x)':0.0);")
+
+
+class ONTOPhylogenyTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        root = os.environ.get("SSIS_STRUCTURE_PROVIDER_ROOT")
+        if not root:
+            raise unittest.SkipTest("sibling providers not staged")
+        checkout = (Path(root) / "ONTO").resolve(strict=True)
+        from ssislib import load_vendored
+        cli = load_vendored("ssis_phylogeny_cli_args", "vendor/cli_args.py")
+        result = cli.run_command(cli.Command(["git", "-C", str(checkout), "rev-parse", "HEAD"]),
+                                 check=True, timeout=10, max_output_bytes=4096)
+        print(f"ONTO {result.stdout.strip()}")
+        sys.path.insert(0, str(checkout))
+        try:
+            typed = importlib.import_module("onto")
+            algorithms = importlib.import_module("ontolib.graph_algorithms")
+        finally:
+            sys.path.pop(0)
+        for module in (typed, algorithms):
+            if not Path(module.__file__).resolve().is_relative_to(checkout):
+                raise ValueError("ONTO must be imported from the explicitly staged checkout")
+        cls.onto = algorithms
+        cls.Graph = typed.Graph
+        cls.dependency_order = staticmethod(typed.dependency_order)
+        ironmate = (Path(root) / "Ironmate").resolve(strict=True)
+        sys.path.insert(0, str(ironmate))
+        try:
+            phylo_xml = importlib.import_module("ironlib.phylo_xml")
+            xml_structure = importlib.import_module("ironlib.xml_structure")
+        finally:
+            sys.path.pop(0)
+        for module in (phylo_xml, xml_structure):
+            if not Path(module.__file__).resolve().is_relative_to(ironmate):
+                raise ValueError("Ironmate must be imported from the explicitly staged checkout")
+        cls.iron = phylo_xml
+
+    def _roundtrip(self, tree):
+        raw = self.iron.write_phylogeny(tree)
+        restored = self.iron.read_phylogeny(raw)
+        self.assertEqual(restored, dict(
+            tree, nodes=sorted(tree["nodes"], key=lambda n: n["id"]),
+            edges=sorted(tree["edges"], key=lambda e: (e["source"], e["target"]))))
+        self.assertEqual(self.iron.write_phylogeny(restored), raw)
+        return restored
+
+    def test_phyloxml_roundtrip_preserves_reconstruction(self):
+        matrix = distance_matrix(RECORDS, aligned=True)
+        self.assertEqual(matrix["distances"], EXPECTED)
+        for reconstruct in (upgma, neighbor_joining):
+            for model in ("literal-p-distance", "jukes-cantor-69", "kimura-2-parameter"):
+                with self.subTest(method=reconstruct.__name__, model=model):
+                    self._roundtrip(reconstruct(distance_matrix(RECORDS, aligned=True, model=model)))
+        negative = neighbor_joining({"labels": list("ABC"),
+                                     "distances": [[0, .1, .1], [.1, 0, .5], [.1, .5, 0]]})
+        self.assertEqual(self._roundtrip(negative)["negative_branch_lengths"], 1)
+
+    def _graph(self, tree):
+        graph = self.Graph()
+        for node in tree["nodes"]:
+            graph.add(node["id"], node["type"], label=node["label"])
+        for edge in tree["edges"]:
+            graph.link(edge["source"], edge["predicate"], edge["target"])
+        graph.validate()
+        return graph
+
+    def test_xml_roundtrip_graph_topology_and_negative_control(self):
+        """Compare labelled topology independently of record order and generated IDs."""
+        matrix = distance_matrix(RECORDS, aligned=True)
+        for reconstruct in (upgma, neighbor_joining):
+            with self.subTest(method=reconstruct.__name__):
+                tree = reconstruct(matrix)
+                restored = self._roundtrip(tree)
+
+                def projection(record, *, rename=False, changed=False):
+                    graph = self.Graph()
+                    ids = {n["id"]: ("renamed:" + n["id"] if rename else n["id"])
+                           for n in record["nodes"]}
+                    for node in reversed(record["nodes"]) if rename else record["nodes"]:
+                        # ONTO matches node types, not arbitrary attributes. Encode
+                        # the observed leaf label in the test-only projection so
+                        # an incorrect taxon swap cannot pass as a tree symmetry.
+                        graph.add(ids[node["id"]], json.dumps([node["type"], node["label"]]))
+                    predicate = "structure_edge"
+                    for edge in record["edges"]:
+                        child, parent = edge["source"], edge["target"]
+                        if changed:
+                            child = {"n1": "n2", "n2": "n1"}.get(child, child)
+                        graph.link(ids[child], predicate, ids[parent])
+                        if not record["rooted"]:
+                            # NJ is unrooted; serialization orientation is not ancestry.
+                            graph.link(ids[parent], predicate, ids[child])
+                    graph.validate()
+                    return graph
+
+                original = projection(tree)
+                actual = projection(restored, rename=True)
+                wrong = projection(restored, rename=True, changed=True)
+                match = self.onto.graph_isomorphism(original, actual)
+                self.assertIsNotNone(match)
+                self.assertEqual(set(match), set(original.nodes))
+                self.assertIsNone(self.onto.graph_isomorphism(original, wrong))
+                # All edges in a connected tree are bridges in the simple
+                # undirected projection. Check connectivity separately.
+                root = "renamed:" + restored["representation_root"]
+                self.assertEqual(set(actual.traverse(root, direction="both")) | {root},
+                                 set(actual.nodes))
+                self.assertEqual(len(self.onto.bridges(actual)), len(restored["edges"]))
+
+    def test_ancestral_parsimony_matches_independent_exhaustive_oracle(self):
+        tree = upgma(distance_matrix(RECORDS, aligned=True))
+        graph = self._graph(self._roundtrip(tree))
+        leaves = {n["id"]: RECORDS[n["label"]] for n in tree["nodes"] if n["label"] is not None}
+        root = tree["representation_root"]
+        result = ancestral_parsimony(graph, leaves, root=root, predicate="inferred_parent",
+                                     dependency_order=self.dependency_order)
+        self.assertEqual(result["minimum_changes"], 6)
+        self.assertEqual(result["minimum_changes_by_site"], [1, 1, 1, 1, 1, 1, 0, 0])
+        self.assertEqual(result["ancestor_states"]["n4"], ["A"] * 8)
+        self.assertEqual(result["ancestor_states"]["n5"], list("AAAAGGAA"))
+        self.assertEqual(result["ancestor_states"][root], ["A", "A", "A", "A", "AG", "AG", "A", "A"])
+        self.assertEqual(result["evidence"], "inferred")
+        # Exhaust all 4^3 internal assignments at each site; no reuse of the DP.
+        internals = sorted(result["ancestor_states"])
+        for pos in range(8):
+            best, optimal = 100, []
+            for assignment in itertools.product("ACGT", repeat=len(internals)):
+                bases = dict(zip(internals, assignment, strict=True))
+                bases.update({k: v[pos] for k, v in leaves.items()})
+                score = sum(bases[e["source"]] != bases[e["target"]] for e in tree["edges"])
+                if score < best:
+                    best, optimal = score, [assignment]
+                elif score == best:
+                    optimal.append(assignment)
+            self.assertEqual(result["minimum_changes_by_site"][pos], best)
+            for i, node in enumerate(internals):
+                self.assertEqual(result["ancestor_states"][node][pos],
+                                 "".join(sorted({a[i] for a in optimal})))
+
+    def test_ancestral_parsimony_polytomy_ambiguity_rna_and_invalid_graphs(self):
+        graph = self.Graph()
+        for node in ("root", "a", "b", "c"):
+            graph.add(node, "node")
+        for leaf in ("a", "b", "c"):
+            graph.link(leaf, "parent", "root")
+        opts = dict(root="root", predicate="parent", dependency_order=self.dependency_order,
+                    alphabet="rna")
+        rows = {"a": "AN-", "b": "GNN", "c": "R-N"}
+        result = ancestral_parsimony(graph, rows, **opts)
+        self.assertEqual(result["ancestor_states"], {"root": ["AG", "ACGU", "ACGU"]})
+        self.assertEqual(result["minimum_changes_by_site"], [1, 0, 0])
+        self.assertEqual(result["unobserved_sites"], 2)
+        for invalid in ({"a": "AN-", "b": "GNN"},
+                        dict(rows, d="AAA"), dict(rows, a="A"),
+                        dict(rows, a="ATN")):
+            with self.subTest(rows=invalid), self.assertRaises(ValueError):
+                ancestral_parsimony(graph, invalid, **opts)
+        with self.assertRaises(ValueError):
+            ancestral_parsimony(graph, rows, **dict(opts, predicate="inferred_branch"))
+        graph.link("a", "parent", "b")
+        with self.assertRaises(ValueError):
+            ancestral_parsimony(graph, rows, **opts)
+        # Disconnected two-node cycle with each nonroot having one parent:
+        # the canonical ONTO topological order, not a second cycle detector, rejects it.
+        cyclic = self.Graph()
+        for node in ("root", "a", "b", "x", "y"):
+            cyclic.add(node, "node")
+        for child, parent in (("a", "root"), ("b", "root"), ("x", "y"), ("y", "x")):
+            cyclic.link(child, "parent", parent)
+        with self.assertRaises(ValueError):
+            ancestral_parsimony(cyclic, {"a": "A", "b": "A"}, **opts)
+
+    def test_inferred_upgma_ancestors_match_independent_fixture(self):
+        tree = upgma(distance_matrix(RECORDS, aligned=True))
+        graph = self._graph(self._roundtrip(tree))
+        # This is a separate synthetic lineage fixture, not biological evidence
+        # obtained from the alignment or inferred from the tree under test.
+        observed = self.Graph()
+        for label in RECORDS:
+            observed.add(label, "sequence")
+        for internal in ("AB", "CD", "ROOT"):
+            observed.add(internal, "fixture_internal")
+        for child, parent in (("A", "AB"), ("B", "AB"), ("C", "CD"), ("D", "CD"),
+                              ("AB", "ROOT"), ("CD", "ROOT")):
+            observed.link(child, "fixture_parent", parent)
+        ids = {node["label"]: node["id"] for node in tree["nodes"] if node["label"] is not None}
+        for labels, known, inferred in ((["A", "B"], "AB", "n4"), (["C", "D"], "CD", "n5"),
+                                       (["A", "C"], "ROOT", "n6"), (list(RECORDS), "ROOT", "n6")):
+            with self.subTest(labels=labels):
+                truth = self.onto.common_ancestors(observed, labels, predicate="fixture_parent")
+                estimated = self.onto.common_ancestors(
+                    graph, [ids[label] for label in labels], predicate="inferred_parent")
+                self.assertEqual(truth["lowest_common_ancestors"], [known])
+                self.assertEqual(estimated["lowest_common_ancestors"], [inferred])
+                self.assertEqual(
+                    set(estimated["common_ancestors"]),
+                    {inferred, "n6"} if inferred != "n6" else {"n6"})
+                expected_steps = 2 if known == "ROOT" else 1
+                for label in labels:
+                    self.assertEqual(estimated["ancestor_distances"][ids[label]][inferred], expected_steps)
+        self.assertEqual(self.onto.common_ancestors(
+            graph, [ids["A"], ids["B"]], predicate="fixture_parent")["common_ancestors"], [])
+
+    def test_both_trees_reproduce_observed_pair_distances(self):
+        for reconstruct in (upgma, neighbor_joining):
+            tree = reconstruct(distance_matrix(RECORDS, aligned=True))
+            graph = self._graph(self._roundtrip(tree))
+            predicate = "inferred_parent" if tree["rooted"] else "inferred_branch"
+            weights = {(e["source"], e["predicate"], e["target"]): e["length"]
+                       for e in tree["edges"]}
+            paths = self.onto.all_pairs_shortest_paths(
+                graph, predicates=[predicate], direction="both", weights=weights)
+            ids = {node["label"]: node["id"] for node in tree["nodes"] if node["label"] is not None}
+            for i, a in enumerate(RECORDS):
+                for j, b in enumerate(RECORDS):
+                    self.assertAlmostEqual(paths[ids[a]][ids[b]], EXPECTED[i][j])
+            if not tree["rooted"]:
+                # The arbitrary Newick display root cannot be used as an ancestor.
+                self.assertEqual(self.onto.common_ancestors(
+                    graph, [ids["A"], ids["B"]], predicate="inferred_parent")["common_ancestors"], [])
+
+
+if __name__ == "__main__":
+    unittest.main()
