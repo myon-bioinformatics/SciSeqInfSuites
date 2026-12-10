@@ -8,6 +8,7 @@ import sys
 import unittest
 
 from ssislib.alignment import align_records
+from ssislib.ancestral import ancestral_parsimony
 from ssislib.phylogeny import distance_matrix, neighbor_joining, to_newick, upgma
 
 RECORDS = {"A": "TAAAAAAA", "B": "ATAAAAAA", "C": "AATAGGAA", "D": "AAATGGAA"}
@@ -130,7 +131,7 @@ class ONTOPhylogenyTests(unittest.TestCase):
         print(f"ONTO {result.stdout.strip()}")
         sys.path.insert(0, str(checkout))
         try:
-            typed = importlib.import_module("ontolib.typed_graph")
+            typed = importlib.import_module("onto")
             algorithms = importlib.import_module("ontolib.graph_algorithms")
         finally:
             sys.path.pop(0)
@@ -139,6 +140,7 @@ class ONTOPhylogenyTests(unittest.TestCase):
                 raise ValueError("ONTO must be imported from the explicitly staged checkout")
         cls.onto = algorithms
         cls.Graph = typed.Graph
+        cls.dependency_order = staticmethod(typed.dependency_order)
         ironmate = (Path(root) / "Ironmate").resolve(strict=True)
         sys.path.insert(0, str(ironmate))
         try:
@@ -222,6 +224,69 @@ class ONTOPhylogenyTests(unittest.TestCase):
                 self.assertEqual(set(actual.traverse(root, direction="both")) | {root},
                                  set(actual.nodes))
                 self.assertEqual(len(self.onto.bridges(actual)), len(restored["edges"]))
+
+    def test_ancestral_parsimony_matches_independent_exhaustive_oracle(self):
+        tree = upgma(distance_matrix(RECORDS, aligned=True))
+        graph = self._graph(self._roundtrip(tree))
+        leaves = {n["id"]: RECORDS[n["label"]] for n in tree["nodes"] if n["label"] is not None}
+        root = tree["representation_root"]
+        result = ancestral_parsimony(graph, leaves, root=root, predicate="inferred_parent",
+                                     dependency_order=self.dependency_order)
+        self.assertEqual(result["minimum_changes"], 6)
+        self.assertEqual(result["minimum_changes_by_site"], [1, 1, 1, 1, 1, 1, 0, 0])
+        self.assertEqual(result["ancestor_states"]["n4"], ["A"] * 8)
+        self.assertEqual(result["ancestor_states"]["n5"], list("AAAAGGAA"))
+        self.assertEqual(result["ancestor_states"][root], ["A", "A", "A", "A", "AG", "AG", "A", "A"])
+        self.assertEqual(result["evidence"], "inferred")
+        # Exhaust all 4^3 internal assignments at each site; no reuse of the DP.
+        internals = sorted(result["ancestor_states"])
+        for pos in range(8):
+            best, optimal = 100, []
+            for assignment in itertools.product("ACGT", repeat=len(internals)):
+                bases = dict(zip(internals, assignment, strict=True))
+                bases.update({k: v[pos] for k, v in leaves.items()})
+                score = sum(bases[e["source"]] != bases[e["target"]] for e in tree["edges"])
+                if score < best:
+                    best, optimal = score, [assignment]
+                elif score == best:
+                    optimal.append(assignment)
+            self.assertEqual(result["minimum_changes_by_site"][pos], best)
+            for i, node in enumerate(internals):
+                self.assertEqual(result["ancestor_states"][node][pos],
+                                 "".join(sorted({a[i] for a in optimal})))
+
+    def test_ancestral_parsimony_polytomy_ambiguity_rna_and_invalid_graphs(self):
+        graph = self.Graph()
+        for node in ("root", "a", "b", "c"):
+            graph.add(node, "node")
+        for leaf in ("a", "b", "c"):
+            graph.link(leaf, "parent", "root")
+        opts = dict(root="root", predicate="parent", dependency_order=self.dependency_order,
+                    alphabet="rna")
+        rows = {"a": "AN-", "b": "GNN", "c": "R-N"}
+        result = ancestral_parsimony(graph, rows, **opts)
+        self.assertEqual(result["ancestor_states"], {"root": ["AG", "ACGU", "ACGU"]})
+        self.assertEqual(result["minimum_changes_by_site"], [1, 0, 0])
+        self.assertEqual(result["unobserved_sites"], 2)
+        for invalid in ({"a": "AN-", "b": "GNN"},
+                        dict(rows, d="AAA"), dict(rows, a="A"),
+                        dict(rows, a="ATN")):
+            with self.subTest(rows=invalid), self.assertRaises(ValueError):
+                ancestral_parsimony(graph, invalid, **opts)
+        with self.assertRaises(ValueError):
+            ancestral_parsimony(graph, rows, **dict(opts, predicate="inferred_branch"))
+        graph.link("a", "parent", "b")
+        with self.assertRaises(ValueError):
+            ancestral_parsimony(graph, rows, **opts)
+        # Disconnected two-node cycle with each nonroot having one parent:
+        # the canonical ONTO topological order, not a second cycle detector, rejects it.
+        cyclic = self.Graph()
+        for node in ("root", "a", "b", "x", "y"):
+            cyclic.add(node, "node")
+        for child, parent in (("a", "root"), ("b", "root"), ("x", "y"), ("y", "x")):
+            cyclic.link(child, "parent", parent)
+        with self.assertRaises(ValueError):
+            ancestral_parsimony(cyclic, {"a": "A", "b": "A"}, **opts)
 
     def test_inferred_upgma_ancestors_match_independent_fixture(self):
         tree = upgma(distance_matrix(RECORDS, aligned=True))

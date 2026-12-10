@@ -225,13 +225,13 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: myon-bioinformatics/ONTO
-          ref: 29815324dbae334262001c4c108aaf0329464ccb # merged ONTO #86; #84 ancestry + graph matching
+          ref: 274093cfb8b41735f99215bf20ee9db18057277b # ONTO #87 accepted main; canonical Graph in onto.py
           path: .test-deps/structure/ONTO
           persist-credentials: false
           sparse-checkout-cone-mode: false
           sparse-checkout: |
             ontolib/__init__.py
-            ontolib/typed_graph.py
+            onto.py
             ontolib/graph_algorithms.py
       - name: Stage verified Ironmate phyloXML provider
         if: matrix.os == 'ubuntu-latest' && matrix.python-version == '3.15'

@@ -252,11 +252,35 @@ is null. These are sample statistics; a neutral-model interpretation requires
 additional assumptions (e.g. population history and mutation model), not
 proof of selection, ancestry, or phasing. No imputation.
 
-The existing CI stages [ONTO #84](https://github.com/myon-bioinformatics/ONTO/pull/84)
-for a test-only check with its canonical Graph, common_ancestors and
+The existing CI stages [ONTO #87](https://github.com/myon-bioinformatics/ONTO/pull/87)
+with its canonical Graph and dependency_order from `onto.py`, common_ancestors and
 all_pairs_shortest_paths. The independent synthetic lineage fixture is
 kept separate from the inferred tree; NJ is checked as an undirected
-branch graph, never rooted for ancestor queries. No ONTO runtime dependency.
+branch graph, never rooted for ancestor queries. Distance reconstruction and population
+statistics have no ONTO runtime import.
+
+For ancestral nucleotide states on an explicitly rooted ONTO graph, use:
+
+```python
+from onto import Graph, dependency_order
+from ssislib.ancestral import ancestral_parsimony
+# graph uses the selected child -> parent predicate; leaf_records keys are leaf IDs.
+# graph and leaf_records must describe the caller's explicit rooted hypothesis.
+result = ancestral_parsimony(graph, leaf_records, root=root_id, predicate="inferred_parent",
+                            dependency_order=dependency_order)
+```
+
+The caller supplies the canonical ONTO graph and ordering operation; SSIS
+does not implement a second graph traversal or cycle detector. Equal-cost
+Sankoff parsimony returns per-site minimum changes and the set of states
+that occurs in at least one globally optimal reconstruction at each internal
+node. IUPAC ambiguity is a constraint; gaps and fully ambiguous symbols are
+unknown (no inferred indel event). DNA/RNA only; no branch length or likelihood
+model, dating, confidence, or single arbitrary ancestor sequence. Sitewise
+sets are not a claim that every combination of states is jointly optimal.
+The computation is bounded to 8 million node-site-state-pair evaluations;
+unrooted NJ's serialization edges are refused. CI checks the four-sequence
+fixture against exhaustive enumeration and rejects cycles/missing/duplicate parents.
 
 PhyloXML is the primary XML exchange format, owned by [Ironmate](https://github.com/myon-bioinformatics/Ironmate/pull/397). Pass the reconstruction result directly to `ironlib.phylo_xml.write_phylogeny(tree)` and read with `read_phylogeny(raw)`. No SSIS XML implementation or runtime import is needed. The existing cross-provider CI tests the complete round trip before querying ONTO; ONTO #86 additionally checks labelled topology under renamed IDs, connectivity and bridges with a swapped-taxon negative control. Generic topology checks are not XSD validation, biological support estimation or proof of ancestry. Newick remains an optional plain-text export.
 

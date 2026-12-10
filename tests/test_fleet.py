@@ -103,9 +103,29 @@ class UnifiedCIProducerTests(unittest.TestCase):
         self.assertIn("name: junit-${{ matrix.artifact }}", job)
         self.assertIn("path: reports/${{ matrix.report }}", job)
         self.assertIn("if-no-files-found: error", job)
-        self.assertEqual(job.count("if: matrix.os == 'ubuntu-latest' && matrix.python-version == '3.15'"), 7)
-        self.assertIn("repository: myon-bioinformatics/FluidFullSpeedSimulation", job)
+        # Check provider identities and their own guards, not a count of all
+        # matching conditional steps (unrelated steps may share that guard).
+        expected_providers = {
+            "PythDRagoras", "DRAgoWing", "FluidFullSpeedSimulation", "ascii_artist",
+            "PySaiyanWeBoo", "TalkCompress", "CaChereCyCle", "ONTO", "Ironmate",
+        }
+        staged = []
+        producer = job.index("name: Record native pytest outcomes and JUnit")
+        for step in job.split("\n      - name: ")[1:]:
+            paths = re.findall(r"(?m)^          path: \.test-deps/structure/([^/\s]+)$", step)
+            if not paths:
+                continue
+            self.assertEqual(len(paths), 1)
+            provider = paths[0]
+            staged.append(provider)
+            self.assertIn("if: matrix.os == 'ubuntu-latest' && matrix.python-version == '3.15'", step)
+            self.assertIn(f"repository: myon-bioinformatics/{provider}", step)
+            self.assertLess(job.index("name: " + step.splitlines()[0]), producer)
+        self.assertCountEqual(staged, expected_providers)
         self.assertIn("fluidlib/spring_launch_verlet.py", job)
+        self.assertIn("onto.py", job)
+        self.assertIn("ironlib/phylo_xml.py", job)
+        self.assertNotIn("ontolib/typed_graph.py", job)
 
     def test_native_junit_is_preserved_before_independent_stdlib_gate(self):
         job = fleet.workflow_job(ROOT, "test", "ci.yml")
