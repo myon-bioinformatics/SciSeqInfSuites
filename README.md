@@ -197,6 +197,53 @@ identity/local divergence and an ASCII aligned diff while preserving the same
 gap and ambiguity policies. Details and scientific boundaries:
 [docs/comparison.md](docs/comparison.md).
 
+## Distance-based phylogeny (stdlib)
+
+```python
+from ssislib.phylogeny import distance_matrix, upgma, neighbor_joining, to_newick
+
+records = {"A": "TAAAAAAA", "B": "ATAAAAAA", "C": "AATAGGAA", "D": "AAATGGAA"}
+matrix = distance_matrix(records, aligned=True, alphabet="dna")
+rooted = upgma(matrix)
+unrooted = neighbor_joining(matrix)
+print(to_newick(rooted))    # ((A:0.125,B:0.125):0.125,(C:0.125,D:0.125):0.125);
+print(to_newick(unrooted))  # (C:0.125,D:0.125,(A:0.125,B:0.125):0.25);
+```
+
+Choose `aligned=True` for supplied columns, or `aligned=False` for one
+estimated nucleotide multiple alignment via `align_records()`. Distances
+use the exact mismatch/compared counts from `compare_aligned()`, not
+rounded percentages or compatible-symbol scores. The result records aligned
+rows, pairwise compared counts, gap/ambiguity policies and alignment source.
+Zero comparable columns are rejected; pairwise exclusion may produce
+nonmetric distances. Limits: 2–256 taxa, up to 8 million pairwise comparison
+columns including diagonal checks. Reconstruction accepts symmetric finite
+p-distances in [0,1] and has cubic time / quadratic working space.
+
+UPGMA assumes an ultrametric model (equal root-to-tip distances). NJ does not
+imply a root; its representation root exists only to serialize Newick and
+its edges have the distinct predicate `inferred_branch`. NJ can retain
+negative inferred branch lengths; the result reports their count. The
+`rooted` metadata is authoritative; plain Newick alone does not establish
+rootedness. Branch lengths are in p-distance units, not years, and are not
+corrected for multiple substitutions. Ties are deterministic for a fixed
+matrix label order (distance_matrix sorts the labels). No biological
+ancestor, ancestral sequence, homology, or confidence is established.
+
+The existing CI stages [ONTO #84](https://github.com/myon-bioinformatics/ONTO/pull/84)
+for a test-only check with its canonical Graph, common_ancestors and
+all_pairs_shortest_paths. The independent synthetic lineage fixture is
+kept separate from the inferred tree; NJ is checked as an undirected
+branch graph, never rooted for ancestor queries. No ONTO runtime dependency.
+
+```sh
+python -S -m unittest discover -s tests -p test_phylogeny.py -v
+```
+
+With the existing SSIS_STRUCTURE_PROVIDER_ROOT pointing to the staged
+provider parent directory, the same suite checks the ONTO checkout; offline
+runs without the variable skip only the cross-provider tests.
+
 ## SEARCH_SEQUENCE_IMAGE
 ![SciSeqInfSuites search illustration](docs/images/ssis-search.jpg)
 
