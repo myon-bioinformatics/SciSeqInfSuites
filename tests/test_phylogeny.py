@@ -14,6 +14,7 @@ from ssislib.alignment import align_records
 from ssislib.ancestral import ancestral_parsimony
 from ssislib.coalescent import kingman_expectations, simulate_kingman
 from ssislib.gene_reconciliation import reconcile_gene_tree
+from ssislib.recombination import local_genealogies, simulate_two_locus
 from ssislib.phylogeny import distance_matrix, neighbor_joining, site_bootstrap, to_newick, upgma
 
 RECORDS = {"A": "TAAAAAAA", "B": "ATAAAAAA", "C": "AATAGGAA", "D": "AAATGGAA"}
@@ -260,6 +261,102 @@ class ONTOPhylogenyTests(unittest.TestCase):
         counts = Counter(tuple(r["events"][0]["children"]) for r in runs)
         self.assertEqual(len(counts), 6)
         self.assertTrue(all(abs(n-512/6) < 5*math.sqrt(512*(1/6)*(5/6)) for n in counts.values()))
+
+    def _interval_fixture(self):
+        nodes = [{"id": n, "label": n if n in "ABC" else None, "age_generations": age}
+                 for n, age in (("A", 0), ("B", 0), ("C", 0), ("x", 2), ("y", 3), ("rL", 5), ("rR", 6))]
+        edges = [{"source": s, "target": t, "left": l, "right": r}
+                 for s, t, l, r in (("A", "x", 0, 4), ("B", "x", 0, 4), ("x", "rL", 0, 4), ("C", "rL", 0, 4),
+                                     ("A", "y", 4, 10), ("C", "y", 4, 10), ("y", "rR", 4, 10), ("B", "rR", 4, 10))]
+        return {"schema": "interval-ancestry/1", "evidence": "provided", "genome_length": 10,
+                "nodes": nodes, "edges": edges}
+
+    def test_interval_genealogies_independent_fixture_and_xml(self):
+        rows = local_genealogies(self._interval_fixture(), graph_factory=self.Graph)["intervals"]
+        self.assertEqual([(r["left"], r["right"], r["tmrca_generations"]) for r in rows],
+                         [(0, 4, 5), (4, 10, 6)])
+        for row, root, pair in zip(rows, ("rL", "rR"), (["A", "B"], ["A", "C"]), strict=True):
+            tree = self._roundtrip(row["tree"])
+            self.assertEqual(tree["representation_root"], root)
+            self.assertEqual(tree["evidence"], "provided")
+            graph = self._graph(tree)
+            self.assertEqual(self.onto.tree_partitions(graph, root=root)["partitions"], [pair])
+            weights = {(e["source"], e["predicate"], e["target"]): e["length"] for e in tree["edges"]}
+            paths = self.onto.all_pairs_shortest_paths(graph, predicates=["local_parent"],
+                                                       direction="out", weights=weights)
+            for sample in "ABC":
+                self.assertAlmostEqual(paths[sample][root], row["tmrca_generations"])
+
+    def test_interval_genealogies_reject_malformed_ancestry(self):
+        for mutate in (lambda a: a["edges"].append(a["edges"][0].copy()),
+                       lambda a: a["edges"][0].update(right=5),
+                       lambda a: a["edges"][0].update(right=0),
+                       lambda a: a["edges"][0].update(target="missing"),
+                       lambda a: a["nodes"][3].update(age_generations=0),
+                       lambda a: a["nodes"].append({"id": "unused", "label": None, "age_generations": 9}),
+                       lambda a: a["edges"].pop(0),
+                       lambda a: a["nodes"][1].update(label="A")):
+            arg = self._interval_fixture()
+            mutate(arg)
+            with self.subTest(arg=arg), self.assertRaises(ValueError):
+                local_genealogies(arg, graph_factory=self.Graph)
+        arg = self._interval_fixture()
+        arg["nodes"].append({"id": "above", "label": None, "age_generations": 8})
+        arg["edges"].append({"source": "rL", "target": "above", "left": 0, "right": 4})
+        with self.assertRaisesRegex(ValueError, "most recent"):
+            local_genealogies(arg, graph_factory=self.Graph)
+
+    def test_zero_recombination_matches_kingman(self):
+        for seed in range(64):
+            result = simulate_two_locus(list("ABCD"), effective_size=100, recombination_rate=0,
+                                        jump_events=self.jump_events, seed=seed)
+            expected = self._simulate_kingman(list("ABCD"), effective_size=100, seed=seed)
+            self.assertEqual(result["roots"], [expected["tree"]["representation_root"]] * 2)
+            self.assertEqual([e["time"] for e in result["events"]],
+                             [e["age_generations"] for e in expected["events"]])
+            self.assertEqual([e["payload"]["children"] for e in result["events"]],
+                             [e["children"] for e in expected["events"]])
+            rows = local_genealogies(result["arg"], graph_factory=self.Graph)["intervals"]
+            self.assertEqual([(r["left"], r["right"], r["tmrca_generations"]) for r in rows],
+                             [(0, 2, expected["tmrca_generations"])])
+            self.assertEqual({(e["source"], e["target"], e["length"]) for e in rows[0]["tree"]["edges"]},
+                             {(e["source"], e["target"], e["length"]) for e in expected["tree"]["edges"]})
+
+    def test_two_locus_model_and_bounds(self):
+        for seed in range(64):
+            opts = dict(effective_size=10, recombination_rate=.05, jump_events=self.jump_events, seed=seed)
+            result = simulate_two_locus(list("ABC"), **opts)
+            self.assertEqual(result, simulate_two_locus(list("CBA"), **opts))
+            rows = local_genealogies(result["arg"], graph_factory=self.Graph)["intervals"]
+            roots = {locus: row["tree"]["representation_root"] for row in rows
+                     for locus in range(row["left"], row["right"])}
+            self.assertEqual([roots[0], roots[1]], result["roots"])
+            for row in rows:
+                tree = row["tree"]
+                graph = self._graph(tree)
+                root = tree["representation_root"]
+                weights = {(e["source"], e["predicate"], e["target"]): e["length"] for e in tree["edges"]}
+                paths = self.onto.all_pairs_shortest_paths(graph, predicates=["local_parent"],
+                                                           direction="out", weights=weights)
+                for sample in ("n0", "n1", "n2"):
+                    self.assertAlmostEqual(paths[sample][root], row["tmrca_generations"])
+                self.assertEqual(tree["evidence"], "simulated")
+                if seed == 0:
+                    self._roundtrip(tree)
+            if seed == 0:
+                self.assertEqual(Counter(e["event"] for e in result["events"]),
+                                 {"coalescence": 5, "recombination": 3})
+                self.assertEqual(result["roots"], ["n11", "n13"])
+                self.assertAlmostEqual(rows[0]["tmrca_generations"], 22.10018859445907)
+                self.assertAlmostEqual(rows[1]["tmrca_generations"], 35.57202443457005)
+        for options in ({"recombination_rate": -1}, {"recombination_rate": math.nan},
+                        {"max_events": 1}, {"max_events": True}):
+            opts = dict(effective_size=10, recombination_rate=.05, jump_events=self.jump_events, seed=0)
+            with self.subTest(options=options), self.assertRaises(ValueError):
+                simulate_two_locus(list("ABC"), **(opts | options))
+        with self.assertRaisesRegex(ValueError, "incomplete"):
+            simulate_two_locus(list("ABC"), effective_size=10, recombination_rate=.05,
+                               jump_events=lambda *a, **k: iter(()))
 
     def test_kingman_genealogy_xml_and_onto_paths(self):
         result = self._simulate_kingman(list("ABCD"), effective_size=100, seed=17)

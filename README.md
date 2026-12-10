@@ -351,6 +351,36 @@ internal-vertex append operation, not a second graph algorithm.
 The verified Ironmate #399 expansion (32 MiB, depth 256, 250,000 nodes)
 is exercised with a 70-level UPGMA tree in existing cross-provider CI.
 
+For explicit interval ancestry, `ssislib.recombination.local_genealogies(arg,
+graph_factory=Graph)` projects the `interval-ancestry/1` node/edge table
+to rooted local trees at all supplied interval boundaries. Nodes have id,
+sample label (null for internal nodes) and age_generations; edges specify
+source (child), target (parent), left and right (integer, 0-based, half-open).
+Samples are contemporaneous and present over the whole declared genome;
+each interval must be a connected tree rooted at its MRCA. Strictly older
+parent ages, duplicate/overlapping parents, missing samples and unused
+nodes are checked. Unary internal vertices remain; a unary root is refused.
+ONTO supplies Graph lookup, traversal and validation. This is projection of
+an explicit ancestry hypothesis, not reconstruction of an ARG from sequences.
+No XML implementation: each local tree can be passed to Ironmate's existing
+profile if it satisfies that profile's separate bounds and token rules.
+
+`simulate_two_locus(labels, effective_size=10, recombination_rate=.05,
+jump_events=jump_events, seed=0)` adds a neutral constant-size two-locus
+coalescent with recombination. SSIS supplies lineage material and merger/split
+rules, FFSS executes competing hazards and event time. The two model intervals
+[0,1), [1,2) represent loci, not base-pair coordinates. Each locus stops at its
+own MRCA, and unshared material may merge; no mutation, gene conversion,
+varying demography, arbitrary crossover map or inference from observed data.
+The rate is a hazard per eligible lineage per generation (not a probability);
+the reference accepts 0..1, up to 2048 events, with explicit exhaustion errors.
+Outputs distinguish simulated evidence, event history and the interval
+ancestry table. The zero-rate path is checked against the existing Kingman
+model; independent two-tree fixtures, negative cases and 64 positive-rate
+seeds are checked with the existing FFSS/ONTO/Ironmate staged providers.
+The projection has a 2-million interval-edge work bound. This first model is
+not a full genome-scale ARG inference or tree-sequence compression engine.
+
 PhyloXML is the primary XML exchange format, owned by [Ironmate](https://github.com/myon-bioinformatics/Ironmate/pull/397). Pass the reconstruction result directly to `ironlib.phylo_xml.write_phylogeny(tree)` and read with `read_phylogeny(raw)`. No SSIS XML implementation or runtime import is needed. The existing cross-provider CI tests the complete round trip before querying ONTO; ONTO #86 additionally checks labelled topology under renamed IDs, connectivity and bridges with a swapped-taxon negative control. Generic topology checks are not XSD validation, biological support estimation or proof of ancestry. Newick remains an optional plain-text export.
 
 ```sh
