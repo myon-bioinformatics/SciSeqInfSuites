@@ -15,6 +15,7 @@ from ssislib.ancestral import ancestral_parsimony
 from ssislib.coalescent import kingman_expectations, simulate_kingman
 from ssislib.gene_reconciliation import reconcile_gene_tree
 from ssislib.recombination import local_genealogies, simulate_linked_loci
+from ssislib.mutation import simulate_jc69_mutations
 from ssislib.phylogeny import distance_matrix, neighbor_joining, site_bootstrap, to_newick, upgma
 
 RECORDS = {"A": "TAAAAAAA", "B": "ATAAAAAA", "C": "AATAGGAA", "D": "AAATGGAA"}
@@ -269,6 +270,196 @@ class ONTOPhylogenyTests(unittest.TestCase):
                                      ("A", "y", 4, 10), ("C", "y", 4, 10), ("y", "rR", 4, 10), ("B", "rR", 4, 10))]
         return {"schema": "interval-ancestry/1", "evidence": "provided", "genome_length": 10,
                 "nodes": nodes, "edges": edges}
+
+    def _mutations(self, arg=None, root_sequence="A"*10, **kwargs):
+        opts = {"graph_factory": self.Graph, "rooted_tree": self.onto.rooted_tree,
+                "jump_events": self.jump_events, "mutation_rate": .02}
+        opts.update(kwargs)
+        return simulate_jc69_mutations(self._interval_fixture() if arg is None else arg,
+                                        root_sequence, **opts)
+
+    def test_mutation_zero_and_invalid_input(self):
+        result = self._mutations(mutation_rate=0,
+                                 jump_events=lambda *a, **k: self.fail("zero must not sample"))
+        self.assertEqual(result["mutation_count"], 0)
+        self.assertEqual(result["sample_sequences"], dict.fromkeys("ABC", "A"*10))
+        self.assertEqual(result["branch_site_generations"], 138)
+        for rate in (-1, True, math.nan, math.inf, 1.1):
+            with self.subTest(rate=rate), self.assertRaises(ValueError):
+                self._mutations(mutation_rate=rate)
+        for seq in ("A"*9, "A"*9+"N", "a"*10, "", None):
+            with self.subTest(seq=seq), self.assertRaises(ValueError):
+                self._mutations(root_sequence=seq)
+        for limit in (-1, True, 2049):
+            with self.subTest(limit=limit), self.assertRaises(ValueError):
+                self._mutations(max_mutations=limit)
+        with self.assertRaises(ValueError):
+            self._mutations(seed=True)
+        with self.assertRaises(ValueError):
+            self._mutations(mutation_rate=1, max_mutations=0)
+        with self.assertRaisesRegex(ValueError, "incomplete"):
+            self._mutations(jump_events=lambda *a, **k: iter(()))
+
+    def test_mutation_scripted_recurrence_and_inheritance(self):
+        choices = iter((1, 0, 1, 2, 1, 0, 5, 1))
+
+        class Picks:
+            def randrange(self, *args):
+                value = next(choices)
+                if value not in range(*args):
+                    raise AssertionError("scripted choice out of range")
+                return value
+
+        def scripted(state, rates, transition, *, seed, max_events):
+            for time in (1, 2, 37, 121, 139):
+                state, payload = transition(state, "substitution", Picks(), time)
+                yield {"payload": payload}
+            self.assertEqual(rates(state), {})
+
+        arg = self._interval_fixture()
+        before = json.dumps(arg, sort_keys=True)
+        result = self._mutations(arg, mutation_rate=.1, jump_events=scripted)
+        self.assertEqual(json.dumps(arg, sort_keys=True), before)
+        self.assertEqual(result["evidence"], "simulated")
+        self.assertEqual(result["ancestry_evidence"], "provided")
+        self.assertEqual(result["mutation_count"], 4)
+        self.assertEqual(result["sample_sequences"],
+                         {"A": "ATAAAGAAAA", "B": "ACAAAAAAAA", "C": "AAAAAGAAAA"})
+        self.assertEqual([(m["source"], m["position"], m["ancestral_base"], m["derived_base"])
+                          for m in result["mutations"]],
+                         [("x", 1, "A", "C"), ("A", 1, "C", "A"),
+                          ("A", 1, "A", "T"), ("y", 5, "A", "G")])
+
+    def test_jc69_mutation_marginals(self):
+        from ssislib import load_vendored
+        sak = load_vendored("ssis_saka_metrics", "vendor/saka_metrics.py")
+        conditions = load_vendored("ssis_pyth_conditions", "vendor/pyth_conditions.py")
+        mu, n = .02, 512
+        runs = [self._mutations(mutation_rate=mu, seed=i) for i in range(n)]
+        self.assertEqual(runs[17], self._mutations(mutation_rate=mu, seed=17))
+        expected = mu*138
+        measured = sak.describe([r["mutation_count"] for r in runs])
+        self.assertEqual(measured["count"], n)
+        facts = {"count": abs(measured["mean"]-expected)}
+        bounds = {"count": {"col": "count", "op": "<=", "value": 6*math.sqrt(expected/n)}}
+        mismatches = []
+        for pos, age in ((0, 5), (5, 6)):
+            probability = .75*(-math.expm1(-4*mu*age/3))
+            observed = sum(r["sample_sequences"]["A"][pos] != "A" for r in runs)/n
+            key = f"site:{pos}"
+            facts[key] = abs(observed-probability)
+            bounds[key] = {"col": key, "op": "<=", "value": 6*math.sqrt(probability*(1-probability)/n)}
+            mismatches.append({"position": pos, "observed": observed, "expected": probability})
+        verdicts = conditions.compare_conditions(facts, bounds)
+        print(json.dumps({"schema": "jc69-marginal-experiment/1", "replicates": n,
+                          "observed_count": measured, "expected_count": expected,
+                          "mismatches": mismatches, "verdicts": verdicts}, sort_keys=True,
+                         allow_nan=False))
+        self.assertTrue(all(v is True for v in verdicts.values()), verdicts)
+
+    def test_mutations_on_simulated_linked_intervals(self):
+        for seed in range(16):
+            run = simulate_linked_loci(list("ABC"), effective_size=10, ploidy=2,
+                                      boundaries=[0, 4, 10, 12, 30],
+                                      recombination_rates=[.02, .04, .01],
+                                      jump_events=self.jump_events, seed=seed)
+            arg = run["arg"]
+            result = self._mutations(arg, "ACGT"*7+"AC", seed=seed)
+            self.assertEqual(result["ancestry_evidence"], "simulated")
+            self.assertEqual(result["mutation_count"], len(result["mutations"]))
+            self.assertEqual(set(result["sample_sequences"]), set("ABC"))
+            self.assertTrue(all(len(seq) == 30 and set(seq) <= set("ACGT")
+                                for seq in result["sample_sequences"].values()))
+            ages = {node["id"]: node["age_generations"] for node in arg["nodes"]}
+            for event in result["mutations"]:
+                self.assertTrue(any(e["source"] == event["source"] and
+                                    e["target"] == event["target"] and
+                                    e["left"] <= event["position"] < e["right"]
+                                    for e in arg["edges"]))
+                self.assertLessEqual(ages[event["source"]], event["age_generations"])
+                self.assertLessEqual(event["age_generations"], ages[event["target"]])
+                self.assertNotEqual(event["ancestral_base"], event["derived_base"])
+            # Independent per-tip, per-site replay of reported substitutions.
+            for node in arg["nodes"]:
+                if node["label"] is None:
+                    continue
+                for pos, observed in enumerate(result["sample_sequences"][node["label"]]):
+                    lineage = []
+                    child = node["id"]
+                    while True:
+                        parent_edges = [e for e in arg["edges"] if e["source"] == child
+                                        and e["left"] <= pos < e["right"]]
+                        if not parent_edges:
+                            break
+                        edge, = parent_edges
+                        lineage.append((child, edge["target"]))
+                        child = edge["target"]
+                    base = result["root_sequence"][pos]
+                    for child, parent in reversed(lineage):
+                        for event in result["mutations"]:
+                            if (event["position"], event["source"], event["target"]) == (pos, child, parent):
+                                self.assertEqual(base, event["ancestral_base"])
+                                base = event["derived_base"]
+                    self.assertEqual(base, observed)
+
+    def test_linked_tree_storage_provider_roundtrip(self):
+        from hashlib import sha256
+        provider_root = Path(os.environ["SSIS_STRUCTURE_PROVIDER_ROOT"]).resolve(strict=True)
+        talk_root = (provider_root / "TalkCompress").resolve(strict=True)
+        ccc_root = (provider_root / "CaChereCyCle").resolve(strict=True)
+        sys.path[:0] = [str(talk_root), str(ccc_root)]
+        try:
+            talk = importlib.import_module("talkcompress")
+            delta = importlib.import_module("RulePeerCodec.snapshot_delta")
+            ccc = importlib.import_module("cacherecycle")
+        finally:
+            del sys.path[:2]
+        for module, root in ((talk, talk_root), (delta, talk_root), (ccc, ccc_root)):
+            self.assertTrue(Path(module.__file__).resolve().is_relative_to(root),
+                            f"unstaged provider: {module.__name__}")
+        run = simulate_linked_loci(list("ABC"), effective_size=10, ploidy=2,
+                                   boundaries=[0, 4, 10, 12, 30],
+                                   recombination_rates=[.02, .04, .01],
+                                   jump_events=self.jump_events, seed=0)
+        projected = local_genealogies(run["arg"], graph_factory=self.Graph,
+                                      rooted_tree=self.onto.rooted_tree)
+        self.assertGreater(len(projected["intervals"]), 1)
+
+        def wire(record):
+            return json.dumps(record, ensure_ascii=False, sort_keys=True,
+                              separators=(",", ":"), allow_nan=False).encode("utf-8")
+
+        originals = [wire(row) for row in projected["intervals"]]
+        hashes = [sha256(raw).hexdigest() for raw in originals]
+        packets, previous = [], None
+        for raw in originals:
+            target = raw.decode("utf-8")
+            packet = talk.make_update(previous, target)
+            restored = talk.apply_update(previous, packet)
+            self.assertEqual(restored.encode("utf-8"), raw)
+            packets.append(packet)
+            previous = restored
+        self.assertEqual(talk.replay_updates(packets, hashes).encode("utf-8"), originals[-1])
+        receipt = wire({"schema": "ssis-local-tree-sequence-receipt/1", "sha256": hashes,
+                        "coordinate_convention": projected["coordinate_convention"]})
+        measurements = {}
+        for name, payloads in (("raw-snapshots", originals),
+                               ("talkcompress-updates", [p.encode("utf-8") for p in packets])):
+            measured = ccc.measure_binary_cache(
+                {str(i): raw for i, raw in enumerate(payloads)}, receipt=receipt)
+            self.assertEqual(measured["logical_bytes"], sum(map(len, payloads))+len(receipt))
+            self.assertEqual(measured["total_bytes"], measured["ccz_bytes"]+len(receipt))
+            measurements[name] = {key: measured[key] for key in
+                                  ("logical_bytes", "unique_files", "ccz_bytes",
+                                   "receipt_bytes", "total_bytes")}
+        # The shared ancestry table and the expanded projection have different
+        # semantics. Never claim that an expanded snapshot restores the ARG.
+        print(json.dumps({"schema": "ssis-linked-tree-storage-experiment/1",
+                          "interval_count": len(originals),
+                          "ancestry_table_bytes": len(wire(run["arg"])),
+                          "expanded_interval_payload_bytes": sum(map(len, originals)),
+                          "snapshot_storage": measurements}, sort_keys=True,
+                         allow_nan=False))
 
     def test_interval_genealogies_independent_fixture_and_xml(self):
         rows = local_genealogies(self._interval_fixture(), graph_factory=self.Graph, rooted_tree=self.onto.rooted_tree)["intervals"]
