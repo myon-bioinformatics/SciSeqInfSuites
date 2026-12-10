@@ -236,7 +236,7 @@ all_pairs_shortest_paths. The independent synthetic lineage fixture is
 kept separate from the inferred tree; NJ is checked as an undirected
 branch graph, never rooted for ancestor queries. No ONTO runtime dependency.
 
-PhyloXML is the primary XML exchange format, owned by [Ironmate](https://github.com/myon-bioinformatics/Ironmate/pull/397). Pass the reconstruction result directly to `ironlib.phylo_xml.write_phylogeny(tree)` and read with `read_phylogeny(raw)`. No SSIS XML implementation or runtime import is needed. The existing cross-provider CI tests the complete round trip before querying ONTO; the candidate Ironmate pin must be replaced with the accepted main merge SHA before this branch is integrated. Newick remains an optional plain-text export.
+PhyloXML is the primary XML exchange format, owned by [Ironmate](https://github.com/myon-bioinformatics/Ironmate/pull/397). Pass the reconstruction result directly to `ironlib.phylo_xml.write_phylogeny(tree)` and read with `read_phylogeny(raw)`. No SSIS XML implementation or runtime import is needed. The existing cross-provider CI tests the complete round trip before querying ONTO; ONTO #86 additionally checks labelled topology under renamed IDs, connectivity and bridges with a swapped-taxon negative control. Generic topology checks are not XSD validation, biological support estimation or proof of ancestry. Newick remains an optional plain-text export.
 
 ```sh
 python -S -m unittest discover -s tests -p test_phylogeny.py -v

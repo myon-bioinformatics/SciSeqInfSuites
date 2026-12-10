@@ -179,6 +179,49 @@ class ONTOPhylogenyTests(unittest.TestCase):
         graph.validate()
         return graph
 
+    def test_xml_roundtrip_graph_topology_and_negative_control(self):
+        """Compare labelled topology independently of record order and generated IDs."""
+        matrix = distance_matrix(RECORDS, aligned=True)
+        for reconstruct in (upgma, neighbor_joining):
+            with self.subTest(method=reconstruct.__name__):
+                tree = reconstruct(matrix)
+                restored = self._roundtrip(tree)
+
+                def projection(record, *, rename=False, changed=False):
+                    graph = self.Graph()
+                    ids = {n["id"]: ("renamed:" + n["id"] if rename else n["id"])
+                           for n in record["nodes"]}
+                    for node in reversed(record["nodes"]) if rename else record["nodes"]:
+                        # ONTO matches node types, not arbitrary attributes. Encode
+                        # the observed leaf label in the test-only projection so
+                        # an incorrect taxon swap cannot pass as a tree symmetry.
+                        graph.add(ids[node["id"]], json.dumps([node["type"], node["label"]]))
+                    predicate = "structure_edge"
+                    for edge in record["edges"]:
+                        child, parent = edge["source"], edge["target"]
+                        if changed:
+                            child = {"n1": "n2", "n2": "n1"}.get(child, child)
+                        graph.link(ids[child], predicate, ids[parent])
+                        if not record["rooted"]:
+                            # NJ is unrooted; serialization orientation is not ancestry.
+                            graph.link(ids[parent], predicate, ids[child])
+                    graph.validate()
+                    return graph
+
+                original = projection(tree)
+                actual = projection(restored, rename=True)
+                wrong = projection(restored, rename=True, changed=True)
+                match = self.onto.graph_isomorphism(original, actual)
+                self.assertIsNotNone(match)
+                self.assertEqual(set(match), set(original.nodes))
+                self.assertIsNone(self.onto.graph_isomorphism(original, wrong))
+                # All edges in a connected tree are bridges in the simple
+                # undirected projection. Check connectivity separately.
+                root = "renamed:" + restored["representation_root"]
+                self.assertEqual(set(actual.traverse(root, direction="both")) | {root},
+                                 set(actual.nodes))
+                self.assertEqual(len(self.onto.bridges(actual)), len(restored["edges"]))
+
     def test_inferred_upgma_ancestors_match_independent_fixture(self):
         tree = upgma(distance_matrix(RECORDS, aligned=True))
         graph = self._graph(self._roundtrip(tree))
