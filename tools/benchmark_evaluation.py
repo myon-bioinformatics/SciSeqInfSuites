@@ -1,7 +1,7 @@
 """SSIS benchmark evidence adapter; calculations and measurements are vendored."""
 from ssislib import load_vendored
 
-_sak = load_vendored("ssis_sakanalytics", "vendor/sakanalytics.py")
+_sak = load_vendored("ssis_saka_metrics", "vendor/saka_metrics.py")
 _conditions = load_vendored("ssis_pyth_conditions", "vendor/pyth_conditions.py")
 _yourself = load_vendored("ssis_yourself", "vendor/yourself.py")
 

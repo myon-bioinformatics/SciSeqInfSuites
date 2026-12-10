@@ -1,4 +1,4 @@
-"""SakAnalytics — データから、まだ見ぬ構造を。 汎用版（標準ライブラリだけ・この 1 ファイルで動く）
+"""SakAnalytics — データから、まだ見ぬ構造を。 汎用統計の正規実装（標準ライブラリのみ）
 
 題材を問わない計算だけを置く。チーム×シーズンの指標（試合の記録から作る表）は sakalib/team_season.py。
 
@@ -751,6 +751,3 @@ def main(argv=None):
     except (ValueError, EpsilonError, OverflowError, OSError) as exc:
         parser.error(str(exc))
     return 0
-
-if __name__ == "__main__":
-    raise SystemExit(main())

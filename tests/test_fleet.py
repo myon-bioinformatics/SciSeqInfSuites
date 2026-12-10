@@ -32,7 +32,7 @@ class FleetTests(unittest.TestCase):
             "vendor/myon-bioinformatics-LICENSE": (fleet.PARENT, "LICENSE"),
             "vendor/cli_args.py": ("myon-bioinformatics/cli_args", "cli_args.py"),
             "vendor/cli_args-LICENSE": ("myon-bioinformatics/cli_args", "LICENSE"),
-            "vendor/sakanalytics.py": ("myon-bioinformatics/SakAnalytics", "sakanalytics.py"),
+            "vendor/saka_metrics.py": ("myon-bioinformatics/SakAnalytics", "sakalib/metrics.py"),
             "vendor/sakanalytics-LICENSE": ("myon-bioinformatics/SakAnalytics", "LICENSE"),
             "vendor/yourself.py": ("myon-bioinformatics/yourself", "yourself.py"),
             "vendor/yourself-LICENSE": ("myon-bioinformatics/yourself", "LICENSE"),
