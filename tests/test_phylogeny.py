@@ -3,6 +3,8 @@ import importlib
 import itertools
 import json
 import os
+import random
+from collections import Counter
 from pathlib import Path
 import sys
 import unittest
@@ -10,7 +12,7 @@ import unittest
 from ssislib.alignment import align_records
 from ssislib.ancestral import ancestral_parsimony
 from ssislib.gene_reconciliation import reconcile_gene_tree
-from ssislib.phylogeny import distance_matrix, neighbor_joining, to_newick, upgma
+from ssislib.phylogeny import distance_matrix, neighbor_joining, site_bootstrap, to_newick, upgma
 
 RECORDS = {"A": "TAAAAAAA", "B": "ATAAAAAA", "C": "AATAGGAA", "D": "AAATGGAA"}
 EXPECTED = [
@@ -162,6 +164,41 @@ class ONTOPhylogenyTests(unittest.TestCase):
             edges=sorted(tree["edges"], key=lambda e: (e["source"], e["target"]))))
         self.assertEqual(self.iron.write_phylogeny(restored), raw)
         return restored
+
+    def _bootstrap(self, records, **kwargs):
+        return site_bootstrap(records, graph_factory=self.Graph,
+                              tree_partitions=self.onto.tree_partitions, **kwargs)
+
+    def test_bootstrap_rooted_unrooted_complete_case(self):
+        records = {"A": "AAA-N", "B": "AAAAN", "C": "GGGGN", "D": "GGGGN"}
+        for method, partitions in (("upgma", [["A", "B"], ["C", "D"]]),
+                                   ("neighbor-joining", [["A", "B"]])):
+            result = self._bootstrap(records, method=method, replicates=20, seed=17)
+            self.assertEqual((result["resampled_sites"], result["excluded_sites"]), (3, 2))
+            self.assertEqual(result["reference_tree"]["rooted"], method == "upgma")
+            self.assertEqual(result["support"], [{"partition": p, "replicates_present": 20, "fraction": 1.0} for p in partitions])
+            self._roundtrip(result["reference_tree"])
+
+    def test_bootstrap_independent_three_split_oracle(self):
+        records = {"A": "AAA", "B": "AGG", "C": "GAG", "D": "GGA"}
+        rng = random.Random(5)
+        counts = Counter()
+        for _ in range(60):
+            sampled = Counter(rng.randrange(3) for _ in range(3))
+            counts[min(range(3), key=lambda i: (-sampled[i], i))] += 1
+        result = self._bootstrap(records, method="neighbor-joining", replicates=60, seed=5)
+        self.assertEqual(counts, Counter({0: 28, 1: 21, 2: 11}))
+        self.assertEqual(result["support"], [{"partition": ["A", "B"], "replicates_present": counts[0], "fraction": counts[0] / 60}])
+        self.assertEqual(result, self._bootstrap(dict(reversed(list(records.items()))), method="neighbor-joining", replicates=60, seed=5))
+
+    def test_bootstrap_invalid_and_budget(self):
+        for opts in ({"replicates": 0}, {"replicates": True}, {"seed": "5"}, {"method": "unknown"}):
+            with self.subTest(opts=opts), self.assertRaises(ValueError):
+                self._bootstrap(dict.fromkeys("ABCD", "AA"), **opts)
+        with self.assertRaises(ValueError):
+            self._bootstrap(dict.fromkeys("ABCD", "NN"))
+        with self.assertRaises(ValueError):
+            self._bootstrap(dict.fromkeys(map(str, range(32)), "AA"), replicates=1000)
 
     def test_phyloxml_roundtrip_preserves_reconstruction(self):
         matrix = distance_matrix(RECORDS, aligned=True)

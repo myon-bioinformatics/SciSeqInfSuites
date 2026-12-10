@@ -298,6 +298,29 @@ absence and exclude history above the mapped gene root. This is an
 explicit binary duplication/loss model: no HGT, incomplete lineage sorting,
 sequence-based homology discovery, dating, or statistical support.
 
+For nonparametric alignment-column support, call
+`site_bootstrap(records, graph_factory=Graph, tree_partitions=tree_partitions,
+method="neighbor-joining", replicates=100, seed=0)` using the canonical
+ONTO Graph and `ontolib.graph_algorithms.tree_partitions` from #89.
+The shared complete-canonical-column contract also serves population
+diversity; each replicate resamples the same column indices for every
+sample and uses the existing p-distance UPGMA or NJ reconstruction.
+Support is a reference-clade (rooted UPGMA) or reference-split (unrooted NJ)
+frequency, not a probability of biological truth; deterministic reconstruction
+ties can inflate it. Missing/ambiguous columns are excluded globally. The
+initial method accepts 1–1000 replicates within both existing eight-million
+comparison and cubic reconstruction budgets; corrected distance models are
+not yet offered for resampling.
+
+`four_gamete_test(records, alphabet="dna")` reports observed pairs of complete
+biallelic alignment sites with all four allele combinations in phased
+haploid samples (at least four). Multiallelic and missing sites are counted
+but not used; the original 1-based alignment positions are preserved.
+This rejects a nonrecombining infinite-sites model, but recurrent mutation
+can also explain incompatibility; it does not estimate recombination events,
+breakpoints or an ancestral recombination graph. At most 250,000 site pairs
+are tested; excess raises rather than silently truncating.
+
 PhyloXML is the primary XML exchange format, owned by [Ironmate](https://github.com/myon-bioinformatics/Ironmate/pull/397). Pass the reconstruction result directly to `ironlib.phylo_xml.write_phylogeny(tree)` and read with `read_phylogeny(raw)`. No SSIS XML implementation or runtime import is needed. The existing cross-provider CI tests the complete round trip before querying ONTO; ONTO #86 additionally checks labelled topology under renamed IDs, connectivity and bridges with a swapped-taxon negative control. Generic topology checks are not XSD validation, biological support estimation or proof of ancestry. Newick remains an optional plain-text export.
 
 ```sh
