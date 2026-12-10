@@ -157,6 +157,20 @@ jobs:
           sparse-checkout-cone-mode: false
           sparse-checkout: |
             dragowing.py
+            vendor/markdown/markdown.py
+            vendor/tools/stdlib_min/plotly_min.py
+      - name: Stage verified FFSS spring and Daniell providers
+        if: matrix.os == 'ubuntu-latest' && matrix.python-version == '3.15'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: myon-bioinformatics/FluidFullSpeedSimulation
+          ref: e9b23d1f302bb3bb275acd0ea59606f7fd1e691a # merged FFSS #108, #109, #112
+          path: .test-deps/structure/FluidFullSpeedSimulation
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            fluidlib/spring_launch_verlet.py
+            fluidlib/daniell_cell.py
       - name: Stage ascii_artist structure provider (main)
         if: matrix.os == 'ubuntu-latest' && matrix.python-version == '3.15'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -206,6 +220,32 @@ jobs:
           sparse-checkout-cone-mode: false
           sparse-checkout: |
             cacherecycle.py
+      - name: Stage verified ONTO ancestry provider
+        if: matrix.os == 'ubuntu-latest' && matrix.python-version == '3.15'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: myon-bioinformatics/ONTO
+          ref: d1e3f6196f25cccfd6e577cbe796590be28d1c86 # merged ONTO #89; canonical tree partitions
+          path: .test-deps/structure/ONTO
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            ontolib/__init__.py
+            onto.py
+            ontolib/graph_algorithms.py
+      - name: Stage verified Ironmate phyloXML provider
+        if: matrix.os == 'ubuntu-latest' && matrix.python-version == '3.15'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: myon-bioinformatics/Ironmate
+          ref: 9c28a874613df10604851c0751603cd195b65442 # merged Ironmate #399; expanded XML capacity
+          path: .test-deps/structure/Ironmate
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            ironlib/__init__.py
+            ironlib/xml_structure.py
+            ironlib/phylo_xml.py
       - name: Record native pytest outcomes and JUnit
         id: native-pytest
         env:
@@ -290,7 +330,7 @@ jobs:
         if: ${{ matrix.python-version == '3.15' && github.event_name == 'pull_request' && (contains(github.event.pull_request.body, '[3kmd-benchmark]') || contains(github.event.pull_request.body, '[9eww-benchmark]')) }}
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: "26"
+          node-version: "26.15.0"
       - name: Prepare the canonical browser builder
         if: ${{ matrix.python-version == '3.15' && github.event_name == 'pull_request' && (contains(github.event.pull_request.body, '[3kmd-benchmark]') || contains(github.event.pull_request.body, '[9eww-benchmark]')) }}
         timeout-minutes: 4
@@ -344,5 +384,5 @@ jobs:
     permissions:
       contents: write
     with:
-      node-version: "26"
+      node-version: "26.15.0"
       check: uv run --locked pytest tests -q
