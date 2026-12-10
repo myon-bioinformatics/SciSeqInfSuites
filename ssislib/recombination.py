@@ -12,12 +12,12 @@ MAX_EDGES = 4 * MAX_EVENTS
 MAX_PROJECTION_WORK = 2_000_000
 
 
-def local_genealogies(arg, *, graph_factory):
+def local_genealogies(arg, *, graph_factory, rooted_tree):
     """Project integer half-open interval ancestry edges to rooted local trees.
 
     Input is an explicit time-oriented ancestry hypothesis, not inferred from
     sequences. Every interval must connect every sample to one root. ONTO's
-    Graph provides relationship lookup and connectivity. Unary vertices are
+    Graph and rooted_tree provide structural validation. Unary vertices are
     retained; root ages and edge lengths use generations, not genetic distance.
     """
     if arg.get("schema") != "interval-ancestry/1" or arg.get("evidence") not in ("provided", "simulated", "inferred"):
@@ -72,16 +72,12 @@ def local_genealogies(arg, *, graph_factory):
             graph.link(child, "local_parent", parent)
             local_edges.append({"source": child, "target": parent, "predicate": "local_parent",
                                 "length": nodes[parent]["age_generations"] - nodes[child]["age_generations"]})
-        graph.validate()
-        roots = [n for n in graph.nodes if not graph.out(n, "local_parent")]
-        tips = {n for n in graph.nodes if not graph.inc(n, "local_parent")}
-        if len(roots) != 1 or tips != samples.keys():
-            raise ValueError("interval must have one root and exactly the declared sample tips")
-        root = roots[0]
-        if len(graph.inc(root, "local_parent")) < 2:
+        structure = rooted_tree(graph, predicate="local_parent")
+        if set(structure["leaves"]) != samples.keys():
+            raise ValueError("interval must have exactly the declared sample tips")
+        root = structure["root"]
+        if len(structure["children"][root]) < 2:
             raise ValueError("local root must be the most recent common ancestor")
-        if set(graph.traverse(root, ("local_parent",), direction="in")) | {root} != graph.nodes.keys():
-            raise ValueError("disconnected local genealogy")
         tree = {"schema": "local-genealogy/1", "evidence": arg["evidence"],
                 "method": "interval-projection", "rooted": True, "representation_root": root,
                 "branch_length_unit": "generations", "negative_branch_lengths": 0,

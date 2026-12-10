@@ -146,7 +146,6 @@ class ONTOPhylogenyTests(unittest.TestCase):
                 raise ValueError("ONTO must be imported from the explicitly staged checkout")
         cls.onto = algorithms
         cls.Graph = typed.Graph
-        cls.dependency_order = staticmethod(typed.dependency_order)
         ironmate = (Path(root) / "Ironmate").resolve(strict=True)
         sys.path.insert(0, str(ironmate))
         try:
@@ -272,7 +271,7 @@ class ONTOPhylogenyTests(unittest.TestCase):
                 "nodes": nodes, "edges": edges}
 
     def test_interval_genealogies_independent_fixture_and_xml(self):
-        rows = local_genealogies(self._interval_fixture(), graph_factory=self.Graph)["intervals"]
+        rows = local_genealogies(self._interval_fixture(), graph_factory=self.Graph, rooted_tree=self.onto.rooted_tree)["intervals"]
         self.assertEqual([(r["left"], r["right"], r["tmrca_generations"]) for r in rows],
                          [(0, 4, 5), (4, 10, 6)])
         for row, root, pair in zip(rows, ("rL", "rR"), (["A", "B"], ["A", "C"]), strict=True):
@@ -282,10 +281,17 @@ class ONTOPhylogenyTests(unittest.TestCase):
             graph = self._graph(tree)
             self.assertEqual(self.onto.tree_partitions(graph, root=root)["partitions"], [pair])
             weights = {(e["source"], e["predicate"], e["target"]): e["length"] for e in tree["edges"]}
-            paths = self.onto.all_pairs_shortest_paths(graph, predicates=["local_parent"],
-                                                       direction="out", weights=weights)
+            paths = self.onto.dijkstra(graph, root, predicates=["local_parent"],
+                                                       direction="in", weights=weights)["distance"]
             for sample in "ABC":
-                self.assertAlmostEqual(paths[sample][root], row["tmrca_generations"])
+                self.assertAlmostEqual(paths[sample], row["tmrca_generations"])
+        left, right = [self._graph(row["tree"]) for row in rows]
+        difference = self.onto.tree_partition_distance(
+            left, right, left_predicates=["local_parent"], right_predicates=["local_parent"],
+            left_root="rL", right_root="rR")
+        self.assertEqual(difference["distance"], 2)
+        self.assertEqual(difference["left_only"], [list("AB")])
+        self.assertEqual(difference["right_only"], [list("AC")])
 
     def test_interval_genealogies_reject_malformed_ancestry(self):
         for mutate in (lambda a: a["edges"].append(a["edges"][0].copy()),
@@ -299,12 +305,12 @@ class ONTOPhylogenyTests(unittest.TestCase):
             arg = self._interval_fixture()
             mutate(arg)
             with self.subTest(arg=arg), self.assertRaises(ValueError):
-                local_genealogies(arg, graph_factory=self.Graph)
+                local_genealogies(arg, graph_factory=self.Graph, rooted_tree=self.onto.rooted_tree)
         arg = self._interval_fixture()
         arg["nodes"].append({"id": "above", "label": None, "age_generations": 8})
         arg["edges"].append({"source": "rL", "target": "above", "left": 0, "right": 4})
         with self.assertRaisesRegex(ValueError, "most recent"):
-            local_genealogies(arg, graph_factory=self.Graph)
+            local_genealogies(arg, graph_factory=self.Graph, rooted_tree=self.onto.rooted_tree)
 
     def test_zero_recombination_matches_kingman(self):
         for seed in range(64):
@@ -316,7 +322,7 @@ class ONTOPhylogenyTests(unittest.TestCase):
                              [e["age_generations"] for e in expected["events"]])
             self.assertEqual([e["payload"]["children"] for e in result["events"]],
                              [e["children"] for e in expected["events"]])
-            rows = local_genealogies(result["arg"], graph_factory=self.Graph)["intervals"]
+            rows = local_genealogies(result["arg"], graph_factory=self.Graph, rooted_tree=self.onto.rooted_tree)["intervals"]
             self.assertEqual([(r["left"], r["right"], r["tmrca_generations"]) for r in rows],
                              [(0, 2, expected["tmrca_generations"])])
             self.assertEqual({(e["source"], e["target"], e["length"]) for e in rows[0]["tree"]["edges"]},
@@ -327,7 +333,7 @@ class ONTOPhylogenyTests(unittest.TestCase):
             opts = dict(effective_size=10, boundaries=[0, 1, 2], recombination_rates=[.05], jump_events=self.jump_events, seed=seed)
             result = simulate_linked_loci(list("ABC"), **opts)
             self.assertEqual(result, simulate_linked_loci(list("CBA"), **opts))
-            rows = local_genealogies(result["arg"], graph_factory=self.Graph)["intervals"]
+            rows = local_genealogies(result["arg"], graph_factory=self.Graph, rooted_tree=self.onto.rooted_tree)["intervals"]
             roots = {locus: row["tree"]["representation_root"] for row in rows
                      for locus in range(row["left"], row["right"])}
             self.assertEqual([roots[0], roots[1]], result["roots"])
@@ -336,10 +342,10 @@ class ONTOPhylogenyTests(unittest.TestCase):
                 graph = self._graph(tree)
                 root = tree["representation_root"]
                 weights = {(e["source"], e["predicate"], e["target"]): e["length"] for e in tree["edges"]}
-                paths = self.onto.all_pairs_shortest_paths(graph, predicates=["local_parent"],
-                                                           direction="out", weights=weights)
+                paths = self.onto.dijkstra(graph, root, predicates=["local_parent"],
+                                                           direction="in", weights=weights)["distance"]
                 for sample in ("n0", "n1", "n2"):
-                    self.assertAlmostEqual(paths[sample][root], row["tmrca_generations"])
+                    self.assertAlmostEqual(paths[sample], row["tmrca_generations"])
                 self.assertEqual(tree["evidence"], "simulated")
                 if seed == 0:
                     self._roundtrip(tree)
@@ -402,7 +408,7 @@ class ONTOPhylogenyTests(unittest.TestCase):
                 self.assertEqual(p["resolved_loci"], finished)
             self.assertEqual(active, {})
             self.assertEqual(result["roots"], [resolved[i] for i in range(4)])
-            rows = local_genealogies(result["arg"], graph_factory=self.Graph)["intervals"]
+            rows = local_genealogies(result["arg"], graph_factory=self.Graph, rooted_tree=self.onto.rooted_tree)["intervals"]
             for locus, (start, end) in enumerate(zip(cuts, cuts[1:])):
                 row, = [row for row in rows if row["left"] <= start < end <= row["right"]]
                 tree = row["tree"]
@@ -411,10 +417,10 @@ class ONTOPhylogenyTests(unittest.TestCase):
                 self.assertEqual({(e["source"], e["target"]) for e in tree["edges"]}, expected[locus])
                 graph = self._graph(tree)
                 weights = {(e["source"], e["predicate"], e["target"]): e["length"] for e in tree["edges"]}
-                paths = self.onto.all_pairs_shortest_paths(graph, predicates=["local_parent"],
-                                                           direction="out", weights=weights)
+                paths = self.onto.dijkstra(graph, root, predicates=["local_parent"],
+                                                           direction="in", weights=weights)["distance"]
                 for sample in ("n0", "n1", "n2"):
-                    self.assertAlmostEqual(paths[sample][root], row["tmrca_generations"])
+                    self.assertAlmostEqual(paths[sample], row["tmrca_generations"])
                 if seed == 0:
                     self._roundtrip(tree)
             if seed == 0:
@@ -457,7 +463,7 @@ class ONTOPhylogenyTests(unittest.TestCase):
                                if e["event"] == "recombination"]
             breakpoints.update(observed_breaks)
             recombining += bool(observed_breaks)
-            rows = local_genealogies(run["arg"], graph_factory=self.Graph)["intervals"]
+            rows = local_genealogies(run["arg"], graph_factory=self.Graph, rooted_tree=self.onto.rooted_tree)["intervals"]
             self.assertEqual(len(run["roots"]), len(intervals))
             times = []
             for i, (left, right) in enumerate(intervals):
@@ -579,7 +585,7 @@ class ONTOPhylogenyTests(unittest.TestCase):
                                           jump_events=self.jump_events, seed=seed)
             expected = self._simulate_kingman(list("ABC"), effective_size=10, seed=seed)
             self.assertEqual(result["roots"], [expected["tree"]["representation_root"]]*16)
-            row, = local_genealogies(result["arg"], graph_factory=self.Graph)["intervals"]
+            row, = local_genealogies(result["arg"], graph_factory=self.Graph, rooted_tree=self.onto.rooted_tree)["intervals"]
             self.assertEqual((row["left"], row["right"]), (0, 16))
             self.assertEqual(row["tmrca_generations"], expected["tmrca_generations"])
             self.assertEqual({(e["source"], e["target"], e["length"]) for e in row["tree"]["edges"]},
@@ -602,10 +608,10 @@ class ONTOPhylogenyTests(unittest.TestCase):
         ancestry = self.onto.common_ancestors(graph, tips, predicate="simulated_parent")
         self.assertEqual(ancestry["lowest_common_ancestors"], [root])
         weights = {(e["source"], e["predicate"], e["target"]): e["length"] for e in tree["edges"]}
-        distances = self.onto.all_pairs_shortest_paths(graph, predicates=["simulated_parent"],
-                                                      direction="out", weights=weights)
+        distances = self.onto.dijkstra(graph, root, predicates=["simulated_parent"],
+                                       direction="in", weights=weights)["distance"]
         for tip in tips:
-            self.assertAlmostEqual(distances[tip][root], result["tmrca_generations"])
+            self.assertAlmostEqual(distances[tip], result["tmrca_generations"])
         self.assertEqual(self.onto.tree_partitions(graph, root=root)["leaves"], sorted(tips))
 
     def test_deep_tree_uses_ironmate_expanded_capacity(self):
@@ -692,8 +698,8 @@ class ONTOPhylogenyTests(unittest.TestCase):
 
     def _reconciliation_options(self):
         return dict(gene_root="g", species_root="R", gene_predicate="parent",
-                    species_predicate="parent", dependency_order=self.dependency_order,
-                    common_ancestors=self.onto.common_ancestors)
+                    species_predicate="parent", rooted_tree=self.onto.rooted_tree,
+                    tree_lca=self.onto.tree_lca)
 
     def test_gene_reconciliation_independent_duplication_loss_fixture(self):
         species = self._lineage_graph([("A", "X"), ("B", "X"), ("X", "R"), ("C", "R")])
@@ -767,7 +773,7 @@ class ONTOPhylogenyTests(unittest.TestCase):
         leaves = {n["id"]: RECORDS[n["label"]] for n in tree["nodes"] if n["label"] is not None}
         root = tree["representation_root"]
         result = ancestral_parsimony(graph, leaves, root=root, predicate="inferred_parent",
-                                     dependency_order=self.dependency_order)
+                                     rooted_tree=self.onto.rooted_tree)
         self.assertEqual(result["minimum_changes"], 6)
         self.assertEqual(result["minimum_changes_by_site"], [1, 1, 1, 1, 1, 1, 0, 0])
         self.assertEqual(result["ancestor_states"]["n4"], ["A"] * 8)
@@ -797,7 +803,7 @@ class ONTOPhylogenyTests(unittest.TestCase):
             graph.add(node, "node")
         for leaf in ("a", "b", "c"):
             graph.link(leaf, "parent", "root")
-        opts = dict(root="root", predicate="parent", dependency_order=self.dependency_order,
+        opts = dict(root="root", predicate="parent", rooted_tree=self.onto.rooted_tree,
                     alphabet="rna")
         rows = {"a": "AN-", "b": "GNN", "c": "R-N"}
         result = ancestral_parsimony(graph, rows, **opts)
@@ -815,7 +821,7 @@ class ONTOPhylogenyTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             ancestral_parsimony(graph, rows, **opts)
         # Disconnected two-node cycle with each nonroot having one parent:
-        # the canonical ONTO topological order, not a second cycle detector, rejects it.
+        # the canonical ONTO rooted-tree validator rejects it.
         cyclic = self.Graph()
         for node in ("root", "a", "b", "x", "y"):
             cyclic.add(node, "node")

@@ -252,9 +252,9 @@ is null. These are sample statistics; a neutral-model interpretation requires
 additional assumptions (e.g. population history and mutation model), not
 proof of selection, ancestry, or phasing. No imputation.
 
-The existing CI stages [ONTO #87](https://github.com/myon-bioinformatics/ONTO/pull/87)
-with its canonical Graph and dependency_order from `onto.py`, common_ancestors and
-all_pairs_shortest_paths. The independent synthetic lineage fixture is
+The existing CI stages [ONTO #92](https://github.com/myon-bioinformatics/ONTO/pull/92)
+with its canonical Graph from `onto.py`, rooted_tree, tree_lca, common_ancestors,
+tree_partition_distance and shortest-path operations. The independent synthetic lineage fixture is
 kept separate from the inferred tree; NJ is checked as an undirected
 branch graph, never rooted for ancestor queries. Distance reconstruction and population
 statistics have no ONTO runtime import.
@@ -262,15 +262,16 @@ statistics have no ONTO runtime import.
 For ancestral nucleotide states on an explicitly rooted ONTO graph, use:
 
 ```python
-from onto import Graph, dependency_order
+from onto import Graph
+from ontolib.graph_algorithms import rooted_tree
 from ssislib.ancestral import ancestral_parsimony
 # graph uses the selected child -> parent predicate; leaf_records keys are leaf IDs.
 # graph and leaf_records must describe the caller's explicit rooted hypothesis.
 result = ancestral_parsimony(graph, leaf_records, root=root_id, predicate="inferred_parent",
-                            dependency_order=dependency_order)
+                            rooted_tree=rooted_tree)
 ```
 
-The caller supplies the canonical ONTO graph and ordering operation; SSIS
+The caller supplies the canonical ONTO graph and rooted-tree operation; SSIS
 does not implement a second graph traversal or cycle detector. Equal-cost
 Sankoff parsimony returns per-site minimum changes and the set of states
 that occurs in at least one globally optimal reconstruction at each internal
@@ -285,8 +286,8 @@ fixture against exhaustive enumeration and rejects cycles/missing/duplicate pare
 Gene/species-tree reconciliation is available through
 `ssislib.gene_reconciliation.reconcile_gene_tree`. Give both rooted binary
 ONTO graphs, their roots, child-to-parent predicates, a complete explicit
-gene-leaf to species-leaf mapping, and ONTO's `dependency_order` and
-`common_ancestors` callables. The function reuses the ancestral-state
+gene-leaf to species-leaf mapping, and ONTO's `rooted_tree` and
+`tree_lca` callables. The species tree snapshot is reused for every LCA query. The function reuses the ancestral-state
 module's rooted lineage input contract and ONTO's LCA and traversal. It
 returns the species mapping for every gene node, inferred speciation and
 duplication events, model loss counts on gene edges, and all unordered
@@ -352,7 +353,7 @@ The verified Ironmate #399 expansion (32 MiB, depth 256, 250,000 nodes)
 is exercised with a 70-level UPGMA tree in existing cross-provider CI.
 
 For explicit interval ancestry, `ssislib.recombination.local_genealogies(arg,
-graph_factory=Graph)` projects the `interval-ancestry/1` node/edge table
+graph_factory=Graph, rooted_tree=rooted_tree)` projects the `interval-ancestry/1` node/edge table
 to rooted local trees at all supplied interval boundaries. Nodes have id,
 sample label (null for internal nodes) and age_generations; edges specify
 source (child), target (parent), left and right (integer, 0-based, half-open).
@@ -360,7 +361,7 @@ Samples are contemporaneous and present over the whole declared genome;
 each interval must be a connected tree rooted at its MRCA. Strictly older
 parent ages, duplicate/overlapping parents, missing samples and unused
 nodes are checked. Unary internal vertices remain; a unary root is refused.
-ONTO supplies Graph lookup, traversal and validation. This is projection of
+ONTO supplies Graph lookup and rooted-tree validation. This is projection of
 an explicit ancestry hypothesis, not reconstruction of an ARG from sequences.
 No XML implementation: each local tree can be passed to Ironmate's existing
 profile if it satisfies that profile's separate bounds and token rules.
