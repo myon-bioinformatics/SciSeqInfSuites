@@ -14,7 +14,9 @@ from ssislib.conductor_rail_reference import (
 from ssislib.consecutive_reaction_reference import consecutive_reaction_state
 from ssislib.coupled_modes_reference import coupled_modes_state
 from ssislib.damped_driven_oscillator_reference import damped_driven_oscillator_steady
+from ssislib.double_pendulum_reference import double_pendulum_small_modes
 from ssislib.kepler_orbit_reference import kepler_orbit_elements
+from ssislib.leaky_integrate_fire_reference import lif_firing_rate
 from ssislib.logistic_growth_reference import logistic_growth_state
 from ssislib.michaelis_menten_reference import (
     michaelis_menten_state,
@@ -22,8 +24,11 @@ from ssislib.michaelis_menten_reference import (
 )
 from ssislib.mutual_inductance_reference import mutual_inductance_lc_state
 from ssislib.predator_prey_reference import predator_prey_invariant
+from ssislib.radiative_cooling_reference import radiative_cooling_linearized
 from ssislib.reversible_reaction_reference import reversible_reaction_state
 from ssislib.rlc_circuit_reference import rlc_natural_response
+from ssislib.rutherford_scattering_reference import rutherford_scattering_angle
+from ssislib.second_order_reaction_reference import second_order_reaction_state
 from ssislib.sir_epidemic_reference import sir_epidemic_thresholds
 from ssislib.two_body_spring_reference import two_body_spring_state
 from ssislib.two_body_thermal_reference import two_body_thermal_state
@@ -264,6 +269,34 @@ class TestExamScienceReferences(unittest.TestCase):
         self.assertAlmostEqual(res["r0"], 4.0, places=12)
         self.assertAlmostEqual(res["s_peak_threshold"], 250.0, places=12)
         self.assertGreater(res["peak_infected"], 10.0)
+
+    def test_double_pendulum_small_modes(self) -> None:
+        res = double_pendulum_small_modes()
+        self.assertAlmostEqual(res["omega_low_rad_s"], math.sqrt(9.8 * (2.0 - math.sqrt(2.0))), places=11)
+        self.assertAlmostEqual(res["omega_high_rad_s"], math.sqrt(9.8 * (2.0 + math.sqrt(2.0))), places=11)
+
+    def test_rutherford_scattering_angle(self) -> None:
+        res = rutherford_scattering_angle(k_c=1.0, mass_kg=1.0, v_inf_mps=2.0, impact_param_m=0.5)
+        self.assertAlmostEqual(res["scattering_angle_rad"], 2.0 * math.atan2(0.25, 0.5), places=12)
+        self.assertGreater(res["eccentricity"], 1.0)
+
+    def test_second_order_reaction_equal_and_unequal(self) -> None:
+        res_eq = second_order_reaction_state(2.0, a0=1.0, b0=1.0, k=0.5)
+        self.assertAlmostEqual(res_eq["a"], 0.5, places=12)
+        res_un = second_order_reaction_state(2.0, a0=1.0, b0=1.5, k=0.4)
+        self.assertAlmostEqual(res_un["a"] + res_un["c"], 1.0, places=12)
+        self.assertAlmostEqual(res_un["b"] + res_un["c"], 1.5, places=12)
+
+    def test_radiative_cooling_linearized(self) -> None:
+        res = radiative_cooling_linearized()
+        self.assertGreater(res["radiative_conductance_w_per_k"], 0.0)
+        self.assertGreater(res["tau_linear_s"], 0.0)
+
+    def test_lif_firing_rate(self) -> None:
+        res = lif_firing_rate()
+        self.assertGreater(res["firing_rate_hz"], 0.0)
+        sub_th = lif_firing_rate(i_ext_a=0.5e-9)
+        self.assertEqual(sub_th["firing_rate_hz"], 0.0)
 
 
 if __name__ == "__main__":
