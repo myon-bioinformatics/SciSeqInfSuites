@@ -542,6 +542,49 @@ def _integer_wavelet_values(values):
     return data
 
 
+def _integer_wavelet_forward(values, split):
+    data = _integer_wavelet_values(values)
+    width = len(data)
+    while width > 1:
+        data[:width] = split(data[:width])
+        width = (width + 1) // 2
+    return data
+
+
+def _integer_wavelet_inverse(coefficients, join):
+    data = _integer_wavelet_values(coefficients)
+    widths = []
+    width = len(data)
+    while width > 1:
+        widths.append(width)
+        width = (width + 1) // 2
+    for width in reversed(widths):
+        data[:width] = join(data[:width])
+    return data
+
+
+def _haar_split(values):
+    low, detail = [], []
+    for a, b in zip(values[::2], values[1::2]):
+        d = b - a
+        low.append(a + d // 2)
+        detail.append(d)
+    if len(values) % 2:
+        low.append(values[-1])
+    return low + detail
+
+
+def _haar_join(values):
+    middle = (len(values) + 1) // 2
+    restored = []
+    for s, d in zip(values[:middle], values[middle:]):
+        a = s - d // 2
+        restored.extend((a, a + d))
+    if len(values) % 2:
+        restored.append(values[middle - 1])
+    return restored
+
+
 def integer_haar(values):
     """Full reversible 1-D integer Haar lifting transform, finest pairs first.
 
@@ -552,42 +595,51 @@ def integer_haar(values):
     Python integers are exact, and coefficients may need more bits than input.
     No padding, quantization, entropy coding or storage policy is performed.
     """
-    data = _integer_wavelet_values(values)
-    width = len(data)
-    while width > 1:
-        low, detail = [], []
-        for i in range(0, width - 1, 2):
-            a, b = data[i], data[i + 1]
-            d = b - a
-            low.append(a + d // 2)
-            detail.append(d)
-        if width % 2:
-            low.append(data[width - 1])
-        data[:width] = low + detail
-        width = len(low)
-    return data
+    return _integer_wavelet_forward(values, _haar_split)
 
 
 def inverse_integer_haar(coefficients):
     """Restore exactly the original integer sequence from integer_haar's layout."""
-    data = _integer_wavelet_values(coefficients)
-    widths = []
-    width = len(data)
-    while width > 1:
-        widths.append(width)
-        width = (width + 1) // 2
-    for width in reversed(widths):
-        half = width // 2
-        low_width = width - half
-        restored = []
-        for i in range(half):
-            d = data[low_width + i]
-            a = data[i] - d // 2
-            restored.extend((a, a + d))
-        if width % 2:
-            restored.append(data[low_width - 1])
-        data[:width] = restored
-    return data
+    return _integer_wavelet_inverse(coefficients, _haar_join)
+
+
+def _cdf53_split(values):
+    even, odd = values[::2], values[1::2]
+    # Whole-sample symmetric extension: reflect the missing neighbour.
+    detail = [v - (even[i] + even[min(i + 1, len(even) - 1)]) // 2
+              for i, v in enumerate(odd)]
+    low = [v + (detail[max(0, i - 1)] + detail[min(i, len(detail) - 1)] + 2) // 4
+           for i, v in enumerate(even)]
+    return low + detail
+
+
+def _cdf53_join(values):
+    middle = (len(values) + 1) // 2
+    low, detail = values[:middle], values[middle:]
+    even = [v - (detail[max(0, i - 1)] + detail[min(i, len(detail) - 1)] + 2) // 4
+            for i, v in enumerate(low)]
+    restored = []
+    for i, d in enumerate(detail):
+        restored.extend((even[i], d + (even[i] + even[min(i + 1, len(even) - 1)]) // 2))
+    if len(low) > len(detail):
+        restored.append(even[-1])
+    return restored
+
+
+def integer_cdf53(values):
+    """Full reversible 1-D 5/3 lifting with even-index low band and symmetric ends.
+
+    Predict odd samples using the floor of adjacent even-sample averages;
+    update even samples using floor((left_detail + right_detail + 2)/4).
+    Use the same length-derived, coarsest-to-finest layout as integer_haar.
+    No padding, floating point, discarded coefficients, or JPEG 2000 codestream.
+    """
+    return _integer_wavelet_forward(values, _cdf53_split)
+
+
+def inverse_integer_cdf53(coefficients):
+    """Invert integer_cdf53 exactly, including odd lengths and signed values."""
+    return _integer_wavelet_inverse(coefficients, _cdf53_join)
 
 
 def fft(values):
