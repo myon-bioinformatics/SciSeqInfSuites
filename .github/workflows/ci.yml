@@ -199,12 +199,12 @@ jobs:
             pswlib/__init__.py
             pswlib/browser.py
             pswlib/html.py
-      - name: Stage TalkCompress structure provider (main)
+      - name: Stage verified TalkCompress structure and transform provider
         if: matrix.os == 'ubuntu-latest' && matrix.python-version == '3.15'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: myon-bioinformatics/TalkCompress
-          ref: main
+          ref: 6ad55a6cde05fc246dd1aa4098cfc2f220bebae8 # merged TalkCompress #302; integer transform selection
           path: .test-deps/structure/TalkCompress
           persist-credentials: false
           sparse-checkout-cone-mode: false

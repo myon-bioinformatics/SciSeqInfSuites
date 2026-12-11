@@ -534,9 +534,15 @@ samples and updates the low band using the rounded quarter sum of adjacent
 details. See [ITU-T T.801, G.4.1.1](https://www.itu.int/epublications/publication/itu-t-t-801-v3-2023-08-information-technology-jpeg-2000-image-coding-system-extensions).
 The exact integer lifting equations are used here, not a JPEG 2000
 codestream implementation. For a ramp `[0,10,20,30,40,50,60,70,80]`, the
-5/3 result is `[40,80,0,0,0,0,0,0,0]`. The existing storage test compares
-identity, Haar and 5/3 with identical inputs and complete receipts. No
-two-dimensional transform or float-bit encoding in this change.
+5/3 result is `[40,80,0,0,0,0,0,0,0]`. The existing storage test delegates candidate selection to
+[TalkCompress's select_integer_transform](https://github.com/myon-bioinformatics/TalkCompress/pull/302)
+and verified storage measurement to CaChereCyCle. It compares identity,
+Haar and 5/3 in both TNI1 and minimum-width TNB1 (six candidates) with
+identical inputs and complete method/encoding/source/packet receipts.
+The selected packet is independently decoded and inverse-transformed;
+an unrepresentable coefficient is an unavailable candidate, not a
+truncated value. No two-dimensional transform or float-bit encoding in
+this change.
 
 CLI: `python -S -m ssislib.signal wav-info tone.wav` (also `levels`,
 `spectrum [--stft]`, `silence`, `pitch [--transpose SEMITONES]`; each reads

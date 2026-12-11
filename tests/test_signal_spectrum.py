@@ -777,47 +777,60 @@ class IntegerWaveletTests(unittest.TestCase):
             "steps": [1000 if i < 512 else -1000 for i in range(1025)],
             "noise": [rng.randrange(-32768, 32768) for _ in range(1025)],
         }
+        transforms = {
+            "integer-haar/1": (signal.integer_haar, signal.inverse_integer_haar),
+            "integer-cdf53/1": (signal.integer_cdf53, signal.inverse_integer_cdf53),
+        }
+        inverses = {"identity": tuple, **{name: pair[1] for name, pair in transforms.items()}}
         report = {}
         for name, values in cases.items():
-            original = talk.pack_integer_rows(([x] for x in values), columns=1)
-            candidates = {}
-            transforms = {
-                "identity": (tuple, tuple),
-                "integer-haar/1": (signal.integer_haar, signal.inverse_integer_haar),
-                "integer-cdf53/1": (signal.integer_cdf53, signal.inverse_integer_cdf53),
-            }
-            for method, (forward, inverse) in transforms.items():
-                coefficients = forward(values)
-                packet = talk.pack_integer_rows(([x] for x in coefficients), columns=1)
-                width, rows = talk.unpack_integer_rows(packet)
-                self.assertEqual(width, 1)
-                restored = [row[0] for row in rows]
-                restored = list(inverse(restored))
-                self.assertEqual(restored, values)
-                self.assertEqual(talk.pack_integer_rows(([x] for x in restored), columns=1), original)
-                receipt = json.dumps({"schema": "ssis-wavelet-storage-comparison/1",
-                                      "method": method, "length": len(values),
-                                      "source_sha256": sha256(original).hexdigest(),
-                                      "packet_sha256": sha256(packet).hexdigest()},
-                                     sort_keys=True, separators=(",", ":")).encode("utf-8")
-                measured = ccc.measure_binary_cache({"coefficients": packet}, receipt=receipt)
-                self.assertEqual(measured["logical_bytes"], len(packet) + len(receipt))
-                self.assertEqual(measured["total_bytes"], measured["ccz_bytes"] + len(receipt))
-                candidates[method] = {"packet_bytes": len(packet), "ccz_bytes": measured["ccz_bytes"],
-                                      "receipt_bytes": measured["receipt_bytes"],
-                                      "total_bytes": measured["total_bytes"]}
-            # Measure rather than assuming that a transform always wins.
-            report[name] = {"candidates": candidates,
-                            "preferred": min(candidates, key=lambda k: candidates[k]["total_bytes"])}
-        # A wider-than-int64 detail is valid in the transform, but cannot be
-        # silently truncated into the existing signed integer packet.
+            def receipt_for(method, encoding, original, packet):
+                return json.dumps({"schema": "ssis-wavelet-storage-comparison/1",
+                                   "method": method, "encoding": encoding,
+                                   "length": len(values),
+                                   "source_sha256": sha256(original).hexdigest(),
+                                   "packet_sha256": sha256(packet).hexdigest()},
+                                  sort_keys=True, separators=(",", ":")).encode("utf-8")
+
+            result = talk.select_integer_transform(
+                values, transforms=transforms, measure=ccc.measure_binary_cache,
+                receipt_for=receipt_for)
+            self.assertEqual(len(result["candidates"]), 6)
+            self.assertTrue(all(row["status"] == "verified" for row in result["candidates"]))
+            selected = result["selected"]
+            baseline, = [row for row in result["candidates"]
+                         if row["method"] == "identity" and row["encoding"] == "TNI1"]
+            self.assertLessEqual(selected["total_bytes"], baseline["total_bytes"])
+            self.assertEqual(selected["total_bytes"],
+                             min(row["total_bytes"] for row in result["candidates"]))
+            receipt = json.loads(selected["receipt"])
+            self.assertEqual(receipt["method"], selected["method"])
+            self.assertEqual(receipt["encoding"], selected["encoding"])
+            self.assertEqual(receipt["packet_sha256"], sha256(selected["packet"]).hexdigest())
+            width, rows = talk.unpack_integer_rows(selected["packet"])
+            self.assertEqual(width, 1)
+            restored = list(inverses[receipt["method"]](tuple(row[0] for row in rows)))
+            self.assertEqual(restored, values)
+            self.assertEqual(receipt["length"], len(restored))
+            original = talk.pack_integer_rows(([x] for x in restored), columns=1)
+            self.assertEqual(receipt["source_sha256"], sha256(original).hexdigest())
+            report[name] = {"candidates": result["candidates"],
+                            "preferred": {key: selected[key] for key in
+                                          ("method", "encoding", "total_bytes")},
+                            "identity_tni1_bytes": baseline["total_bytes"]}
+
+        # Wider coefficients are mathematically valid but unavailable in
+        # the existing signed integer packet. Keep identity as a candidate.
         extreme = [-(1 << 63), (1 << 63) - 1]
-        coefficients = signal.integer_haar(extreme)
-        self.assertEqual(signal.inverse_integer_haar(coefficients), extreme)
-        with self.assertRaises(ValueError):
-            talk.pack_integer_rows(([x] for x in coefficients), columns=1)
-        self.assertEqual(talk.unpack_integer_rows(
-            talk.pack_integer_rows(([x] for x in extreme), columns=1)), (1, [[x] for x in extreme]))
+        result = talk.select_integer_transform(
+            extreme, transforms=transforms, measure=ccc.measure_binary_cache,
+            receipt_for=lambda method, encoding, original, packet: b"boundary fixture")
+        self.assertTrue(any(row["method"] == "integer-haar/1" and
+                            row["status"] == "unavailable" for row in result["candidates"]))
+        selected = result["selected"]
+        width, rows = talk.unpack_integer_rows(selected["packet"])
+        self.assertEqual(width, 1)
+        self.assertEqual(list(inverses[selected["method"]](tuple(row[0] for row in rows))), extreme)
         print(json.dumps({"schema": "ssis-wavelet-storage-experiment/1", "cases": report},
                          sort_keys=True, allow_nan=False))
 
