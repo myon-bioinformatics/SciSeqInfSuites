@@ -994,6 +994,35 @@ def note_plan(text, bpm=120, note_unit=8, key="C", transpose=0, chords=False):
     return plan
 
 
+def transpose_text(text, semitones):
+    """Shift pitched note tokens (e.g. ``C4``, ``D♭4♩``) in ``text`` by ``semitones`` (−24…24)."""
+    if not isinstance(text, str):
+        raise ValueError("text must be a string")
+    if type(semitones) is not int or not -24 <= semitones <= 24:
+        raise ValueError("semitones must be an integer from -24 to 24")
+    if semitones == 0:
+        return text
+    names = ("C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B")
+    lines = []
+    for line in text.splitlines():
+        prefix, sep, body = line.partition("=") if "=" in line else ("", "", line)
+        out = []
+        for token in re.split(r"[ \t\r\f\v,]+", body):
+            if not token:
+                continue
+            pitch_text, valued = re.fullmatch(r"(.*?)([♬♪♩🎵🎶]*)", token).groups()
+            if re.fullmatch(r"[A-Ga-g][#b♯♭]?-?\d+", pitch_text):
+                moved = note_number(pitch_text) + semitones
+                if not 0 <= moved <= 127:
+                    raise ValueError(f"note outside MIDI 0..127: {token}")
+                out.append(f"{names[moved % 12]}{moved // 12 - 1}{valued}")
+            else:
+                out.append(token)
+        joined = " ".join(out)
+        lines.append(f"{prefix.rstrip()} = {joined}".rstrip() if sep else joined)
+    return "\n".join(lines) + ("\n" if text.endswith("\n") else "")
+
+
 def resample(samples, ratio):
     """Play channel × frame ``ratio`` times as fast (linear interpolation): the pitch is multiplied by ``ratio`` and
     the length divided by it — how a sampler transposes a recording by ``12·log2(ratio)`` semitones."""
