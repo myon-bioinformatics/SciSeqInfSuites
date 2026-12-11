@@ -67,6 +67,29 @@ class TestExamScienceReferences(unittest.TestCase):
         self.assertGreater(res["v_terminal_mps"], 0.0)
         self.assertLess(res["v_terminal_mps"], 5.0)
 
+    def test_conductor_rail_capacitor_current_charge_and_joule_integral(self) -> None:
+        for v0, resistance, capacitance in ((5., 2., .5), (2., 3., .8), (0., 2., .5)):
+            bl = .5 * .4
+            i0 = bl * v0 / resistance
+            initial = conductor_rail_capacitor(0., v0_mps=v0,
+                                               resistance_ohm=resistance, capacitance_f=capacitance)
+            self.assertAlmostEqual(initial["current_a"], i0, places=14)
+            self.assertEqual(initial["charge_c"], 0.)
+            self.assertAlmostEqual(initial["velocity_mps"], v0, places=14)
+            tau = initial["tau_s"]
+            for t in (0., .1 * tau, tau, 3 * tau, 20 * tau):
+                with self.subTest(v0=v0, resistance=resistance, capacitance=capacitance, t=t):
+                    row = conductor_rail_capacitor(t, v0_mps=v0,
+                                                   resistance_ohm=resistance, capacitance_f=capacitance)
+                    self.assertAlmostEqual(row["current_a"],
+                                           (bl * row["velocity_mps"] - row["charge_c"] / capacitance) / resistance,
+                                           places=13)
+                    self.assertAlmostEqual(row["current_a"], i0 * math.exp(-t / tau), places=13)
+                    self.assertAlmostEqual(row["charge_c"], -i0 * tau * math.expm1(-t / tau), places=13)
+                    self.assertAlmostEqual(row["joule_heat_j"],
+                                           -.5 * resistance * i0**2 * tau * math.expm1(-2 * t / tau),
+                                           places=13)
+
     def test_adiabatic_piston_small_oscillation(self) -> None:
         res = adiabatic_piston_small_oscillation(
             mass_kg=2.0, area_m2=0.01, p_eq_pa=1.0e5, x0_m=0.25, gamma=1.4

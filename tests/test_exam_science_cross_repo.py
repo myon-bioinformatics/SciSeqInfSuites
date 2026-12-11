@@ -1,0 +1,357 @@
+"""19 independent SSIS/FFSS model contracts on a common observation grid.
+
+An explicit exam-provider checkout is required in the native CI lane.
+Closed form, linearized, steady-state and invariant-only references are
+deliberately distinguished; self-convergence is not an analytic oracle.
+"""
+import importlib
+import inspect
+import math
+import os
+import re
+import unittest
+from pathlib import Path
+
+from ssislib import load_vendored
+from ssislib.waveform_compare import compare_waveforms
+
+_cli = load_vendored("ssis_cli_args", "vendor/cli_args.py")
+_conditions = load_vendored("ssis_pyth_conditions", "vendor/pyth_conditions.py")
+_metrics = load_vendored("ssis_saka_metrics", "vendor/saka_metrics.py")
+
+SAMPLES = 17
+LEVELS = (256, 512, 1024)
+# Explicit field lists: intersection of keys would silently accept missing data.
+# model, reference, numerical entry, observed fields, integration order
+EXACT = (
+    ("two_body_spring", "two_body_spring_state", "simulate_two_body_spring",
+     "x1_m x2_m v1_mps v2_mps extension_m total_energy_j", 2),
+    ("conductor_rail", "conductor_rail_capacitor", "simulate_conductor_rail_capacitor",
+     "velocity_mps charge_c current_a kinetic_energy_j capacitor_energy_j joule_heat_j", 4),
+    ("michaelis_menten", "michaelis_menten_state", "simulate_michaelis_menten",
+     "substrate product rate", 4),
+    ("rlc_circuit", "rlc_natural_response", "simulate_rlc_circuit",
+     "charge_c current_a capacitor_energy_j inductor_energy_j dissipated_energy_j emf_work_j", 4),
+    ("viscous_projectile", "viscous_projectile_state", "simulate_viscous_projectile",
+     "x_m y_m vx_mps vy_mps kinetic_energy_j potential_energy_j drag_dissipated_j", 4),
+    ("consecutive_reaction", "consecutive_reaction_state", "simulate_consecutive_reaction",
+     "a b c", 4),
+    ("logistic_growth", "logistic_growth_state", "simulate_logistic_growth",
+     "population growth_rate", 4),
+    ("charged_particle_em", "charged_particle_cyclotron_drift", "simulate_charged_particle_em",
+     "x_m y_m z_m vx_mps vy_mps vz_mps kinetic_energy_j electric_work_j", 4),
+    ("two_body_thermal", "two_body_thermal_state", "simulate_two_body_thermal",
+     "t1_k t2_k entropy_production_j_per_k", 4),
+    ("coupled_modes", "coupled_modes_state", "simulate_coupled_modes",
+     "x1_m x2_m v1_mps v2_mps total_energy_j", 2),
+    ("mutual_inductance", "mutual_inductance_lc_state", "simulate_mutual_inductance_lc",
+     "q1_c q2_c i1_a i2_a total_energy_j", 4),
+    ("atmospheric_profile", "atmospheric_pressure_profile", "simulate_atmospheric_profile",
+     "temperature_k pressure_pa density_kg_per_m3", 4),
+    ("reversible_reaction", "reversible_reaction_state", "simulate_reversible_reaction",
+     "a b", 4),
+)
+LIMITED = ("adiabatic_piston", "cart_pendulum", "damped_driven_oscillator",
+           "kepler_orbit", "predator_prey", "sir_epidemic")
+
+
+def check(facts, expected):
+    verdicts = _conditions.compare_conditions(
+        facts, {name: {"col": col, "op": op, "value": value}
+                for name, (col, op, value) in expected.items()})
+    if not all(value is True for value in verdicts.values()):
+        raise AssertionError((facts, verdicts))
+
+
+def series_error(reference, observed):
+    """A unit-preserving, complete matched series; no truncation/imputation."""
+    summary = _metrics.paired_sample_summary(
+        [(str(i), r, o) for i, (r, o) in enumerate(zip(reference, observed, strict=True))])
+    check(summary, {"coverage": ("matched_pairs", "==", len(reference)),
+                    "nonempty": ("total_pairs", ">", 0)})
+    return compare_waveforms(reference, observed)["max_abs_diff"]
+
+
+class ExamScienceCrossRepo(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        value = os.environ.get("SSIS_EXAM_PROVIDER_ROOT")
+        if not value:
+            raise unittest.SkipTest("explicit exam provider not staged")
+        cls.root = Path(value).resolve(strict=True)
+        git = _cli.run_command(
+            _cli.Command(["git", "-C", str(cls.root), "rev-parse", "HEAD"]),
+            check=True, timeout=10, max_output_bytes=4096)
+        sha = git.stdout.strip()
+        if not re.fullmatch(r"[0-9a-f]{40}", sha):
+            raise ValueError("missing exam provider checkout identity")
+        print(f"FFSS exam provider {sha}")
+
+    def simulator(self, model, entry=None):
+        path = self.root / "fluidlib" / f"{model}_sim.py"
+        module = _cli.load_vendored(f"ssis_exam_{model}", path)
+        self.assertEqual(Path(module.__file__).resolve(), path.resolve())
+        return getattr(module, entry or f"simulate_{model}")
+
+    def reference(self, model, entry):
+        return getattr(importlib.import_module(f"ssislib.{model}_reference"), entry)
+
+    def runs(self, simulator, fields, options=None, duration=None, axis="time_s"):
+        options = dict(options or {})
+        arg = "max_altitude_m" if axis == "altitude_m" else "duration_s"
+        end = (inspect.signature(simulator).parameters[arg].default
+               if duration is None else duration)
+        runs = []
+        for steps in LEVELS:
+            run = simulator(**{arg: end}, steps=steps, sample_count=SAMPLES, **options)
+            rows = run["samples"]
+            self.assertEqual(run["steps"], steps)
+            self.assertEqual(len(rows), SAMPLES)
+            for index, row in enumerate(rows):
+                with self.subTest(steps=steps, index=index):
+                    self.assertAlmostEqual(row[axis], end * index / (SAMPLES - 1),
+                                           delta=max(1.0, abs(end)) * 1e-12)
+                    for key in fields:
+                        self.assertTrue(math.isfinite(row[key]), (key, row))
+                if index:
+                    self.assertGreater(row[axis], rows[index - 1][axis])
+            for key in fields:
+                self.assertAlmostEqual(run[key], rows[-1][key],
+                                       delta=1e-12 * max(1.0, abs(run[key])))
+            runs.append(run)
+        # Preserve and gate the numerical method's reported conservation
+        # diagnostics separately from trajectory agreement.
+        finest = runs[-1]
+        for key, value in finest.items():
+            if key.startswith("max_") and "error" in key:
+                self.assertTrue(math.isfinite(value) and 0 <= value <= 0.005,
+                                (key, value))
+        return runs, end
+
+    def trajectory(self, runs, reference_rows, fields, order, *, tolerance=None,
+                   scales=None):
+        # Normalise each field independently, in its own units; absolute
+        # scale floor is explicit. Small-signal cases provide their own scales.
+        tolerance = tolerance if tolerance is not None else (5e-4 if order == 2 else 2e-7)
+        for key in fields:
+            expected = [r[key] for r in reference_rows]
+            scale = (scales or {}).get(key, max(1.0, max(map(abs, expected))))
+            errors = []
+            for run in runs:
+                observed = [r[key] for r in run["samples"]]
+                self.assertAlmostEqual(expected[0], observed[0],
+                                       delta=1e-10 * max(1.0, scale), msg=key)
+                errors.append(series_error(expected, observed) / scale)
+            with self.subTest(field=key):
+                self.assertLessEqual(errors[-1], tolerance, (key, errors))
+                # This checks error against the analytic solution, including
+                # roundoff floors. The order check is for exact trajectories;
+                # model approximation errors are handled independently.
+                if order is not None:
+                    ratio = 2.5 if order == 2 else 6.0
+                    for a, b in zip(errors, errors[1:]):
+                        self.assertLessEqual(b, a / ratio + 1e-9, (key, errors))
+
+    def self_convergence(self, runs, fields, order):
+        ratio = 2.5 if order == 2 else 6.0
+        for key in fields:
+            values = [[r[key] for r in run["samples"]] for run in runs]
+            scale = max(1.0, max(map(abs, values[-1])))
+            a = series_error(values[0], values[1]) / scale
+            b = series_error(values[1], values[2]) / scale
+            self.assertLessEqual(b, a / ratio + 1e-9, (key, a, b))
+            self.assertLessEqual(b, 5e-4 if order == 2 else 2e-7, (key, b))
+
+    def test_exact_trajectories(self):
+        self.assertEqual(len(EXACT) + len(LIMITED), 19)
+        variants = {
+            "conductor_rail": ({"v0_mps": 0.0}, {"v0_mps": 2.0, "resistance_ohm": 3.0}),
+            "rlc_circuit": ({"resistance_ohm": 1.0, "emf_v": 2.0, "i0_a": 0.5},
+                            {"resistance_ohm": 8.0}, {"resistance_ohm": 0.0}),
+            "consecutive_reaction": ({"k1": 0.3, "k2": 0.3},),
+            "atmospheric_profile": ({"lapse_rate_k_per_m": 0.0},),
+            "mutual_inductance": ({"mutual_m_h": 0.0},),
+            "coupled_modes": ({"coupling_k": 0.0},),
+            "reversible_reaction": ({"a0": 0.0, "b0": 1.0},),
+        }
+        for model, ref_name, sim_name, keys, order in EXACT:
+            fields = keys.split()
+            axis = "altitude_m" if model == "atmospheric_profile" else "time_s"
+            ref = self.reference(model, ref_name)
+            sim = self.simulator(model, sim_name)
+            for options in ({}, *variants.get(model, ())):
+                with self.subTest(model=model, options=options):
+                    runs, end = self.runs(sim, fields, options, axis=axis)
+                    reference_rows = [ref(end * i / (SAMPLES - 1), **options)
+                                      for i in range(SAMPLES)]
+                    self.trajectory(runs, reference_rows, fields, order)
+
+    def test_adiabatic_piston_linearized_and_nonlinear(self):
+        sim = self.simulator("adiabatic_piston")
+        ref = self.reference("adiabatic_piston", "adiabatic_piston_small_oscillation")()
+        fields = "x_m v_mps pressure_pa".split()
+        runs, _ = self.runs(sim, fields)
+        self.assertEqual(runs[0]["samples"][0]["x_m"], 0.26)
+        self.assertEqual(runs[0]["samples"][0]["v_mps"], 0.0)
+        self.self_convergence(runs, fields, 2)
+        for row in runs[-1]["samples"]:
+            self.assertAlmostEqual(row["pressure_pa"], 1e5 * (0.25 / row["x_m"])**1.4,
+                                   delta=1e-7)
+        # Small-displacement harmonic reference only, not the nonlinear path.
+        omega = ref["omega_rad_s"]
+        amplitude = 0.25e-4
+        runs, end = self.runs(sim, fields, {"x_init_m": 0.25 + amplitude},
+                              duration=ref["period_s"])
+        expected = [{"x_m": 0.25 + amplitude * math.cos(omega * end * i / 16),
+                     "v_mps": -amplitude * omega * math.sin(omega * end * i / 16)}
+                    for i in range(SAMPLES)]
+        self.trajectory(runs, expected, ("x_m", "v_mps"), None, tolerance=8e-4,
+                        scales={"x_m": amplitude, "v_mps": amplitude * omega})
+
+    def test_cart_pendulum_linearized_and_nonlinear(self):
+        sim = self.simulator("cart_pendulum")
+        ref = self.reference("cart_pendulum", "cart_pendulum_small_oscillation")()
+        fields = "x_cart_m v_cart_mps theta_rad omega_rad_s".split()
+        runs, _ = self.runs(sim, fields)
+        self.assertEqual([runs[0]["samples"][0][k] for k in fields], [0., 0., .4, 0.])
+        self.self_convergence(runs, fields, 4)
+        amplitude, omega = 1e-3, ref["omega_rad_s"]
+        runs, end = self.runs(sim, fields, {"theta_0_rad": amplitude},
+                              duration=ref["period_s"])
+        expected = []
+        for i in range(SAMPLES):
+            theta = amplitude * math.cos(omega * end * i / 16)
+            vel = -amplitude * omega * math.sin(omega * end * i / 16)
+            expected.append({"theta_rad": theta, "omega_rad_s": vel,
+                             "x_cart_m": -.8 / 3 * (theta - amplitude),
+                             "v_cart_mps": -.8 / 3 * vel})
+        self.trajectory(runs, expected, fields, None, tolerance=1e-4,
+                        scales={"theta_rad": amplitude, "omega_rad_s": amplitude * omega,
+                                "x_cart_m": amplitude * .8 / 3,
+                                "v_cart_mps": amplitude * omega * .8 / 3})
+
+    def test_driven_oscillator_steady_and_transient(self):
+        sim = self.simulator("damped_driven_oscillator")
+        ref = self.reference("damped_driven_oscillator", "damped_driven_oscillator_steady")()
+        fields = ("x_m", "v_mps")
+        runs, _ = self.runs(sim, fields)
+        self.assertEqual([runs[0]["samples"][0][k] for k in fields], [0., 0.])
+        self.self_convergence(runs, fields, 4)
+        amp, phase, omega = ref["amplitude_m"], ref["phase_lag_rad"], 4.0
+        runs, end = self.runs(sim, fields, {"x0_m": amp * math.cos(phase),
+                                             "v0_mps": amp * omega * math.sin(phase)})
+        expected = [{"x_m": amp * math.cos(omega * end * i / 16 - phase),
+                     "v_mps": -amp * omega * math.sin(omega * end * i / 16 - phase)}
+                    for i in range(SAMPLES)]
+        self.trajectory(runs, expected, fields, 4)
+
+    def test_kepler_elements_and_circular_trajectory(self):
+        sim = self.simulator("kepler_orbit")
+        ref = self.reference("kepler_orbit", "kepler_orbit_elements")
+        fields = "x_m y_m vx_mps vy_mps radius_m".split()
+        runs, _ = self.runs(sim, fields)
+        self.assertEqual([runs[0]["samples"][0][k] for k in fields], [1., 0., 0., 1.2, 1.])
+        self.self_convergence(runs, fields, 2)
+        elements = ref()
+        for row in runs[-1]["samples"]:
+            for key in ("specific_energy_j_per_kg", "specific_angular_momentum_m2_s"):
+                self.assertAlmostEqual(row[key], elements[key], delta=1e-4)
+            self.assertGreaterEqual(row["radius_m"], elements["r_periapsis_m"] - 1e-4)
+            self.assertLessEqual(row["radius_m"], elements["r_apoapsis_m"] + 1e-4)
+        circular = ref(v_perp0_mps=1.)
+        omega = 2 * math.pi / circular["period_s"]
+        runs, end = self.runs(sim, fields, {"v_perp0_mps": 1.},
+                              duration=circular["period_s"])
+        expected = []
+        for i in range(SAMPLES):
+            angle = omega * end * i / 16
+            expected.append({"x_m": math.cos(angle), "y_m": math.sin(angle),
+                             "vx_mps": -math.sin(angle), "vy_mps": math.cos(angle),
+                             "radius_m": 1.})
+        self.trajectory(runs, expected, fields, 2)
+
+    def test_predator_prey_equilibrium_and_nonlinear(self):
+        sim = self.simulator("predator_prey")
+        ref = self.reference("predator_prey", "predator_prey_invariant")()
+        fields = ("prey", "predator")
+        runs, _ = self.runs(sim, fields)
+        self.assertEqual([runs[0]["samples"][0][k] for k in fields], [20., 5.])
+        self.self_convergence(runs, fields, 4)
+        for row in runs[-1]["samples"]:
+            self.assertAlmostEqual(row["invariant_v"], ref["invariant_v"], delta=1e-7)
+        equilibrium = {"prey": ref["prey_eq"], "predator": ref["predator_eq"]}
+        runs, _ = self.runs(sim, fields, {"prey0": equilibrium["prey"],
+                                        "predator0": equilibrium["predator"]})
+        self.trajectory(runs, [equilibrium] * SAMPLES, fields, 4)
+        # Linearized oscillations around equilibrium: explicitly small amplitude.
+        x, y = equilibrium["prey"], equilibrium["predator"]
+        amp = x * 1e-4
+        omega = ref["small_osc_omega_rad_s"]
+        ay = .075 * y * amp / omega
+        runs, end = self.runs(sim, fields, {"prey0": x + amp, "predator0": y},
+                              duration=ref["small_osc_period_s"])
+        expected = [{"prey": x + amp * math.cos(omega * end * i / 16),
+                     "predator": y + ay * math.sin(omega * end * i / 16)}
+                    for i in range(SAMPLES)]
+        self.trajectory(runs, expected, fields, None, tolerance=1e-3,
+                        scales={"prey": amp, "predator": ay})
+
+    def test_sir_invariant_peak_and_time_convergence(self):
+        sim = self.simulator("sir_epidemic")
+        ref = self.reference("sir_epidemic", "sir_epidemic_thresholds")
+        fields = ("susceptible", "infected", "recovered")
+        for options in ({}, {"beta": .05}):
+            with self.subTest(options=options):
+                theory = ref(**options)
+                runs, _ = self.runs(sim, fields, options)
+                self.assertEqual([runs[0]["samples"][0][k] for k in fields], [990., 10., 0.])
+                self.self_convergence(runs, fields, 4)
+                for row in runs[-1]["samples"]:
+                    s = row["susceptible"]
+                    self.assertGreater(s, 0.)
+                    infected = theory["invariant_c"] - s + theory["s_peak_threshold"] * math.log(s)
+                    self.assertAlmostEqual(row["infected"], infected, delta=1e-5)
+                    self.assertAlmostEqual(row["recovered"], 1000. - s - infected, delta=1e-5)
+                if theory["s_peak_threshold"] < 990.:
+                    self.assertLess(runs[-1]["susceptible"], theory["s_peak_threshold"])
+                self.assertAlmostEqual(runs[-1]["peak_infected"], theory["peak_infected"], delta=.05)
+
+    def test_domain_and_sampling_boundaries(self):
+        for model, name, options in (
+                ("conductor_rail", "conductor_rail_capacitor", {"capacitance_f": 0.}),
+                ("atmospheric_profile", "atmospheric_pressure_profile", {"t0_k": 0.}),
+                ("mutual_inductance", "mutual_inductance_lc_state", {"mutual_m_h": 1.}),
+                ("michaelis_menten", "michaelis_menten_state", {"s0": -1.})):
+            with self.subTest(model=model):
+                ref = self.reference(model, name)
+                entry = {"conductor_rail": "simulate_conductor_rail_capacitor",
+                         "mutual_inductance": "simulate_mutual_inductance_lc"}.get(model)
+                sim = self.simulator(model, entry)
+                with self.assertRaises(ValueError):
+                    ref(0., **options)
+                with self.assertRaises(ValueError):
+                    sim(**options)
+        with self.assertRaises(ValueError):
+            self.reference("kepler_orbit", "kepler_orbit_elements")(v_perp0_mps=2.)
+        with self.assertRaises(ValueError):
+            self.reference("damped_driven_oscillator", "damped_driven_oscillator_steady")(damping_c=0.)
+        sim = self.simulator("conductor_rail", "simulate_conductor_rail_capacitor")
+        self.assertEqual(sim(steps=4, sample_count=0)["samples"], [])
+        self.assertEqual(len(sim(steps=4, sample_count=1)["samples"]), 1)
+        self.assertEqual(len(sim(steps=4, sample_count=99)["samples"]), 5)
+        self.assertEqual(sim(duration_s=0., steps=4, sample_count=1)["samples"][0]["current_a"], .5)
+
+
+class EvidenceTests(unittest.TestCase):
+    def test_missing_and_old_current_fail_even_if_energy_passes(self):
+        # Explicitly reject incomplete and unequal observation sequences.
+        with self.assertRaises(AssertionError):
+            series_error([.5, .25], [None, .25])
+        with self.assertRaises(ValueError):
+            series_error([.5, .25], [.25])
+        self.assertGreater(series_error([.5, .25], [.5 / 11., .25 / 11.]), .4)
+        self.assertEqual(series_error([0., 0.], [0., 0.]), 0.)
+
+
+if __name__ == "__main__":
+    unittest.main()

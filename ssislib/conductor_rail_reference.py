@@ -72,7 +72,8 @@ def conductor_rail_capacitor(
 
     v = v_inf + (v0 - v_inf) * decay
     q = c * bl * v_inf * (1.0 - decay)
-    i_curr = (bl * (v0 - v_inf) / r) * decay
+    # Ohm's law: I=(BL*v-Q/C)/R; the capacitor is initially uncharged.
+    i_curr = (bl * v0 / r) * decay
     e0 = 0.5 * m * v0 * v0
     ke = 0.5 * m * v * v
     cap_e = (q * q) / (2.0 * c)
