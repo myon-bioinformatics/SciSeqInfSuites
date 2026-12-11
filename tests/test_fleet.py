@@ -32,13 +32,15 @@ class FleetTests(unittest.TestCase):
             "vendor/myon-bioinformatics-LICENSE": (fleet.PARENT, "LICENSE"),
             "vendor/cli_args.py": ("myon-bioinformatics/cli_args", "cli_args.py"),
             "vendor/cli_args-LICENSE": ("myon-bioinformatics/cli_args", "LICENSE"),
-            "vendor/sakanalytics.py": ("myon-bioinformatics/SakAnalytics", "sakanalytics.py"),
+            "vendor/saka_metrics.py": ("myon-bioinformatics/SakAnalytics", "sakalib/metrics.py"),
             "vendor/sakanalytics-LICENSE": ("myon-bioinformatics/SakAnalytics", "LICENSE"),
             "vendor/yourself.py": ("myon-bioinformatics/yourself", "yourself.py"),
             "vendor/yourself-LICENSE": ("myon-bioinformatics/yourself", "LICENSE"),
             "vendor/pyth_conditions.py": ("myon-bioinformatics/PythDRagoras", "pythlib/conditions.py"),
             "vendor/pythdragoras.py": ("myon-bioinformatics/PythDRagoras", "pythdragoras.py"),
             "vendor/pythdragoras-LICENSE": ("myon-bioinformatics/PythDRagoras", "LICENSE"),
+            "vendor/xml_structure.py": ("myon-bioinformatics/Ironmate", "ironlib/xml_structure.py"),
+            "vendor/ironmate-LICENSE": ("myon-bioinformatics/Ironmate", "LICENSE"),
         })
         for name in ("vendor/xprobe.py", "vendor/xprobe_pytest.py", "vendor/xprobe-LICENSE"):
             self.assertEqual(rows[name]["ref"], "main")  # 🔁 own sources follow main
@@ -103,7 +105,29 @@ class UnifiedCIProducerTests(unittest.TestCase):
         self.assertIn("name: junit-${{ matrix.artifact }}", job)
         self.assertIn("path: reports/${{ matrix.report }}", job)
         self.assertIn("if-no-files-found: error", job)
-        self.assertEqual(job.count("if: matrix.os == 'ubuntu-latest' && matrix.python-version == '3.15'"), 6)
+        # Check provider identities and their own guards, not a count of all
+        # matching conditional steps (unrelated steps may share that guard).
+        expected_providers = {
+            "PythDRagoras", "DRAgoWing", "FluidFullSpeedSimulation", "ascii_artist",
+            "PySaiyanWeBoo", "TalkCompress", "CaChereCyCle", "ONTO", "Ironmate",
+        }
+        staged = []
+        producer = job.index("name: Record native pytest outcomes and JUnit")
+        for step in job.split("\n      - name: ")[1:]:
+            paths = re.findall(r"(?m)^          path: \.test-deps/structure/([^/\s]+)$", step)
+            if not paths:
+                continue
+            self.assertEqual(len(paths), 1)
+            provider = paths[0]
+            staged.append(provider)
+            self.assertIn("if: matrix.os == 'ubuntu-latest' && matrix.python-version == '3.15'", step)
+            self.assertIn(f"repository: myon-bioinformatics/{provider}", step)
+            self.assertLess(job.index("name: " + step.splitlines()[0]), producer)
+        self.assertCountEqual(staged, expected_providers)
+        self.assertIn("fluidlib/spring_launch_verlet.py", job)
+        self.assertIn("onto.py", job)
+        self.assertIn("ironlib/phylo_xml.py", job)
+        self.assertNotIn("ontolib/typed_graph.py", job)
 
     def test_native_junit_is_preserved_before_independent_stdlib_gate(self):
         job = fleet.workflow_job(ROOT, "test", "ci.yml")

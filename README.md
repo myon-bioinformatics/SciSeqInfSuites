@@ -197,6 +197,229 @@ identity/local divergence and an ASCII aligned diff while preserving the same
 gap and ambiguity policies. Details and scientific boundaries:
 [docs/comparison.md](docs/comparison.md).
 
+## Distance-based phylogeny (stdlib)
+
+```python
+from ssislib.phylogeny import distance_matrix, upgma, neighbor_joining, to_newick
+
+records = {"A": "TAAAAAAA", "B": "ATAAAAAA", "C": "AATAGGAA", "D": "AAATGGAA"}
+matrix = distance_matrix(records, aligned=True, alphabet="dna")
+rooted = upgma(matrix)
+unrooted = neighbor_joining(matrix)
+print(to_newick(rooted))    # ((A:0.125,B:0.125):0.125,(C:0.125,D:0.125):0.125);
+print(to_newick(unrooted))  # (C:0.125,D:0.125,(A:0.125,B:0.125):0.25);
+```
+
+Choose `aligned=True` for supplied columns, or `aligned=False` for one
+estimated nucleotide multiple alignment via `align_records()`. Distances
+use the exact mismatch/compared counts from `compare_aligned()`, not
+rounded percentages or compatible-symbol scores. The result records aligned
+rows, pairwise compared counts, gap/ambiguity policies and alignment source.
+Zero comparable columns are rejected; pairwise exclusion may produce
+nonmetric distances. Limits: 2–256 taxa, up to 8 million pairwise comparison
+columns including diagonal checks. Reconstruction accepts symmetric finite
+p-distances in [0,1] or finite corrected distances up to log(3 × 8 million),
+consistent with the site-count bound, and has cubic time / quadratic working space.
+
+UPGMA assumes an ultrametric model (equal root-to-tip distances). NJ does not
+imply a root; its representation root exists only for serialization and
+its edges have the distinct predicate `inferred_branch`. NJ can retain
+negative inferred branch lengths; the result reports their count. The
+`rooted` metadata is authoritative; plain Newick alone does not establish
+rootedness. Default branch lengths are in p-distance units; corrected model
+branches are in expected substitutions/site. Neither is a calendar age. Ties are deterministic for a fixed
+matrix label order (distance_matrix sorts the labels). No biological
+ancestor, ancestral sequence, homology, or confidence is established.
+
+The specialized sequence models are selected with `model="jukes-cantor-69"`
+(JC69, equal base frequencies/rates) or `model="kimura-2-parameter"` (K80,
+equal base frequencies with separate transition and transversion rates).
+Both require DNA/RNA and pairwise deletion of gaps and ambiguous symbols.
+K80 reuses `nucleotide_pairwise()`; JC69 reuses `compare_aligned()`.
+Saturated or uncomparable pairs raise rather than returning a fictitious
+finite value. The observed p-distance matrix remains separately available as
+`observed_p_distances`; the tree carries the model name in its method
+(e.g. `upgma:jukes-cantor-69`) and the branch unit `substitutions/site`
+through Ironmate without another XML mapping.
+
+`population_diversity(records, alphabet="dna")` treats each record as one
+phased haploid sample from a single population. It uses the same complete
+canonical alignment columns across all samples and reports segregating sites,
+mean pairwise differences, nucleotide diversity π per site, Watterson's θ
+per site, Tajima's D, haplotype groups and unbiased haplotype diversity.
+Undefined D (fewer than four samples, no segregating sites or zero variance)
+is null. These are sample statistics; a neutral-model interpretation requires
+additional assumptions (e.g. population history and mutation model), not
+proof of selection, ancestry, or phasing. No imputation.
+
+The existing CI stages [ONTO #92](https://github.com/myon-bioinformatics/ONTO/pull/92)
+with its canonical Graph from `onto.py`, rooted_tree, tree_lca, common_ancestors,
+tree_partition_distance and shortest-path operations. The independent synthetic lineage fixture is
+kept separate from the inferred tree; NJ is checked as an undirected
+branch graph, never rooted for ancestor queries. Distance reconstruction and population
+statistics have no ONTO runtime import.
+
+For ancestral nucleotide states on an explicitly rooted ONTO graph, use:
+
+```python
+from onto import Graph
+from ontolib.graph_algorithms import rooted_tree
+from ssislib.ancestral import ancestral_parsimony
+# graph uses the selected child -> parent predicate; leaf_records keys are leaf IDs.
+# graph and leaf_records must describe the caller's explicit rooted hypothesis.
+result = ancestral_parsimony(graph, leaf_records, root=root_id, predicate="inferred_parent",
+                            rooted_tree=rooted_tree)
+```
+
+The caller supplies the canonical ONTO graph and rooted-tree operation; SSIS
+does not implement a second graph traversal or cycle detector. Equal-cost
+Sankoff parsimony returns per-site minimum changes and the set of states
+that occurs in at least one globally optimal reconstruction at each internal
+node. IUPAC ambiguity is a constraint; gaps and fully ambiguous symbols are
+unknown (no inferred indel event). DNA/RNA only; no branch length or likelihood
+model, dating, confidence, or single arbitrary ancestor sequence. Sitewise
+sets are not a claim that every combination of states is jointly optimal.
+The computation is bounded to 8 million node-site-state-pair evaluations;
+unrooted NJ's serialization edges are refused. CI checks the four-sequence
+fixture against exhaustive enumeration and rejects cycles/missing/duplicate parents.
+
+Gene/species-tree reconciliation is available through
+`ssislib.gene_reconciliation.reconcile_gene_tree`. Give both rooted binary
+ONTO graphs, their roots, child-to-parent predicates, a complete explicit
+gene-leaf to species-leaf mapping, and ONTO's `rooted_tree` and
+`tree_lca` callables. The species tree snapshot is reused for every LCA query. The function reuses the ancestral-state
+module's rooted lineage input contract and ONTO's LCA and traversal. It
+returns the species mapping for every gene node, inferred speciation and
+duplication events, model loss counts on gene edges, and all unordered
+gene-leaf pairs classified by the event at their gene LCA (ortholog or
+paralog). Both trees have the existing 511-node bound. Unresolved trees,
+unknown/missing leaf mappings, cycles and unrooted display edges are refused.
+Unrepresented species are reported separately; loss counts are not measured
+absence and exclude history above the mapped gene root. This is an
+explicit binary duplication/loss model: no HGT, incomplete lineage sorting,
+sequence-based homology discovery, dating, or statistical support.
+
+For nonparametric alignment-column support, call
+`site_bootstrap(records, graph_factory=Graph, tree_partitions=tree_partitions,
+method="neighbor-joining", replicates=100, seed=0)` using the canonical
+ONTO Graph and `ontolib.graph_algorithms.tree_partitions` from #89.
+The shared complete-canonical-column contract also serves population
+diversity; each replicate resamples the same column indices for every
+sample and uses the existing p-distance UPGMA or NJ reconstruction.
+Support is a reference-clade (rooted UPGMA) or reference-split (unrooted NJ)
+frequency, not a probability of biological truth; deterministic reconstruction
+ties can inflate it. Missing/ambiguous columns are excluded globally. The
+initial method accepts 1–1000 replicates within both existing eight-million
+comparison and cubic reconstruction budgets; corrected distance models are
+not yet offered for resampling.
+
+`four_gamete_test(records, alphabet="dna")` reports observed pairs of complete
+biallelic alignment sites with all four allele combinations in phased
+haploid samples (at least four). Multiallelic and missing sites are counted
+but not used; the original 1-based alignment positions are preserved.
+This rejects a nonrecombining infinite-sites model, but recurrent mutation
+can also explain incompatibility; it does not estimate recombination events,
+breakpoints or an ancestral recombination graph. At most 250,000 site pairs
+are tested; excess raises rather than silently truncating.
+
+The same biallelic-site and gamete-count implementation supplies
+`linkage_disequilibrium(records, alphabet="dna")`: D, signed D-prime and
+r-squared for complete biallelic site pairs, with the observed 00/01/10/11
+counts and lexical allele order. D and D-prime are signed with respect to
+the first allele at each site; r-squared is coding-invariant. At least two
+phased haploid records are required; missing and multiallelic columns follow
+the four-gamete policy. No significance, phasing or recombination-rate inference.
+
+`ssislib.coalescent.kingman_expectations(n, effective_size, ploidy=2)` gives
+analytic waiting times, TMRCA and total branch-length means/variances under
+the constant-size neutral Kingman model. Ploidy 1 means haploid individuals,
+2 means diploid autosomal individuals; the scale is ploidy times effective
+size in generations. `simulate_kingman(labels, effective_size=100, seed=0,
+jump_events=jump_events)` uses FFSS's canonical `fluidlib.stochastic_events.jump_events`
+(merged [#117](https://github.com/myon-bioinformatics/FluidFullSpeedSimulation/pull/117)).
+SSIS supplies only the coalescence hazard, uniform pair transition and tree
+projection; FFSS owns the event clock, random stream and termination budget.
+No fallback simulator or package dependency. The analytic expectations API
+remains standalone. A simulated rooted tree plus event ages/settings is
+returned; the staged cross-provider CI evaluates the ensemble via the
+existing SakAnalytics describe and PythDRagoras compare_conditions providers. Sample count is
+2–256 and effective size an integer 1–10^12. No population-size estimation,
+mutation simulation, recombination, ARG reconstruction or inferred history.
+The same Ironmate tree profile carries the simulated tree, with explicit
+simulated evidence and branch unit generations; ONTO validates ancestry
+and root-to-tip distances. Existing distance-based trees share their flat
+internal-vertex append operation, not a second graph algorithm.
+The verified Ironmate #399 expansion (32 MiB, depth 256, 250,000 nodes)
+is exercised with a 70-level UPGMA tree in existing cross-provider CI.
+
+For explicit interval ancestry, `ssislib.recombination.local_genealogies(arg,
+graph_factory=Graph, rooted_tree=rooted_tree)` projects the `interval-ancestry/1` node/edge table
+to rooted local trees at all supplied interval boundaries. Nodes have id,
+sample label (null for internal nodes) and age_generations; edges specify
+source (child), target (parent), left and right (integer, 0-based, half-open).
+Samples are contemporaneous and present over the whole declared genome;
+each interval must be a connected tree rooted at its MRCA. Strictly older
+parent ages, duplicate/overlapping parents, missing samples and unused
+nodes are checked. Unary internal vertices remain; a unary root is refused.
+ONTO supplies Graph lookup and rooted-tree validation. This is projection of
+an explicit ancestry hypothesis, not reconstruction of an ARG from sequences.
+No XML implementation: each local tree can be passed to Ironmate's existing
+profile if it satisfies that profile's separate bounds and token rules.
+
+The single linked-locus simulation API is
+`simulate_linked_loci(labels, effective_size=10, boundaries=[0,4,10,12,30],
+recombination_rates=[.02,.04,.01], jump_events=jump_events, seed=0)`.
+It replaces the former two-locus-only entry point; use boundaries [0,1,2]
+and a one-element rate list for that case. No duplicate implementation.
+The bounded neutral constant-size coalescent handles 2–16 genomic
+intervals with strictly increasing integer coordinates starting at zero.
+Each internal boundary has its own hazard (0..1 per eligible lineage per
+generation, not a probability); eligibility means ancestral material lies
+on both sides, including across a gap. FFSS selects competing event
+channels; SSIS supplies material masks and biological merger/split rules.
+Contiguous inherited intervals share one ancestry edge, without filling gaps.
+Each locus stops at its own MRCA; roots are in input interval order.
+The output distinguishes simulated evidence, crossover locations, event
+history, and the interval ancestry table. Bounds: 2048 events, 8192 edges,
+and two-million interval-edge projection work. Exhaustion raises an error.
+No mutation, gene conversion, changing demography, arbitrary continuous
+crossover map, genome-scale ARG inference or tree-sequence compression.
+Independent material replay and prior two-locus landmarks are checked
+with FFSS/ONTO/Ironmate in the existing staged-provider suite.
+
+Conditional finite-site JC69 substitutions use
+`ssislib.mutation.simulate_jc69_mutations(arg, root_sequence, mutation_rate=0.02,
+graph_factory=Graph, rooted_tree=rooted_tree, jump_events=jump_events, seed=0)`.
+The caller supplies one canonical uppercase DNA base per coordinate as the
+starting state at that interval's MRCA (not necessarily one historical
+ancestor). FFSS generates a Poisson process over concatenated branch-site
+exposure; SSIS assigns sites and alternative bases, then transmits states
+from older to younger nodes of the ONTO-validated local trees. Each branch-site
+has the given total substitution hazard per generation; the other three bases
+are equally likely. Mutation events retain recurrent/reverse substitutions,
+zero-based coordinates, branch endpoints, age and before/after bases.
+The resulting sequences are **simulated**, not inferred or observed. Bounds:
+2048 mutations and two million site-node operations. No indels, selection,
+rate heterogeneity, or continuous genome-scale ARG reconstruction.
+
+The staged-provider test suite also measures exact local-tree snapshot
+round trips through TalkCompress updates and CaChereCyCle's private binary
+cache, counting payload and receipt bytes. The original shared ancestry
+table and expanded local-tree projections are compared as distinct
+representations, not asserted to be byte-equivalent or mutually invertible.
+No new codec or persistence implementation; no universal compression claim.
+
+PhyloXML is the primary XML exchange format, owned by [Ironmate](https://github.com/myon-bioinformatics/Ironmate/pull/397). Pass the reconstruction result directly to `ironlib.phylo_xml.write_phylogeny(tree)` and read with `read_phylogeny(raw)`. No SSIS XML implementation or runtime import is needed. The existing cross-provider CI tests the complete round trip before querying ONTO; ONTO #86 additionally checks labelled topology under renamed IDs, connectivity and bridges with a swapped-taxon negative control. Generic topology checks are not XSD validation, biological support estimation or proof of ancestry. Newick remains an optional plain-text export.
+
+```sh
+python -S -m unittest discover -s tests -p test_phylogeny.py -v
+python -S -m unittest discover -s tests -p test_genealogy_models.py -v
+```
+
+With the existing SSIS_STRUCTURE_PROVIDER_ROOT pointing to the staged
+provider parent directory, the same suite checks the ONTO and Ironmate checkouts; offline
+runs without the variable skip only the cross-provider tests.
+
 ## SEARCH_SEQUENCE_IMAGE
 ![SciSeqInfSuites search illustration](docs/images/ssis-search.jpg)
 
@@ -275,6 +498,51 @@ transposed). These implementations and regression suites originate from
 The existing `ssislib.wave.sample_wave` generates sinusoidal superpositions;
 pass `[record["values"]]` to signal processing functions. Audio playback,
 composition, and visualization remain consumer responsibilities.
+
+#### Reversible integer wavelet transform
+
+```python
+from ssislib.signal import integer_haar, inverse_integer_haar
+
+values = [100, 101] * 4
+coefficients = integer_haar(values)  # [100, 0, 0, 0, 1, 1, 1, 1]
+assert inverse_integer_haar(coefficients) == values
+```
+
+The full one-dimensional Haar lifting transform computes an integer detail
+`d = b - a` and low value `s = a + d // 2` for each adjacent pair.
+It carries an odd final sample unchanged into the next low band. The flat
+coefficient layout is the coarsest low followed by coarse-to-fine details;
+the length alone determines the inverse layout. Empty and singleton arrays
+are identities. At most 1,048,576 actual Python integers, including negative
+and arbitrary-precision values, are accepted; floats and bool are refused.
+No float conversion, padding, quantization or coefficient omission.
+Integer coefficients may require more bits than the input, so a narrower
+storage codec may reject a candidate even when the transform is reversible.
+
+SSIS owns the transform, not a new storage format. Existing TalkCompress
+integer row packets and CaChereCyCle verified binary storage are exercised
+in the staged provider regression (constant, smooth, periodic, step and
+noise inputs). Compare actual complete storage bytes, including receipts;
+keep the raw representation if the transform is unavailable or larger.
+Raw IEEE-754 floating-point data is not silently quantized. No claim of
+universal compression savings. The 1-D reversible 5/3 lifting pair
+`integer_cdf53` / `inverse_integer_cdf53` shares the same full-length
+multilevel layout and uses whole-sample symmetric extension of missing
+neighbours at each end. It predicts odd samples from neighbouring even
+samples and updates the low band using the rounded quarter sum of adjacent
+details. See [ITU-T T.801, G.4.1.1](https://www.itu.int/epublications/publication/itu-t-t-801-v3-2023-08-information-technology-jpeg-2000-image-coding-system-extensions).
+The exact integer lifting equations are used here, not a JPEG 2000
+codestream implementation. For a ramp `[0,10,20,30,40,50,60,70,80]`, the
+5/3 result is `[40,80,0,0,0,0,0,0,0]`. The existing storage test delegates candidate selection to
+[TalkCompress's select_integer_transform](https://github.com/myon-bioinformatics/TalkCompress/pull/302)
+and verified storage measurement to CaChereCyCle. It compares identity,
+Haar and 5/3 in both TNI1 and minimum-width TNB1 (six candidates) with
+identical inputs and complete method/encoding/source/packet receipts.
+The selected packet is independently decoded and inverse-transformed;
+an unrepresentable coefficient is an unavailable candidate, not a
+truncated value. No two-dimensional transform or float-bit encoding in
+this change.
 
 CLI: `python -S -m ssislib.signal wav-info tone.wav` (also `levels`,
 `spectrum [--stft]`, `silence`, `pitch [--transpose SEMITONES]`; each reads
