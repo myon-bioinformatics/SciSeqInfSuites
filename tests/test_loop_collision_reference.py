@@ -3,7 +3,7 @@
 import math
 import unittest
 
-from ssislib.loop_collision_reference import loop_state, min_release_height
+from ssislib.loop_collision_reference import loop_angle_state, loop_state, min_release_height
 
 
 class LoopCollisionReferenceTests(unittest.TestCase):
@@ -30,6 +30,12 @@ class LoopCollisionReferenceTests(unittest.TestCase):
         self.assertGreater(float(mid["detach_angle_deg"]), 90.0)
         self.assertLess(float(mid["detach_angle_deg"]), 180.0)
 
+        at_90 = loop_angle_state(90.0, 4.0, 2.0, mass_a_kg=1.0, mass_b_kg=1.0, restitution=1.0)
+        self.assertTrue(at_90["in_contact"])
+        self.assertAlmostEqual(float(at_90["height_m"]), 2.0, places=12)
+        at_150 = loop_angle_state(150.0, 4.0, 2.0, mass_a_kg=1.0, mass_b_kg=1.0, restitution=1.0)
+        self.assertFalse(at_150["in_contact"])
+
     def test_invalid_inputs_raise_value_error(self) -> None:
         with self.assertRaises(ValueError):
             min_release_height(0.0)
@@ -39,6 +45,8 @@ class LoopCollisionReferenceTests(unittest.TestCase):
             loop_state(True, 1.0)  # type: ignore[arg-type]
         with self.assertRaises(ValueError):
             loop_state(1.0, 1.0, gravity=math.nan)
+        with self.assertRaises(ValueError):
+            loop_angle_state(190.0, 4.0, 2.0)
 
 
 if __name__ == "__main__":

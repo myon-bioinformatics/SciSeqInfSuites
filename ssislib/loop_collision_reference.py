@@ -74,3 +74,50 @@ def loop_state(
         "clears_loop": clears,
         "detach_angle_deg": detach_angle_deg,
     }
+
+
+def loop_angle_state(
+    theta_deg: float,
+    release_height_m: float,
+    radius_m: float,
+    *,
+    mass_a_kg: float = 1.0,
+    mass_b_kg: float = 1.0,
+    restitution: float = 1.0,
+    gravity: float = 9.80665,
+) -> dict[str, float | bool]:
+    """Return speed, height, and dimensionless normal force at intermediate angle ``theta_deg`` in [0, 180]."""
+    angle = _finite(theta_deg, "theta_deg", nonnegative=True)
+    if angle > 180.0:
+        raise ValueError("theta_deg must lie in [0, 180]")
+    base = loop_state(
+        release_height_m,
+        radius_m,
+        mass_a_kg=mass_a_kg,
+        mass_b_kg=mass_b_kg,
+        restitution=restitution,
+        gravity=gravity,
+    )
+    r = float(radius_m)
+    g = float(gravity)
+    v_launch = float(base["v_launch_mps"])
+    rad = math.radians(angle)
+    cos_t = math.cos(rad)
+    height_m = r * (1.0 - cos_t)
+    v_sq = v_launch * v_launch - 2.0 * g * height_m
+    if v_sq <= 0.0:
+        return {
+            "theta_deg": angle,
+            "height_m": height_m,
+            "speed_mps": 0.0,
+            "normal_over_mg": cos_t,
+            "in_contact": False,
+        }
+    normal_over_mg = v_sq / (g * r) + cos_t
+    return {
+        "theta_deg": angle,
+        "height_m": height_m,
+        "speed_mps": math.sqrt(v_sq),
+        "normal_over_mg": normal_over_mg,
+        "in_contact": normal_over_mg >= 0.0,
+    }
