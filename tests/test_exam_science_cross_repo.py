@@ -349,24 +349,68 @@ class ExamScienceCrossRepo(unittest.TestCase):
                 self.assertAlmostEqual(runs[-1]["peak_infected"], theory["peak_infected"], delta=.05)
 
     def test_domain_and_sampling_boundaries(self):
-        for model, name, options in (
-                ("conductor_rail", "conductor_rail_capacitor", {"capacitance_f": 0.}),
-                ("atmospheric_profile", "atmospheric_pressure_profile", {"t0_k": 0.}),
-                ("mutual_inductance", "mutual_inductance_lc_state", {"mutual_m_h": 1.}),
-                ("michaelis_menten", "michaelis_menten_state", {"s0": -1.})):
+        # Each of the 19 models has at least one common invalid physical input.
+        invalid = {
+            "two_body_spring": {"m1_kg": 0.},
+            "conductor_rail": {"capacitance_f": 0.},
+            "adiabatic_piston": {"gamma": 1.},
+            "michaelis_menten": {"s0": -1.},
+            "cart_pendulum": {"length_m": 0.},
+            "rlc_circuit": {"capacitance_f": 0.},
+            "viscous_projectile": {"mass_kg": 0.},
+            "consecutive_reaction": {"k1": -1.},
+            "logistic_growth": {"carrying_capacity": 0.},
+            "damped_driven_oscillator": {"mass_kg": 0.},
+            "charged_particle_em": {"mass_kg": 0.},
+            "kepler_orbit": {"r0_m": 0.},
+            "predator_prey": {"beta": -1.},
+            "two_body_thermal": {"t1_0_k": 0.},
+            "coupled_modes": {"wall_k": 0.},
+            "mutual_inductance": {"mutual_m_h": 1.},
+            "atmospheric_profile": {"t0_k": 0.},
+            "reversible_reaction": {"kf": -1.},
+            "sir_epidemic": {"population": 0.},
+        }
+        self.assertEqual(set(invalid), set(CONSERVATION))
+        for model, name, entry, _, _ in EXACT:
             with self.subTest(model=model):
-                ref = self.reference(model, name)
-                entry = {"conductor_rail": "simulate_conductor_rail_capacitor",
-                         "mutual_inductance": "simulate_mutual_inductance_lc"}.get(model)
-                sim = self.simulator(model, entry)
                 with self.assertRaises(ValueError):
-                    ref(0., **options)
+                    self.reference(model, name)(0., **invalid[model])
                 with self.assertRaises(ValueError):
-                    sim(**options)
+                    self.simulator(model, entry)(**invalid[model])
+        limited_refs = {
+            "adiabatic_piston": "adiabatic_piston_small_oscillation",
+            "cart_pendulum": "cart_pendulum_small_oscillation",
+            "damped_driven_oscillator": "damped_driven_oscillator_steady",
+            "kepler_orbit": "kepler_orbit_elements",
+            "predator_prey": "predator_prey_invariant",
+            "sir_epidemic": "sir_epidemic_thresholds",
+        }
+        self.assertEqual(set(limited_refs), set(LIMITED))
+        for model, name in limited_refs.items():
+            with self.subTest(model=model):
+                with self.assertRaises(ValueError):
+                    self.reference(model, name)(**invalid[model])
+                with self.assertRaises(ValueError):
+                    self.simulator(model)(**invalid[model])
+        # Valid transient numerical motion is not an admissible bound-orbit
+        # or steady-state analytic reference in these regimes.
         with self.assertRaises(ValueError):
             self.reference("kepler_orbit", "kepler_orbit_elements")(v_perp0_mps=2.)
+        unbound = self.simulator("kepler_orbit")(duration_s=.1, v_perp0_mps=2.)
+        self.assertGreater(unbound["specific_energy_j_per_kg"], 0.)
         with self.assertRaises(ValueError):
             self.reference("damped_driven_oscillator", "damped_driven_oscillator_steady")(damping_c=0.)
+        transient = self.simulator("damped_driven_oscillator")(duration_s=.1, damping_c=0.)
+        self.assertTrue(math.isfinite(transient["x_m"]))
+        # The current analytic rail API is restricted to nonnegative speed,
+        # whereas FFSS also allows a signed velocity. Do not compare outside
+        # the intersection or silently coerce a negative velocity to zero.
+        with self.assertRaises(ValueError):
+            self.reference("conductor_rail", "conductor_rail_capacitor")(0., v0_mps=-1.)
+        signed = self.simulator("conductor_rail", "simulate_conductor_rail_capacitor")(
+            duration_s=0., v0_mps=-1.)
+        self.assertAlmostEqual(signed["current_a"], -.1, places=14)
         sim = self.simulator("conductor_rail", "simulate_conductor_rail_capacitor")
         self.assertEqual(sim(steps=4, sample_count=0)["samples"], [])
         self.assertEqual(len(sim(steps=4, sample_count=1)["samples"]), 1)
