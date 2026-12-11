@@ -4,6 +4,7 @@ import math
 import unittest
 
 from ssislib.adiabatic_piston_reference import adiabatic_piston_small_oscillation
+from ssislib.atmospheric_profile_reference import atmospheric_pressure_profile
 from ssislib.cart_pendulum_reference import cart_pendulum_small_oscillation
 from ssislib.charged_particle_em_reference import charged_particle_cyclotron_drift
 from ssislib.conductor_rail_reference import (
@@ -11,6 +12,7 @@ from ssislib.conductor_rail_reference import (
     conductor_rail_resistor,
 )
 from ssislib.consecutive_reaction_reference import consecutive_reaction_state
+from ssislib.coupled_modes_reference import coupled_modes_state
 from ssislib.damped_driven_oscillator_reference import damped_driven_oscillator_steady
 from ssislib.kepler_orbit_reference import kepler_orbit_elements
 from ssislib.logistic_growth_reference import logistic_growth_state
@@ -18,8 +20,11 @@ from ssislib.michaelis_menten_reference import (
     michaelis_menten_state,
     michaelis_menten_time_to,
 )
+from ssislib.mutual_inductance_reference import mutual_inductance_lc_state
 from ssislib.predator_prey_reference import predator_prey_invariant
+from ssislib.reversible_reaction_reference import reversible_reaction_state
 from ssislib.rlc_circuit_reference import rlc_natural_response
+from ssislib.sir_epidemic_reference import sir_epidemic_thresholds
 from ssislib.two_body_spring_reference import two_body_spring_state
 from ssislib.two_body_thermal_reference import two_body_thermal_state
 from ssislib.viscous_projectile_reference import viscous_projectile_state
@@ -203,6 +208,39 @@ class TestExamScienceReferences(unittest.TestCase):
         self.assertAlmostEqual(res["t_eq_k"], 320.0, places=12)
         self.assertAlmostEqual(100.0 * res["t1_k"] + 200.0 * res["t2_k"], 100.0 * 360.0 + 200.0 * 300.0, places=9)
         self.assertGreater(res["entropy_production_j_per_k"], 0.0)
+
+    def test_coupled_modes_conservation_and_frequencies(self) -> None:
+        s0 = coupled_modes_state(0.0)
+        s1 = coupled_modes_state(1.23)
+        self.assertAlmostEqual(s1["total_energy_j"], s0["total_energy_j"], places=12)
+        self.assertAlmostEqual(s0["omega_sym_rad_s"], 4.0, places=12)
+        self.assertAlmostEqual(s0["omega_anti_rad_s"], math.sqrt(18.0), places=12)
+
+    def test_mutual_inductance_lc_conservation(self) -> None:
+        s0 = mutual_inductance_lc_state(0.0)
+        s1 = mutual_inductance_lc_state(0.85)
+        self.assertAlmostEqual(s1["total_energy_j"], s0["total_energy_j"], places=12)
+        with self.assertRaises(ValueError):
+            mutual_inductance_lc_state(0.1, inductance_h=1.0, mutual_m_h=1.0)
+
+    def test_atmospheric_profile_isothermal_and_lapse(self) -> None:
+        iso = atmospheric_pressure_profile(5000.0, lapse_rate_k_per_m=0.0)
+        lapse = atmospheric_pressure_profile(5000.0, lapse_rate_k_per_m=0.0065)
+        self.assertLess(iso["pressure_pa"], 101325.0)
+        self.assertLess(lapse["pressure_pa"], iso["pressure_pa"])
+        with self.assertRaises(ValueError):
+            atmospheric_pressure_profile(50000.0, lapse_rate_k_per_m=0.0065)
+
+    def test_reversible_reaction_equilibrium(self) -> None:
+        res = reversible_reaction_state(2.0, a0=1.0, b0=0.0, kf=0.6, kr=0.2)
+        self.assertAlmostEqual(res["a"] + res["b"], 1.0, places=12)
+        self.assertAlmostEqual(res["k_eq"], 3.0, places=12)
+
+    def test_sir_epidemic_thresholds(self) -> None:
+        res = sir_epidemic_thresholds()
+        self.assertAlmostEqual(res["r0"], 4.0, places=12)
+        self.assertAlmostEqual(res["s_peak_threshold"], 250.0, places=12)
+        self.assertGreater(res["peak_infected"], 10.0)
 
 
 if __name__ == "__main__":
