@@ -183,7 +183,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: myon-bioinformatics/FluidFullSpeedSimulation
-          ref: 58be2980f011180de450824393730dfbbfa6e1d8 # FFSS #129; independent exam simulation snapshot
+          ref: 801f1e8b8e602404ba8fff35a3c647efe6965dc5 # FFSS #129; exact simulation candidate under review
           path: .test-deps/exam/FluidFullSpeedSimulation
           persist-credentials: false
           sparse-checkout-cone-mode: false
