@@ -624,7 +624,7 @@ class ONTOPhylogenyTests(unittest.TestCase):
                 self.assertAlmostEqual(rows[0]["tmrca_generations"], 22.898870376724062)
                 self.assertAlmostEqual(rows[-1]["tmrca_generations"], 19.140462575371043)
 
-    def _linked_locus_marginal_experiment(self, cuts, rates, *, replicates, family_size):
+    def _linked_locus_marginal_experiment(self, cuts, rates, *, replicates, family_size, seed_start, alpha):
         """Three-copy analytic oracle; one independent replicate per seed.
 
         The local trees come from SSIS and ONTO; FFSS executes the stochastic
@@ -643,8 +643,8 @@ class ONTOPhylogenyTests(unittest.TestCase):
         intervals = list(zip(cuts, cuts[1:]))
         observations = {key: [[] for _ in intervals] for key, *_ in metrics}
         breakpoints = Counter()
-        recombining = discordant = 0
-        for seed in range(replicates):
+        recombining = discordant = distinct_roots = 0
+        for seed in range(seed_start, seed_start + replicates):
             run = simulate_linked_loci(list("ABC"), effective_size=10, ploidy=2,
                                        boundaries=cuts, recombination_rates=rates,
                                        jump_events=self.jump_events, seed=seed)
@@ -655,6 +655,7 @@ class ONTOPhylogenyTests(unittest.TestCase):
             recombining += bool(observed_breaks)
             rows = local_genealogies(run["arg"], graph_factory=self.Graph, rooted_tree=self.onto.rooted_tree)["intervals"]
             self.assertEqual(len(run["roots"]), len(intervals))
+            distinct_roots += len(set(run["roots"])) > 1
             times = []
             for i, (left, right) in enumerate(intervals):
                 # The projection may merge adjacent intervals with identical
@@ -666,6 +667,7 @@ class ONTOPhylogenyTests(unittest.TestCase):
                 t = row["tmrca_generations"]
                 length = math.fsum(e["length"] for e in tree["edges"])
                 self.assertGreater(t, 0)
+                self.assertTrue(math.isfinite(length))
                 self.assertGreaterEqual(length, 2*t - 1e-10)
                 self.assertLessEqual(length, 3*t + 1e-10)
                 observations["tmrca_generations"][i].append(t)
@@ -674,11 +676,11 @@ class ONTOPhylogenyTests(unittest.TestCase):
             discordant += len(set(times)) > 1
         self.assertGreater(recombining, 0)
         self.assertGreater(discordant, 0)
+        self.assertGreater(distinct_roots, 0)
         self.assertEqual(set(breakpoints), set(cuts[1:-1]))
 
         # DKW uniform CDF bound with a union bound across every scenario,
         # interval and metric. It does not assume independence across loci.
-        alpha = .001
         dkw_limit = math.sqrt(math.log(2*family_size/alpha)/(2*replicates))
         facts, bounds, summaries = {}, {}, {}
         for key, mean_key, var_key, weighted in metrics:
@@ -751,17 +753,18 @@ class ONTOPhylogenyTests(unittest.TestCase):
         verdicts = conditions.compare_conditions(facts, bounds)
         return {"schema": "linked-locus-marginal-experiment/2", "analytic": expected,
                 "simulated": {"evidence": "simulated", "replicates": replicates,
-                              "seed_start": 0, "seed_stop_exclusive": replicates,
+                              "seed_start": seed_start, "seed_stop_exclusive": seed_start + replicates,
                               "boundaries": cuts, "recombination_rates": rates,
                               "recombining_replicates": recombining,
                               "discordant_tmrca_replicates": discordant,
+                              "distinct_root_replicates": distinct_roots,
                               "breakpoint_counts": dict(sorted(breakpoints.items())),
                               "metrics": summaries},
                 "acceptance": {"moment_standard_errors": 6, "cdf_family_alpha": alpha,
                                "cdf_family_size": family_size, "cdf_limit": dkw_limit,
                                "facts": facts, "conditions": bounds, "verdicts": verdicts}}
 
-    def test_positive_recombination_marginals(self):
+    def _check_positive_recombination_marginals(self, *, alpha, seed_offset, seed_stride):
         # Fixed scenarios cover unequal-length, unequal-rate and maximum-size
         # maps. The 16-interval case uses a modest positive total hazard.
         cases = (([0, 1, 2], [.05]),
@@ -773,15 +776,28 @@ class ONTOPhylogenyTests(unittest.TestCase):
         self.assertAlmostEqual(expected["variance_tmrca_generations2"], 4000/9)
         self.assertAlmostEqual(expected["expected_total_branch_generations"], 60)
         self.assertAlmostEqual(expected["variance_total_branch_generations2"], 2000)
-        for cuts, rates in cases:
-            with self.subTest(cuts=cuts, rates=rates):
+        for i, (cuts, rates) in enumerate(cases):
+            seed_start = seed_offset + i*seed_stride
+            with self.subTest(cuts=cuts, rates=rates, seed_start=seed_start, alpha=alpha):
                 report = self._linked_locus_marginal_experiment(
-                    cuts, rates, replicates=2048, family_size=family_size)
+                    cuts, rates, replicates=2048, family_size=family_size,
+                    seed_start=seed_start, alpha=alpha)
+                self.assertEqual(report["simulated"]["seed_start"], seed_start)
+                self.assertEqual(report["simulated"]["seed_stop_exclusive"], seed_start + 2048)
+                self.assertEqual(report["acceptance"]["cdf_family_alpha"], alpha)
                 print(json.dumps(report, sort_keys=True, allow_nan=False))
                 verdicts = report["acceptance"]["verdicts"]
                 self.assertEqual(len(verdicts), 6*(len(cuts)-1))
                 self.assertTrue(all(v is True for v in verdicts.values()),
                                 {k: v for k, v in verdicts.items() if v is not True})
+
+    def test_positive_recombination_marginals(self):
+        self._check_positive_recombination_marginals(alpha=.001, seed_offset=0, seed_stride=0)
+
+    def test_positive_recombination_kingman_marginals(self):
+        # Retain the distinct original seed ranges and narrower DKW band;
+        # a shared implementation does not make independent draws redundant.
+        self._check_positive_recombination_marginals(alpha=.01, seed_offset=10000, seed_stride=2048)
 
     def test_linked_loci_maximum_intervals_zero_rate_and_invalid_map(self):
         for seed in range(64):
