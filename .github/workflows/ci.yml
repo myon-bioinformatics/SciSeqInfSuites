@@ -8,6 +8,7 @@ name: CI
 on:
   schedule:
     - cron: "47 21 * * *"  # Existing follow-main schedule
+    - cron: "47 0-20,22-23 * * *"  # 📜 hourly: follow main only when the parent's AGENTS.md template moved
   pull_request:
     paths:
       - "**.py"
@@ -62,6 +63,7 @@ jobs:
             {"script":"ssis.py","args":["fasta","validate","tests/fixtures/P37840_bom.fasta"]}
 
   actionlint:
+    if: github.event.schedule != '47 0-20,22-23 * * *'
     permissions:
       contents: read
     uses: myon-bioinformatics/myon-bioinformatics/.github/workflows/reusable-actionlint.yml@main
@@ -69,6 +71,7 @@ jobs:
       enforce-rfp: true
 
   vendor-lock:
+    if: github.event.schedule != '47 0-20,22-23 * * *'
     name: Vendor lock
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -103,6 +106,7 @@ jobs:
         run: python -S .vendor-sync-tools/tools/vendor_sync.py check --manifest vendor.lock.json
 
   test:
+    if: github.event.schedule != '47 0-20,22-23 * * *'
     name: ${{ matrix.name }}
     needs: vendor-lock
     runs-on: ${{ matrix.os }}
@@ -369,7 +373,7 @@ jobs:
 
   failure-identity:
     needs: [actionlint, vendor-lock, test, python-result-parity, runtime, follow-main]
-    if: ${{ !cancelled() }}
+    if: ${{ !cancelled() && (github.event.schedule != '47 0-20,22-23 * * *' || contains(needs.*.result, 'failure')) }}
     permissions:
       contents: read
       actions: read
@@ -383,7 +387,7 @@ jobs:
 
   runtime:
     # Only the declared stdlib runtime floor needs a separate lane.
-    if: github.event_name != 'pull_request'
+    if: ${{ (github.event_name != 'pull_request') && github.event.schedule != '47 0-20,22-23 * * *' }}
     uses: myon-bioinformatics/myon-bioinformatics/.github/workflows/reusable-stdlib-runtime.yml@main
     with:
       python-versions: '["3.12"]'
@@ -399,5 +403,6 @@ jobs:
     permissions:
       contents: write
     with:
+      agents-check-cron: "47 0-20,22-23 * * *"
       node-version: "26.15.0"
       check: uv run --locked pytest tests -q
