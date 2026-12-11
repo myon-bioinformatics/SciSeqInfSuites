@@ -39,6 +39,8 @@ class FleetTests(unittest.TestCase):
             "vendor/pyth_conditions.py": ("myon-bioinformatics/PythDRagoras", "pythlib/conditions.py"),
             "vendor/pythdragoras.py": ("myon-bioinformatics/PythDRagoras", "pythdragoras.py"),
             "vendor/pythdragoras-LICENSE": ("myon-bioinformatics/PythDRagoras", "LICENSE"),
+            "vendor/xml_structure.py": ("myon-bioinformatics/Ironmate", "ironlib/xml_structure.py"),
+            "vendor/ironmate-LICENSE": ("myon-bioinformatics/Ironmate", "LICENSE"),
         })
         for name in ("vendor/xprobe.py", "vendor/xprobe_pytest.py", "vendor/xprobe-LICENSE"):
             self.assertEqual(rows[name]["ref"], "main")  # 🔁 own sources follow main

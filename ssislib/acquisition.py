@@ -1,5 +1,5 @@
 """Optional stdlib acquisition. No network access during import or core analysis."""
-import gzip, hashlib, io, math, re, time, xml.etree.ElementTree as ET
+import gzip, hashlib, io, math, re, time
 from urllib.error import HTTPError, URLError; from urllib.parse import urlencode; from urllib.request import Request, urlopen
 
 from ssislib.result_summary import integer
@@ -157,14 +157,14 @@ class Client:
 
 
 def parse_pubmed(text):
-    # NCBI's external DTD declaration is allowed; internal entity declarations are not.
-    if '<!ENTITY' in text.upper() or re.search(r'<!DOCTYPE[^>]*\[',text,re.I):
-        raise FetchError('internal XML declarations are unsupported')
+    # 🏷 Ironmate's bounded parse: NCBI's inert external DTD is allowed; internal subsets and entities are not.
+    from ssislib import load_vendored
     try:
-        root=ET.fromstring(text)
-    except ET.ParseError as error:
+        root=load_vendored('ssis_xml_structure','vendor/xml_structure.py').parse_xml_element(
+            text.encode('utf-8'),external_doctype='PubmedArticleSet')
+    except ValueError as error:
         raise FetchError(f'invalid PubMed XML: {error}') from None
-    if root.tag!='PubmedArticleSet' or root.find('.//ERROR') is not None:
+    if root.find('.//ERROR') is not None:
         raise FetchError('expected PubmedArticleSet')
     result=[]
     def content(node): return ''.join(node.itertext()) if node is not None else ''
