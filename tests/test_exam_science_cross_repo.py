@@ -1,4 +1,4 @@
-"""19 independent SSIS/FFSS model contracts on a common observation grid.
+"""20 independent SSIS/FFSS model contracts on a common observation grid.
 
 An explicit exam-provider checkout is required in the native CI lane.
 Closed form, linearized, steady-state and invariant-only references are
@@ -347,6 +347,21 @@ class ExamScienceCrossRepo(unittest.TestCase):
                 if theory["s_peak_threshold"] < 990.:
                     self.assertLess(runs[-1]["susceptible"], theory["s_peak_threshold"])
                 self.assertAlmostEqual(runs[-1]["peak_infected"], theory["peak_infected"], delta=.05)
+
+    def test_bouncing_ball_rest_matches_closed_form(self):
+        options = dict(height_m=0.125, g_mps2=1.0, restitution=0.0)
+        reference = self.reference("bouncing_ball", "bouncing_ball_totals")(**options)
+        simulate = self.simulator("bouncing_ball")
+        for steps in (7, 8):
+            with self.subTest(steps=steps):
+                observed = simulate(duration_s=2.0, steps=steps, sample_count=steps + 1, **options)
+                rest = [sample for sample in observed["samples"]
+                        if sample["time_s"] >= reference["total_stopping_time_s"]]
+                self.assertTrue(rest)
+                self.assertTrue(all(s["height_m"] == s["velocity_mps"] == 0.0 for s in rest))
+                self.assertEqual(observed["bounce_count"], 1)
+                self.assertAlmostEqual(observed["dissipated_energy_j"],
+                                       0.5 * reference["first_impact_speed_mps"] ** 2)
 
     def test_domain_and_sampling_boundaries(self):
         # Each of the 19 models has at least one common invalid physical input.
