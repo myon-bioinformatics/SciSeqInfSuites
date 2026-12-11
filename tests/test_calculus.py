@@ -31,6 +31,27 @@ class CalculusTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             calc.solve_ode_rk4(lambda t, y: y, 0.0, [], 1.0)
 
+    def test_rk4_checks_rhs_dimension_at_each_stage(self):
+        for bad_stage in range(1, 5):
+            for wrong in ([1.0], [1.0, 0.0, 0.0]):
+                calls = 0
+
+                def rhs(t, y):
+                    nonlocal calls
+                    calls += 1
+                    return iter(wrong if calls == bad_stage else [1.0, 0.0])
+
+                with self.subTest(stage=bad_stage, width=len(wrong)):
+                    with self.assertRaisesRegex(ValueError, f"k{bad_stage}: rhs must return 2"):
+                        calc.solve_ode_rk4(rhs, 0.0, [0.0, 0.0], 1.0, steps=1)
+                    self.assertEqual(calls, bad_stage)
+
+    def test_rk4_rejects_nonfinite_stage_states_and_time_steps(self):
+        with self.assertRaisesRegex(ValueError, "RK4 time step"):
+            calc.solve_ode_rk4(lambda t, y: [0.0], -1e308, [0.0], 1e308, steps=1)
+        with self.assertRaisesRegex(ValueError, r"k2 state"):
+            calc.solve_ode_rk4(lambda t, y: [1e308], 0.0, [1e308], 2.0, steps=1)
+
 
 if __name__ == "__main__":
     unittest.main()

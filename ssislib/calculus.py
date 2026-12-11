@@ -7,7 +7,7 @@ physics and engineering consumers do not need to hand-roll calculus per problem.
 
 from __future__ import annotations
 
-import math
+from itertools import islice
 
 from ssislib.vacuum_validation import _finite
 
@@ -74,7 +74,7 @@ def cumulative_integral(xs, ys):
 
 
 def solve_ode_rk4(rhs, t0, y0, t1, *, steps=100):
-    """Integrate y' = rhs(t, y) from t0 to t1 using 4th-order Runge-Kutta."""
+    """Integrate y' = rhs(t, y) from t0 to t1 using 4th-order Runge-Kutta with matching finite slopes."""
     t_start = _finite(t0, "t0")
     t_end = _finite(t1, "t1")
     if type(steps) is not int or steps < 1:
@@ -83,18 +83,30 @@ def solve_ode_rk4(rhs, t0, y0, t1, *, steps=100):
     if not y:
         raise ValueError("y0 must be non-empty")
 
-    dt = (t_end - t_start) / steps
+    dt = _finite((t_end - t_start) / steps, "RK4 time step")
     t = t_start
     times = [t]
     states = [list(y)]
     dim = len(y)
 
+    def slope(stage, time, state):
+        time = _finite(time, f"{stage} time")
+        state = [_finite(v, f"{stage} state[{j}]") for j, v in enumerate(state)]
+        result = list(islice(rhs(time, state), dim + 1))
+        if len(result) != dim:
+            raise ValueError(f"{stage}: rhs must return {dim} components")
+        return [_finite(v, f"{stage}[{j}]") for j, v in enumerate(result)]
+
     for _ in range(steps):
-        k1 = [_finite(v, "k1") for v in rhs(t, y)]
-        k2 = [_finite(v, "k2") for v in rhs(t + 0.5 * dt, [y[j] + 0.5 * dt * k1[j] for j in range(dim)])]
-        k3 = [_finite(v, "k3") for v in rhs(t + 0.5 * dt, [y[j] + 0.5 * dt * k2[j] for j in range(dim)])]
-        k4 = [_finite(v, "k4") for v in rhs(t + dt, [y[j] + dt * k3[j] for j in range(dim)])]
-        y = [y[j] + (dt / 6.0) * (k1[j] + 2.0 * k2[j] + 2.0 * k3[j] + k4[j]) for j in range(dim)]
+        k1 = slope("k1", t, y)
+        k2 = slope("k2", t + 0.5 * dt, [y[j] + 0.5 * dt * k1[j] for j in range(dim)])
+        k3 = slope("k3", t + 0.5 * dt, [y[j] + 0.5 * dt * k2[j] for j in range(dim)])
+        k4 = slope("k4", t + dt, [y[j] + dt * k3[j] for j in range(dim)])
+        y = [
+            _finite(y[j] + (dt / 6.0) * (k1[j] + 2.0 * k2[j] + 2.0 * k3[j] + k4[j]),
+                    f"RK4 result[{j}]")
+            for j in range(dim)
+        ]
         t += dt
         times.append(t)
         states.append(list(y))
