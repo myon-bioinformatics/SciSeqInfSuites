@@ -85,11 +85,11 @@
     {
       "repository": "myon-bioinformatics/SakAnalytics",
       "ref": "main",
-      "commit": "dac3d6ced8dfce8cd15b744fffdfd6fca4cdef93",
+      "commit": "d0509751228d49cb7f006639cd5960ffa96e1510",
       "source": "sakalib/metrics.py",
       "destination": "vendor/saka_metrics.py",
-      "blob_sha": "43b9d4591c223a27243d47392e6a70fe350ca8a8",
-      "sha256": "bfb737079fceccfd2cbc9d646c6ab4c234e3a62e79619be1ec8651623a1c22f9"
+      "blob_sha": "e5609cd70363d240993f6abe57d0515c075b4d7e",
+      "sha256": "73837eeeb9de262224fd757021c1a9bbf659b75e4e2b706aee51f8f8ab033a3d"
     },
     {
       "repository": "myon-bioinformatics/yourself",
@@ -112,7 +112,7 @@
     {
       "repository": "myon-bioinformatics/SakAnalytics",
       "ref": "main",
-      "commit": "dac3d6ced8dfce8cd15b744fffdfd6fca4cdef93",
+      "commit": "d0509751228d49cb7f006639cd5960ffa96e1510",
       "source": "LICENSE",
       "destination": "vendor/sakanalytics-LICENSE",
       "blob_sha": "4ec4989b801bf1a3df6184d21f79e6e7ed5931f6",

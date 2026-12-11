@@ -519,122 +519,6 @@ class ONTOPhylogenyTests(unittest.TestCase):
             self.assertEqual({(e["source"], e["target"], e["length"]) for e in rows[0]["tree"]["edges"]},
                              {(e["source"], e["target"], e["length"]) for e in expected["tree"]["edges"]})
 
-    def _linked_loci_marginal_experiment(self, cuts, rates, first_seed, n, cdf_limit):
-        """One independent ARG per seed; retain every declared interval, including merged projections."""
-        from statistics import correlation
-        from ssislib import load_vendored
-
-        sak = load_vendored("ssis_saka_metrics", "vendor/saka_metrics.py")
-        conditions = load_vendored("ssis_pyth_conditions", "vendor/pyth_conditions.py")
-        analytic = kingman_expectations(3, 10, ploidy=2)
-        intervals = list(zip(cuts, cuts[1:]))
-        metrics = ("tmrca_generations", "total_branch_generations")
-        samples = {metric: [[] for _ in intervals] for metric in metrics}
-        recombined = distinct_roots = 0
-        for seed in range(first_seed, first_seed + n):
-            run = simulate_linked_loci(list("ABC"), effective_size=10, ploidy=2,
-                                       boundaries=cuts, recombination_rates=rates,
-                                       jump_events=self.jump_events, seed=seed)
-            self.assertEqual(run["evidence"], "simulated")
-            recombined += any(e["event"] == "recombination" for e in run["events"])
-            distinct_roots += len(set(run["roots"])) > 1
-            rows = local_genealogies(run["arg"], graph_factory=self.Graph,
-                                     rooted_tree=self.onto.rooted_tree)["intervals"]
-            for i, (left, right) in enumerate(intervals):
-                # Projection can combine adjacent input intervals sharing all edges.
-                row, = [r for r in rows if r["left"] <= left < right <= r["right"]]
-                self.assertEqual(row["tree"]["representation_root"], run["roots"][i])
-                t = row["tmrca_generations"]
-                length = math.fsum(e["length"] for e in row["tree"]["edges"])
-                self.assertTrue(0 < t and math.isfinite(length))
-                self.assertGreaterEqual(length, 2*t - 1e-10)
-                self.assertLessEqual(length, 3*t + 1e-10)
-                samples[metrics[0]][i].append(t)
-                samples[metrics[1]][i].append(length)
-        self.assertGreater(recombined, 0)
-        self.assertGreater(distinct_roots, 0)
-
-        facts, bounds, summaries = {}, {}, {}
-        for metric, columns in samples.items():
-            variance_key = "variance_" + metric + "2"
-            mean, variance = analytic["expected_" + metric], analytic[variance_key]
-            # With three samples, each marginal is the sum of two independent
-            # exponentials. Total branch length weights waits by lineage count.
-            a, b = sorted(w["mean_generations"] * (w["lineages"] if metric == metrics[1] else 1)
-                          for w in analytic["waiting_times"])
-            # Fourth central moment via exponential cumulants, and exact
-            # sampling variance of the unbiased sample variance for iid ARGs.
-            fourth = 6*(a**4 + b**4) + 3*variance**2
-            mean_se = math.sqrt(variance/n)
-            variance_se = math.sqrt((fourth - (n-3)/(n-1)*variance**2)/n)
-
-            def cdf(x):
-                return 1 - (b*math.exp(-x/b) - a*math.exp(-x/a))/(b-a)
-
-            marginal = []
-            for i, values in enumerate(columns):
-                observed = sak.describe(values)
-                self.assertEqual(observed["count"], n)
-                unbiased = observed["population_stddev"]**2*n/(n-1)
-                # Both limits at each jump of the empirical CDF; valid also for ties.
-                distance = max(max(j/n-cdf(x), cdf(x)-(j-1)/n)
-                               for j, x in enumerate(sorted(values), 1))
-                prefix = f"{metric}:{i}"
-                errors = {"mean": abs(observed["mean"]-mean),
-                          "variance": abs(unbiased-variance), "cdf": distance}
-                # Moment limits are deliberately conservative regression bands,
-                # not simultaneous 6-sigma confidence intervals.
-                for key, limit in (("mean", 6*mean_se), ("variance", 6*variance_se),
-                                   ("cdf", cdf_limit)):
-                    name = f"{prefix}:{key}"
-                    facts[name] = errors[key]
-                    bounds[name] = {"col": name, "op": "<=", "value": limit}
-                marginal.append({"interval": list(intervals[i]), "simulated": observed,
-                                 "sample_variance": unbiased, "errors": errors})
-
-            # Paired by seed, never flatten the N x loci matrix as iid data.
-            # The cluster mean SE reflects all within-ARG covariances.
-            seed_means = [math.fsum(row)/len(columns) for row in zip(*columns, strict=True)]
-            cluster = sak.describe(seed_means)
-            summaries[metric] = {
-                "analytic": {"mean": mean, "variance": variance,
-                             "mean_mcse": mean_se, "sample_variance_mcse": variance_se,
-                             "exponential_means": [a, b]},
-                "marginals": marginal,
-                "simulated_seed_mean": cluster["mean"],
-                "cluster_mean_mcse": cluster["population_stddev"]/math.sqrt(n-1),
-                "naive_iid_mean_mcse_not_for_inference": math.sqrt(variance/(n*len(columns))),
-                "paired_pearson": [{"indices": [i, j], "r": correlation(columns[i], columns[j])}
-                                   for i, j in itertools.combinations(range(len(columns)), 2)],
-            }
-        verdicts = conditions.compare_conditions(facts, bounds)
-        return {"schema": "linked-loci-marginal-experiment/1", "evidence": "simulated",
-                "analytic_reference": analytic, "boundaries": cuts, "recombination_rates": rates,
-                "replicates": n, "first_seed": first_seed, "runs_with_recombination": recombined,
-                "runs_with_distinct_roots": distinct_roots, "cdf_limit": cdf_limit,
-                "metrics": summaries, "conditions": bounds, "verdicts": verdicts}
-
-    def test_positive_recombination_kingman_marginals(self):
-        # Predeclared fixed ensembles. One draw per seed per locus; no filtering
-        # by event count, root or whether recombination actually occurred.
-        cases = [([0, 1, 2], [.05]), ([0, 4, 10, 12, 30], [.02, .04, .01]),
-                 (list(range(17)), [.002]*15)]
-        n = 2048
-        # DKW simultaneous CDF bands, union bound over both metrics and every
-        # locus in all three cases. No independence between loci is assumed.
-        family_alpha = .01
-        comparisons = 2*sum(len(cuts)-1 for cuts, _ in cases)
-        cdf_limit = math.sqrt(math.log(2*comparisons/family_alpha)/(2*n))
-        for i, (cuts, rates) in enumerate(cases):
-            with self.subTest(intervals=len(cuts)-1):
-                result = self._linked_loci_marginal_experiment(cuts, rates, 10000+i*n, n, cdf_limit)
-                result["cdf_family_alpha"] = family_alpha
-                result["cdf_family_comparisons"] = comparisons
-                print(json.dumps(result, sort_keys=True, allow_nan=False))
-                self.assertTrue(result["verdicts"])
-                self.assertTrue(all(v is True for v in result["verdicts"].values()),
-                                {k: v for k, v in result["verdicts"].items() if v is not True})
-
     def test_two_locus_model_and_bounds(self):
         for seed in range(64):
             opts = dict(effective_size=10, boundaries=[0, 1, 2], recombination_rates=[.05], jump_events=self.jump_events, seed=seed)
@@ -740,13 +624,12 @@ class ONTOPhylogenyTests(unittest.TestCase):
                 self.assertAlmostEqual(rows[0]["tmrca_generations"], 22.898870376724062)
                 self.assertAlmostEqual(rows[-1]["tmrca_generations"], 19.140462575371043)
 
-    def _linked_locus_marginal_experiment(self, cuts, rates, *, replicates, family_size):
+    def _linked_locus_marginal_experiment(self, cuts, rates, *, replicates, family_size, seed_start, alpha):
         """Three-copy analytic oracle; one independent replicate per seed.
 
         The local trees come from SSIS and ONTO; FFSS executes the stochastic
         events. No pooling of linked intervals as independent observations.
         """
-        import statistics
         from ssislib import load_vendored
         sak = load_vendored("ssis_saka_metrics", "vendor/saka_metrics.py")
         conditions = load_vendored("ssis_pyth_conditions", "vendor/pyth_conditions.py")
@@ -760,8 +643,8 @@ class ONTOPhylogenyTests(unittest.TestCase):
         intervals = list(zip(cuts, cuts[1:]))
         observations = {key: [[] for _ in intervals] for key, *_ in metrics}
         breakpoints = Counter()
-        recombining = discordant = 0
-        for seed in range(replicates):
+        recombining = discordant = distinct_roots = 0
+        for seed in range(seed_start, seed_start + replicates):
             run = simulate_linked_loci(list("ABC"), effective_size=10, ploidy=2,
                                        boundaries=cuts, recombination_rates=rates,
                                        jump_events=self.jump_events, seed=seed)
@@ -772,6 +655,7 @@ class ONTOPhylogenyTests(unittest.TestCase):
             recombining += bool(observed_breaks)
             rows = local_genealogies(run["arg"], graph_factory=self.Graph, rooted_tree=self.onto.rooted_tree)["intervals"]
             self.assertEqual(len(run["roots"]), len(intervals))
+            distinct_roots += len(set(run["roots"])) > 1
             times = []
             for i, (left, right) in enumerate(intervals):
                 # The projection may merge adjacent intervals with identical
@@ -783,6 +667,7 @@ class ONTOPhylogenyTests(unittest.TestCase):
                 t = row["tmrca_generations"]
                 length = math.fsum(e["length"] for e in tree["edges"])
                 self.assertGreater(t, 0)
+                self.assertTrue(math.isfinite(length))
                 self.assertGreaterEqual(length, 2*t - 1e-10)
                 self.assertLessEqual(length, 3*t + 1e-10)
                 observations["tmrca_generations"][i].append(t)
@@ -791,11 +676,11 @@ class ONTOPhylogenyTests(unittest.TestCase):
             discordant += len(set(times)) > 1
         self.assertGreater(recombining, 0)
         self.assertGreater(discordant, 0)
+        self.assertGreater(distinct_roots, 0)
         self.assertEqual(set(breakpoints), set(cuts[1:-1]))
 
         # DKW uniform CDF bound with a union bound across every scenario,
         # interval and metric. It does not assume independence across loci.
-        alpha = .001
         dkw_limit = math.sqrt(math.log(2*family_size/alpha)/(2*replicates))
         facts, bounds, summaries = {}, {}, {}
         for key, mean_key, var_key, weighted in metrics:
@@ -837,33 +722,49 @@ class ONTOPhylogenyTests(unittest.TestCase):
                     bounds[condition_id] = {"col": condition_id, "op": "<=", "value": limit}
 
             # Pair by replicate, never by independently sorted marginal samples.
-            correlations = [{"interval_indices": [i, j],
-                             "pearson_r": statistics.correlation(samples[i], samples[j])}
-                            for i, j in itertools.combinations(range(len(intervals)), 2)]
+            matrix = sak.correlation_matrix({str(i): values for i, values in enumerate(samples)})
+            self.assertEqual(matrix["matched_rows"], replicates)
+            self.assertEqual(matrix["missing_rows"], 0)
+            for i, row in enumerate(matrix["correlation"]):
+                self.assertAlmostEqual(row[i], 1)
+                self.assertTrue(all(r is not None for r in row))
+            # The diagonal is each locus's independently summarized sample variance.
+            for i, row in enumerate(matrix["sample_covariance"]):
+                self.assertTrue(math.isclose(row[i], marginal[i]["sample_variance"], rel_tol=1e-12))
             # Equal-weighted interval mean: estimate its Monte Carlo error
             # from one aggregate value per replicate (preserves covariance).
             per_replicate = [math.fsum(values)/len(intervals)
                              for values in zip(*samples, strict=True)]
             aggregate = sak.describe(per_replicate)
-            summaries[key] = {"marginals": marginal, "paired_correlations": correlations,
+            # The covariance matrix independently recovers the variance of the
+            # mean over linked intervals, including all off-diagonal terms.
+            covariance_mean_var = math.fsum(
+                v for row in matrix["sample_covariance"] for v in row
+            )/len(intervals)**2
+            cluster_variance = aggregate["population_stddev"]**2*replicates/(replicates-1)
+            self.assertTrue(math.isclose(covariance_mean_var, cluster_variance, rel_tol=1e-12))
+            summaries[key] = {"marginals": marginal, "paired_matrix": matrix,
                               "replicate_mean": aggregate["mean"],
                               "replicate_mean_standard_error":
-                                  aggregate["population_stddev"]/math.sqrt(replicates-1)}
+                                  aggregate["population_stddev"]/math.sqrt(replicates-1),
+                              "naive_iid_standard_error_not_for_inference":
+                                  math.sqrt(var/(replicates*len(intervals)))}
 
         verdicts = conditions.compare_conditions(facts, bounds)
-        return {"schema": "linked-locus-marginal-experiment/1", "analytic": expected,
+        return {"schema": "linked-locus-marginal-experiment/2", "analytic": expected,
                 "simulated": {"evidence": "simulated", "replicates": replicates,
-                              "seed_start": 0, "seed_stop_exclusive": replicates,
+                              "seed_start": seed_start, "seed_stop_exclusive": seed_start + replicates,
                               "boundaries": cuts, "recombination_rates": rates,
                               "recombining_replicates": recombining,
                               "discordant_tmrca_replicates": discordant,
+                              "distinct_root_replicates": distinct_roots,
                               "breakpoint_counts": dict(sorted(breakpoints.items())),
                               "metrics": summaries},
                 "acceptance": {"moment_standard_errors": 6, "cdf_family_alpha": alpha,
                                "cdf_family_size": family_size, "cdf_limit": dkw_limit,
                                "facts": facts, "conditions": bounds, "verdicts": verdicts}}
 
-    def test_positive_recombination_marginals(self):
+    def _check_positive_recombination_marginals(self, *, alpha, seed_offset, seed_stride):
         # Fixed scenarios cover unequal-length, unequal-rate and maximum-size
         # maps. The 16-interval case uses a modest positive total hazard.
         cases = (([0, 1, 2], [.05]),
@@ -875,15 +776,28 @@ class ONTOPhylogenyTests(unittest.TestCase):
         self.assertAlmostEqual(expected["variance_tmrca_generations2"], 4000/9)
         self.assertAlmostEqual(expected["expected_total_branch_generations"], 60)
         self.assertAlmostEqual(expected["variance_total_branch_generations2"], 2000)
-        for cuts, rates in cases:
-            with self.subTest(cuts=cuts, rates=rates):
+        for i, (cuts, rates) in enumerate(cases):
+            seed_start = seed_offset + i*seed_stride
+            with self.subTest(cuts=cuts, rates=rates, seed_start=seed_start, alpha=alpha):
                 report = self._linked_locus_marginal_experiment(
-                    cuts, rates, replicates=2048, family_size=family_size)
+                    cuts, rates, replicates=2048, family_size=family_size,
+                    seed_start=seed_start, alpha=alpha)
+                self.assertEqual(report["simulated"]["seed_start"], seed_start)
+                self.assertEqual(report["simulated"]["seed_stop_exclusive"], seed_start + 2048)
+                self.assertEqual(report["acceptance"]["cdf_family_alpha"], alpha)
                 print(json.dumps(report, sort_keys=True, allow_nan=False))
                 verdicts = report["acceptance"]["verdicts"]
                 self.assertEqual(len(verdicts), 6*(len(cuts)-1))
                 self.assertTrue(all(v is True for v in verdicts.values()),
                                 {k: v for k, v in verdicts.items() if v is not True})
+
+    def test_positive_recombination_marginals(self):
+        self._check_positive_recombination_marginals(alpha=.001, seed_offset=0, seed_stride=0)
+
+    def test_positive_recombination_kingman_marginals(self):
+        # Retain the distinct original seed ranges and narrower DKW band;
+        # a shared implementation does not make independent draws redundant.
+        self._check_positive_recombination_marginals(alpha=.01, seed_offset=10000, seed_stride=2048)
 
     def test_linked_loci_maximum_intervals_zero_rate_and_invalid_map(self):
         for seed in range(64):
