@@ -1,0 +1,29 @@
+"""Closed-form small-oscillation reference for a pendulum on a movable cart."""
+
+import math
+
+from ssislib.vacuum_validation import _finite
+
+
+def cart_pendulum_small_oscillation(
+    *,
+    cart_mass_kg: float = 2.0,
+    bob_mass_kg: float = 1.0,
+    length_m: float = 0.8,
+    g_mps2: float = 9.8,
+) -> dict[str, float]:
+    """Return exact small-oscillation frequency and period for a cart-pendulum system."""
+    m_cart = _finite(cart_mass_kg, "cart_mass_kg", positive=True)
+    m_bob = _finite(bob_mass_kg, "bob_mass_kg", positive=True)
+    length = _finite(length_m, "length_m", positive=True)
+    g = _finite(g_mps2, "g_mps2", positive=True)
+
+    omega_sq = ((m_cart + m_bob) * g) / (m_cart * length)
+    omega = math.sqrt(omega_sq)
+    period = (2.0 * math.pi) / omega
+    reduced_length = (m_cart * length) / (m_cart + m_bob)
+    return {
+        "omega_rad_s": omega,
+        "period_s": period,
+        "effective_length_m": reduced_length,
+    }

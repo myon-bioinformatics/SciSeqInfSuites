@@ -4,15 +4,20 @@ import math
 import unittest
 
 from ssislib.adiabatic_piston_reference import adiabatic_piston_small_oscillation
+from ssislib.cart_pendulum_reference import cart_pendulum_small_oscillation
 from ssislib.conductor_rail_reference import (
     conductor_rail_capacitor,
     conductor_rail_resistor,
 )
+from ssislib.consecutive_reaction_reference import consecutive_reaction_state
+from ssislib.logistic_growth_reference import logistic_growth_state
 from ssislib.michaelis_menten_reference import (
     michaelis_menten_state,
     michaelis_menten_time_to,
 )
+from ssislib.rlc_circuit_reference import rlc_natural_response
 from ssislib.two_body_spring_reference import two_body_spring_state
+from ssislib.viscous_projectile_reference import viscous_projectile_state
 
 
 class TestExamScienceReferences(unittest.TestCase):
@@ -74,6 +79,58 @@ class TestExamScienceReferences(unittest.TestCase):
         self.assertAlmostEqual(state["product"], 0.5, places=10)
         self.assertAlmostEqual(state["rate"], 0.5 * 0.5 / (0.2 + 0.5), places=10)
 
+    def test_cart_pendulum_small_oscillation(self) -> None:
+        res = cart_pendulum_small_oscillation(
+            cart_mass_kg=2.0, bob_mass_kg=1.0, length_m=0.8, g_mps2=9.8
+        )
+        expected_omega = math.sqrt((3.0 * 9.8) / (2.0 * 0.8))
+        self.assertAlmostEqual(res["omega_rad_s"], expected_omega, places=12)
+        self.assertAlmostEqual(res["period_s"], 2.0 * math.pi / expected_omega, places=12)
+
+    def test_rlc_natural_response_regimes_and_energy_balance(self) -> None:
+        for resistance in (1.0, 4.0, 8.0):
+            res = rlc_natural_response(
+                0.75,
+                resistance_ohm=resistance,
+                inductance_h=1.0,
+                capacitance_f=0.25,
+                q0_c=2.0,
+                i0_a=0.0,
+                emf_v=1.5,
+            )
+            e0 = 0.5 * (2.0**2) / 0.25
+            total = (
+                float(res["capacitor_energy_j"])
+                + float(res["inductor_energy_j"])
+                + float(res["dissipated_energy_j"])
+                - float(res["emf_work_j"])
+            )
+            self.assertAlmostEqual(total, e0, places=12)
+        self.assertEqual(rlc_natural_response(0.1, resistance_ohm=1.0)["regime"], "underdamped")
+        self.assertEqual(rlc_natural_response(0.1, resistance_ohm=4.0)["regime"], "critically_damped")
+        self.assertEqual(rlc_natural_response(0.1, resistance_ohm=8.0)["regime"], "overdamped")
+
+    def test_viscous_projectile_energy_and_terminal_velocity(self) -> None:
+        res = viscous_projectile_state(1.2)
+        e0 = 0.5 * 1.0 * (10.0**2 + 12.0**2)
+        total = res["kinetic_energy_j"] + res["potential_energy_j"] + res["drag_dissipated_j"]
+        self.assertAlmostEqual(total, e0, places=12)
+        self.assertAlmostEqual(res["v_terminal_mps"], 9.8 / 0.2, places=12)
+
+    def test_consecutive_reaction_mass_balance_and_equal_rates(self) -> None:
+        res = consecutive_reaction_state(1.5, a0=2.0, k1=0.8, k2=0.3)
+        self.assertAlmostEqual(res["a"] + res["b"] + res["c"], 2.0, places=12)
+        res_eq = consecutive_reaction_state(1.0, a0=2.0, k1=0.5, k2=0.5)
+        self.assertAlmostEqual(res_eq["a"] + res_eq["b"] + res_eq["c"], 2.0, places=12)
+        self.assertAlmostEqual(res_eq["b"], 2.0 * 0.5 * 1.0 * math.exp(-0.5), places=12)
+
+    def test_logistic_growth_and_inflection(self) -> None:
+        res = logistic_growth_state(0.0, n0=10.0, r=0.6, carrying_capacity=100.0)
+        self.assertAlmostEqual(res["population"], 10.0, places=12)
+        t_inf = res["t_inflection_s"]
+        res_inf = logistic_growth_state(t_inf, n0=10.0, r=0.6, carrying_capacity=100.0)
+        self.assertAlmostEqual(res_inf["population"], 50.0, places=10)
+
     def test_negative_inputs_raise_value_error(self) -> None:
         with self.assertRaises(ValueError):
             two_body_spring_state(-0.1)
@@ -91,6 +148,16 @@ class TestExamScienceReferences(unittest.TestCase):
             michaelis_menten_time_to(1.5, s0=1.0)
         with self.assertRaises(ValueError):
             michaelis_menten_state(-1.0)
+        with self.assertRaises(ValueError):
+            cart_pendulum_small_oscillation(cart_mass_kg=0.0)
+        with self.assertRaises(ValueError):
+            rlc_natural_response(-0.1)
+        with self.assertRaises(ValueError):
+            viscous_projectile_state(0.5, drag_coeff=0.0)
+        with self.assertRaises(ValueError):
+            consecutive_reaction_state(0.5, k1=0.0)
+        with self.assertRaises(ValueError):
+            logistic_growth_state(0.5, carrying_capacity=-10.0)
 
 
 if __name__ == "__main__":
