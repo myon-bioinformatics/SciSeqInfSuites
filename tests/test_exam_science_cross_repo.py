@@ -20,7 +20,7 @@ _conditions = load_vendored("ssis_pyth_conditions", "vendor/pyth_conditions.py")
 _metrics = load_vendored("ssis_saka_metrics", "vendor/saka_metrics.py")
 
 SAMPLES = 17
-LEVELS = (256, 512, 1024)
+LEVELS = (512, 1024, 2048, 4096)
 # Explicit field lists: intersection of keys would silently accept missing data.
 # model, reference, numerical entry, observed fields, integration order
 EXACT = (
@@ -53,6 +53,34 @@ EXACT = (
 )
 LIMITED = ("adiabatic_piston", "cart_pendulum", "damped_driven_oscillator",
            "kepler_orbit", "predator_prey", "sir_epidemic")
+
+# Same physical diagnostics as FFSS's own model tests. Separate units and
+# roundoff allowances; Verlet energy bounds account for the selected grid.
+ENERGY_J = {"max_energy_error_j": 1e-6}
+MASS = {"max_mass_error": 1e-12}
+CONSERVATION = {
+    "two_body_spring": {"max_energy_error_j": 1e-4, "max_momentum_error_kg_mps": 1e-11},
+    "conductor_rail": ENERGY_J,
+    "adiabatic_piston": {"max_energy_error_j": 1e-4},
+    "michaelis_menten": MASS,
+    "cart_pendulum": {**ENERGY_J, "max_momentum_error_kg_mps": 1e-6},
+    "rlc_circuit": ENERGY_J,
+    "viscous_projectile": ENERGY_J,
+    "consecutive_reaction": MASS,
+    "logistic_growth": {},
+    "damped_driven_oscillator": ENERGY_J,
+    "charged_particle_em": ENERGY_J,
+    "kepler_orbit": {"max_energy_error_j_per_kg": 1e-5,
+                     "max_angular_momentum_error_m2_s": 1e-11},
+    "predator_prey": {"max_invariant_error": 1e-7},
+    "two_body_thermal": {"max_energy_error_j": 3e-9},
+    "coupled_modes": {"max_energy_error_j": 3e-4},
+    "mutual_inductance": ENERGY_J,
+    "atmospheric_profile": {"max_hydrostatic_error_pa": 1e-6},
+    "reversible_reaction": MASS,
+    "sir_epidemic": {"max_population_error": 1e-10, "max_invariant_error": 1e-6},
+}
+
 
 
 def check(facts, expected):
@@ -122,10 +150,13 @@ class ExamScienceCrossRepo(unittest.TestCase):
         # Preserve and gate the numerical method's reported conservation
         # diagnostics separately from trajectory agreement.
         finest = runs[-1]
-        for key, value in finest.items():
-            if key.startswith("max_") and "error" in key:
-                self.assertTrue(math.isfinite(value) and 0 <= value <= 0.005,
-                                (key, value))
+        model = Path(inspect.getfile(simulator)).stem.removesuffix("_sim")
+        bounds = CONSERVATION[model]
+        if bounds:
+            checks = {f"{key}:{op}": (key, op, bound)
+                      for key, limit in bounds.items()
+                      for op, bound in ((">=", 0.), ("<=", limit))}
+            check(finest, checks)
         return runs, end
 
     def trajectory(self, runs, reference_rows, fields, order, *, tolerance=None,
@@ -157,13 +188,14 @@ class ExamScienceCrossRepo(unittest.TestCase):
         for key in fields:
             values = [[r[key] for r in run["samples"]] for run in runs]
             scale = max(1.0, max(map(abs, values[-1])))
-            a = series_error(values[0], values[1]) / scale
-            b = series_error(values[1], values[2]) / scale
-            self.assertLessEqual(b, a / ratio + 1e-9, (key, a, b))
-            self.assertLessEqual(b, 5e-4 if order == 2 else 2e-7, (key, b))
+            deltas = [series_error(a, b) / scale for a, b in zip(values, values[1:])]
+            for a, b in zip(deltas, deltas[1:]):
+                self.assertLessEqual(b, a / ratio + 1e-9, (key, deltas))
+            self.assertLessEqual(deltas[-1], 5e-4 if order == 2 else 2e-7, (key, deltas))
 
     def test_exact_trajectories(self):
         self.assertEqual(len(EXACT) + len(LIMITED), 19)
+        self.assertEqual(set(CONSERVATION), {row[0] for row in EXACT} | set(LIMITED))
         variants = {
             "conductor_rail": ({"v0_mps": 0.0}, {"v0_mps": 2.0, "resistance_ohm": 3.0}),
             "rlc_circuit": ({"resistance_ohm": 1.0, "emf_v": 2.0, "i0_a": 0.5},
