@@ -77,27 +77,68 @@ def find_analytic_optimum(
     compression_m: float = 0.25,
     natural_length_m: float = 0.0,
     gravity: float = 9.80665,
-    step_deg: float = 0.05,
+    tol_deg: float = 1e-10,
 ) -> dict[str, float]:
-    """Grid-search the maximizing launch angle over ``(0, 90)`` degrees."""
-    step = _finite(step_deg, "step_deg", positive=True)
-    if step >= 45.0:
-        raise ValueError("step_deg must be smaller than 45")
-    best: dict[str, float] | None = None
-    n = int(math.floor(90.0 / step))
-    for i in range(1, n):
-        deg = i * step
-        if deg >= 90.0:
-            break
-        res = analytic_launch(
-            deg,
-            mass_kg=mass_kg,
-            spring_k=spring_k,
-            compression_m=compression_m,
-            natural_length_m=natural_length_m,
-            gravity=gravity,
-        )
-        if best is None or res["range_m"] > best["range_m"]:
-            best = res
-    assert best is not None
-    return best
+    """Find the maximizing launch angle via dR/dtheta = 0 bisection or golden-section search."""
+    tol = _finite(tol_deg, "tol_deg", positive=True)
+    if tol >= 1.0:
+        raise ValueError("tol_deg must be smaller than 1.0")
+    mass = _finite(mass_kg, "mass_kg", positive=True)
+    k = _finite(spring_k, "spring_k", positive=True)
+    d = _finite(compression_m, "compression_m", positive=True)
+    l0 = _finite(natural_length_m, "natural_length_m", nonnegative=True)
+    g = _finite(gravity, "gravity", positive=True)
+
+    # Upper bound where v0^2 > 0: sin(theta) < k*d / (2*m*g)
+    sin_limit = (k * d) / (2.0 * mass * g)
+    upper_rad = math.pi * 0.5 if sin_limit >= 1.0 else math.asin(sin_limit)
+    lo_deg = 1e-9
+    hi_deg = max(lo_deg * 2.0, math.degrees(upper_rad) - 1e-9)
+
+    if l0 == 0.0:
+        # Analytic derivative dR/dtheta = -2*d*cos(t)*sin(2t) + 2*(h_eq - 2*d*sin(t))*cos(2t)
+        h_eq = (k * d * d) / (mass * g)
+
+        def dr_dtheta(deg: float) -> float:
+            t = math.radians(deg)
+            return -2.0 * d * math.cos(t) * math.sin(2.0 * t) + 2.0 * (h_eq - 2.0 * d * math.sin(t)) * math.cos(2.0 * t)
+
+        a, b = lo_deg, min(hi_deg, 45.0)
+        while b - a > tol:
+            mid = 0.5 * (a + b)
+            if dr_dtheta(mid) > 0.0:
+                a = mid
+            else:
+                b = mid
+        opt_deg = 0.5 * (a + b)
+    else:
+        # Unimodal golden-section search over (lo_deg, hi_deg)
+        phi = (math.sqrt(5.0) - 1.0) * 0.5
+        a, b = lo_deg, hi_deg
+        c = b - phi * (b - a)
+        d_pt = a + phi * (b - a)
+        fc = analytic_launch(c, mass_kg=mass, spring_k=k, compression_m=d, natural_length_m=l0, gravity=g)["range_m"]
+        fd = analytic_launch(d_pt, mass_kg=mass, spring_k=k, compression_m=d, natural_length_m=l0, gravity=g)["range_m"]
+        while b - a > tol:
+            if fc < fd:
+                a = c
+                c = d_pt
+                fc = fd
+                d_pt = a + phi * (b - a)
+                fd = analytic_launch(d_pt, mass_kg=mass, spring_k=k, compression_m=d, natural_length_m=l0, gravity=g)["range_m"]
+            else:
+                b = d_pt
+                d_pt = c
+                fd = fc
+                c = b - phi * (b - a)
+                fc = analytic_launch(c, mass_kg=mass, spring_k=k, compression_m=d, natural_length_m=l0, gravity=g)["range_m"]
+        opt_deg = 0.5 * (a + b)
+
+    return analytic_launch(
+        opt_deg,
+        mass_kg=mass,
+        spring_k=k,
+        compression_m=d,
+        natural_length_m=l0,
+        gravity=g,
+    )

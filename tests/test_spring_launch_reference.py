@@ -26,6 +26,11 @@ class SpringLaunchReferenceTests(unittest.TestCase):
         self.assertLess(opt["theta_deg"], 45.0)
         self.assertGreater(opt["theta_deg"], 30.0)
         self.assertGreater(opt["range_m"], at_45["range_m"])
+        # Central-difference derivative dR/dtheta vanishes at optimum
+        eps = 1e-6
+        r_plus = analytic_launch(opt["theta_deg"] + eps, mass_kg=1.0, spring_k=200.0, compression_m=0.25, gravity=9.8)["range_m"]
+        r_minus = analytic_launch(opt["theta_deg"] - eps, mass_kg=1.0, spring_k=200.0, compression_m=0.25, gravity=9.8)["range_m"]
+        self.assertLess(abs(r_plus - r_minus) / (2.0 * eps), 1e-7)
 
     def test_launch_height_increases_range_and_shifts_optimum(self) -> None:
         opt_flat = find_analytic_optimum(natural_length_m=0.0, gravity=9.8)
@@ -59,7 +64,7 @@ class SpringLaunchReferenceTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             analytic_launch(45.0, natural_length_m=-0.1)
         with self.assertRaises(ValueError):
-            find_analytic_optimum(step_deg=50.0)
+            find_analytic_optimum(tol_deg=2.0)
 
 
 if __name__ == "__main__":
