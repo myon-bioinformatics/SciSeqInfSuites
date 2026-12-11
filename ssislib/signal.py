@@ -996,6 +996,7 @@ def note_plan(text, bpm=120, note_unit=8, key="C", transpose=0, chords=False):
 
 def transpose_text(text, semitones):
     """Shift pitched note tokens (e.g. ``C4``, ``D♭4♩``) in ``text`` by ``semitones`` (−24…24)."""
+    import re
     if not isinstance(text, str):
         raise ValueError("text must be a string")
     if type(semitones) is not int or not -24 <= semitones <= 24:

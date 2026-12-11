@@ -882,5 +882,16 @@ class IntegerCDF53Tests(unittest.TestCase):
                 func(itertools.repeat(0))
 
 
+class TransposeTextTests(unittest.TestCase):
+    def test_transpose_text_shifts_notes_and_preserves_parts_and_rests(self):
+        self.assertEqual(signal.transpose_text("C4 D♭4♩ null I V", 2), "D4 D#4♩ null I V")
+        self.assertEqual(signal.transpose_text("Aメロ = C4 E4\nサビ = G4♬", -1), "Aメロ = B3 D#4\nサビ = F#4♬")
+        self.assertEqual(signal.transpose_text("C4 E4", 0), "C4 E4")
+        with self.assertRaises(ValueError):
+            signal.transpose_text("C4", 25)
+        with self.assertRaises(ValueError):
+            signal.transpose_text("C-1", -1)
+
+
 if __name__ == "__main__":
     unittest.main()
