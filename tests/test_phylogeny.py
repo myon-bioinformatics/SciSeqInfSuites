@@ -720,20 +720,28 @@ class ONTOPhylogenyTests(unittest.TestCase):
                     bounds[condition_id] = {"col": condition_id, "op": "<=", "value": limit}
 
             # Pair by replicate, never by independently sorted marginal samples.
-            correlations = []
-            for i, j in itertools.combinations(range(len(intervals)), 2):
-                paired = sak.correlation_summary(samples[i], samples[j])
-                self.assertEqual(paired["matched_pairs"], replicates)
-                self.assertEqual(paired["status"], "ok")
-                correlations.append({"interval_indices": [i, j],
-                                     "pearson_r": paired["r"],
-                                     "matched_pairs": paired["matched_pairs"]})
+            matrix = sak.correlation_matrix({str(i): values for i, values in enumerate(samples)})
+            self.assertEqual(matrix["matched_rows"], replicates)
+            self.assertEqual(matrix["missing_rows"], 0)
+            for i, row in enumerate(matrix["correlation"]):
+                self.assertAlmostEqual(row[i], 1)
+                self.assertTrue(all(r is not None for r in row))
+            # The diagonal is each locus's independently summarized sample variance.
+            for i, row in enumerate(matrix["sample_covariance"]):
+                self.assertTrue(math.isclose(row[i], marginal[i]["sample_variance"], rel_tol=1e-12))
             # Equal-weighted interval mean: estimate its Monte Carlo error
             # from one aggregate value per replicate (preserves covariance).
             per_replicate = [math.fsum(values)/len(intervals)
                              for values in zip(*samples, strict=True)]
             aggregate = sak.describe(per_replicate)
-            summaries[key] = {"marginals": marginal, "paired_correlations": correlations,
+            # The covariance matrix independently recovers the variance of the
+            # mean over linked intervals, including all off-diagonal terms.
+            covariance_mean_var = math.fsum(
+                v for row in matrix["sample_covariance"] for v in row
+            )/len(intervals)**2
+            cluster_variance = aggregate["population_stddev"]**2*replicates/(replicates-1)
+            self.assertTrue(math.isclose(covariance_mean_var, cluster_variance, rel_tol=1e-12))
+            summaries[key] = {"marginals": marginal, "paired_matrix": matrix,
                               "replicate_mean": aggregate["mean"],
                               "replicate_mean_standard_error":
                                   aggregate["population_stddev"]/math.sqrt(replicates-1),
@@ -741,7 +749,7 @@ class ONTOPhylogenyTests(unittest.TestCase):
                                   math.sqrt(var/(replicates*len(intervals)))}
 
         verdicts = conditions.compare_conditions(facts, bounds)
-        return {"schema": "linked-locus-marginal-experiment/1", "analytic": expected,
+        return {"schema": "linked-locus-marginal-experiment/2", "analytic": expected,
                 "simulated": {"evidence": "simulated", "replicates": replicates,
                               "seed_start": 0, "seed_stop_exclusive": replicates,
                               "boundaries": cuts, "recombination_rates": rates,
