@@ -1,0 +1,303 @@
+"""Unit tests for University of Tokyo / Kyoto University closed-form science references."""
+
+import math
+import unittest
+
+from ssislib.adiabatic_piston_reference import adiabatic_piston_small_oscillation
+from ssislib.atmospheric_profile_reference import atmospheric_pressure_profile
+from ssislib.cart_pendulum_reference import cart_pendulum_small_oscillation
+from ssislib.charged_particle_em_reference import charged_particle_cyclotron_drift
+from ssislib.conductor_rail_reference import (
+    conductor_rail_capacitor,
+    conductor_rail_resistor,
+)
+from ssislib.consecutive_reaction_reference import consecutive_reaction_state
+from ssislib.coupled_modes_reference import coupled_modes_state
+from ssislib.damped_driven_oscillator_reference import damped_driven_oscillator_steady
+from ssislib.double_pendulum_reference import double_pendulum_small_modes
+from ssislib.kepler_orbit_reference import kepler_orbit_elements
+from ssislib.leaky_integrate_fire_reference import lif_firing_rate
+from ssislib.logistic_growth_reference import logistic_growth_state
+from ssislib.michaelis_menten_reference import (
+    michaelis_menten_state,
+    michaelis_menten_time_to,
+)
+from ssislib.mutual_inductance_reference import mutual_inductance_lc_state
+from ssislib.predator_prey_reference import predator_prey_invariant
+from ssislib.radiative_cooling_reference import radiative_cooling_linearized
+from ssislib.reversible_reaction_reference import reversible_reaction_state
+from ssislib.rlc_circuit_reference import rlc_natural_response
+from ssislib.rutherford_scattering_reference import rutherford_scattering_angle
+from ssislib.second_order_reaction_reference import second_order_reaction_state
+from ssislib.sir_epidemic_reference import sir_epidemic_thresholds
+from ssislib.two_body_spring_reference import two_body_spring_state
+from ssislib.two_body_thermal_reference import two_body_thermal_state
+from ssislib.viscous_projectile_reference import viscous_projectile_state
+
+
+class TestExamScienceReferences(unittest.TestCase):
+    def test_two_body_spring_conservation_and_initial_state(self) -> None:
+        s0 = two_body_spring_state(0.0)
+        self.assertAlmostEqual(s0["x1_m"], 0.0, places=12)
+        self.assertAlmostEqual(s0["x2_m"], 1.2, places=12)
+        self.assertAlmostEqual(s0["v1_mps"], 3.0, places=12)
+        self.assertAlmostEqual(s0["v2_mps"], 0.0, places=12)
+        self.assertAlmostEqual(s0["v_cm_mps"], 1.0, places=12)
+
+        s1 = two_body_spring_state(0.37)
+        self.assertAlmostEqual(s1["total_energy_j"], s0["total_energy_j"], places=12)
+        p0 = 1.0 * s0["v1_mps"] + 2.0 * s0["v2_mps"]
+        p1 = 1.0 * s1["v1_mps"] + 2.0 * s1["v2_mps"]
+        self.assertAlmostEqual(p1, p0, places=12)
+        self.assertLessEqual(abs(s1["extension_m"]), s1["max_extension_m"] + 1e-12)
+
+    def test_conductor_rail_resistor_energy_balance(self) -> None:
+        res = conductor_rail_resistor(0.5)
+        e0 = 0.5 * 0.2 * (5.0**2)
+        self.assertAlmostEqual(
+            res["kinetic_energy_j"] + res["joule_heat_j"], e0, places=12
+        )
+        self.assertGreater(res["tau_s"], 0.0)
+        self.assertLess(res["velocity_mps"], 5.0)
+
+    def test_conductor_rail_capacitor_energy_balance_and_terminal(self) -> None:
+        res = conductor_rail_capacitor(0.5)
+        e0 = 0.5 * 0.2 * (5.0**2)
+        total = (
+            res["kinetic_energy_j"]
+            + res["capacitor_energy_j"]
+            + res["joule_heat_j"]
+        )
+        self.assertAlmostEqual(total, e0, places=12)
+        self.assertGreater(res["v_terminal_mps"], 0.0)
+        self.assertLess(res["v_terminal_mps"], 5.0)
+
+    def test_conductor_rail_capacitor_current_charge_and_joule_integral(self) -> None:
+        for v0, resistance, capacitance in ((5., 2., .5), (2., 3., .8), (0., 2., .5)):
+            bl = .5 * .4
+            i0 = bl * v0 / resistance
+            initial = conductor_rail_capacitor(0., v0_mps=v0,
+                                               resistance_ohm=resistance, capacitance_f=capacitance)
+            self.assertAlmostEqual(initial["current_a"], i0, places=14)
+            self.assertEqual(initial["charge_c"], 0.)
+            self.assertAlmostEqual(initial["velocity_mps"], v0, places=14)
+            tau = initial["tau_s"]
+            for t in (0., .1 * tau, tau, 3 * tau, 20 * tau):
+                with self.subTest(v0=v0, resistance=resistance, capacitance=capacitance, t=t):
+                    row = conductor_rail_capacitor(t, v0_mps=v0,
+                                                   resistance_ohm=resistance, capacitance_f=capacitance)
+                    self.assertAlmostEqual(row["current_a"],
+                                           (bl * row["velocity_mps"] - row["charge_c"] / capacitance) / resistance,
+                                           places=13)
+                    self.assertAlmostEqual(row["current_a"], i0 * math.exp(-t / tau), places=13)
+                    self.assertAlmostEqual(row["charge_c"], -i0 * tau * math.expm1(-t / tau), places=13)
+                    self.assertAlmostEqual(row["joule_heat_j"],
+                                           -.5 * resistance * i0**2 * tau * math.expm1(-2 * t / tau),
+                                           places=13)
+
+    def test_adiabatic_piston_small_oscillation(self) -> None:
+        res = adiabatic_piston_small_oscillation(
+            mass_kg=2.0, area_m2=0.01, p_eq_pa=1.0e5, x0_m=0.25, gamma=1.4
+        )
+        expected_k = 1.4 * 1.0e5 * 0.01 / 0.25
+        expected_omega = math.sqrt(expected_k / 2.0)
+        self.assertAlmostEqual(res["k_gas_n_per_m"], expected_k, places=9)
+        self.assertAlmostEqual(res["omega_rad_s"], expected_omega, places=9)
+        self.assertAlmostEqual(
+            res["period_s"], 2.0 * math.pi / expected_omega, places=9
+        )
+
+    def test_michaelis_menten_time_to_and_state(self) -> None:
+        t_half = michaelis_menten_time_to(0.5, s0=1.0, v_max=0.5, k_m=0.2)
+        expected_t = ((1.0 - 0.5) + 0.2 * math.log(1.0 / 0.5)) / 0.5
+        self.assertAlmostEqual(t_half, expected_t, places=12)
+
+        state = michaelis_menten_state(t_half, s0=1.0, v_max=0.5, k_m=0.2)
+        self.assertAlmostEqual(state["substrate"], 0.5, places=10)
+        self.assertAlmostEqual(state["product"], 0.5, places=10)
+        self.assertAlmostEqual(state["rate"], 0.5 * 0.5 / (0.2 + 0.5), places=10)
+
+    def test_cart_pendulum_small_oscillation(self) -> None:
+        res = cart_pendulum_small_oscillation(
+            cart_mass_kg=2.0, bob_mass_kg=1.0, length_m=0.8, g_mps2=9.8
+        )
+        expected_omega = math.sqrt((3.0 * 9.8) / (2.0 * 0.8))
+        self.assertAlmostEqual(res["omega_rad_s"], expected_omega, places=12)
+        self.assertAlmostEqual(res["period_s"], 2.0 * math.pi / expected_omega, places=12)
+
+    def test_rlc_natural_response_regimes_and_energy_balance(self) -> None:
+        for resistance in (1.0, 4.0, 8.0):
+            res = rlc_natural_response(
+                0.75,
+                resistance_ohm=resistance,
+                inductance_h=1.0,
+                capacitance_f=0.25,
+                q0_c=2.0,
+                i0_a=0.0,
+                emf_v=1.5,
+            )
+            e0 = 0.5 * (2.0**2) / 0.25
+            total = (
+                float(res["capacitor_energy_j"])
+                + float(res["inductor_energy_j"])
+                + float(res["dissipated_energy_j"])
+                - float(res["emf_work_j"])
+            )
+            self.assertAlmostEqual(total, e0, places=12)
+        self.assertEqual(rlc_natural_response(0.1, resistance_ohm=1.0)["regime"], "underdamped")
+        self.assertEqual(rlc_natural_response(0.1, resistance_ohm=4.0)["regime"], "critically_damped")
+        self.assertEqual(rlc_natural_response(0.1, resistance_ohm=8.0)["regime"], "overdamped")
+
+    def test_viscous_projectile_energy_and_terminal_velocity(self) -> None:
+        res = viscous_projectile_state(1.2)
+        e0 = 0.5 * 1.0 * (10.0**2 + 12.0**2)
+        total = res["kinetic_energy_j"] + res["potential_energy_j"] + res["drag_dissipated_j"]
+        self.assertAlmostEqual(total, e0, places=12)
+        self.assertAlmostEqual(res["v_terminal_mps"], 9.8 / 0.2, places=12)
+
+    def test_consecutive_reaction_mass_balance_and_equal_rates(self) -> None:
+        res = consecutive_reaction_state(1.5, a0=2.0, k1=0.8, k2=0.3)
+        self.assertAlmostEqual(res["a"] + res["b"] + res["c"], 2.0, places=12)
+        res_eq = consecutive_reaction_state(1.0, a0=2.0, k1=0.5, k2=0.5)
+        self.assertAlmostEqual(res_eq["a"] + res_eq["b"] + res_eq["c"], 2.0, places=12)
+        self.assertAlmostEqual(res_eq["b"], 2.0 * 0.5 * 1.0 * math.exp(-0.5), places=12)
+
+    def test_logistic_growth_and_inflection(self) -> None:
+        res = logistic_growth_state(0.0, n0=10.0, r=0.6, carrying_capacity=100.0)
+        self.assertAlmostEqual(res["population"], 10.0, places=12)
+        t_inf = res["t_inflection_s"]
+        res_inf = logistic_growth_state(t_inf, n0=10.0, r=0.6, carrying_capacity=100.0)
+        self.assertAlmostEqual(res_inf["population"], 50.0, places=10)
+
+    def test_negative_inputs_raise_value_error(self) -> None:
+        with self.assertRaises(ValueError):
+            two_body_spring_state(-0.1)
+        with self.assertRaises(ValueError):
+            two_body_spring_state(0.1, m1_kg=0.0)
+        with self.assertRaises(ValueError):
+            two_body_spring_state(float("nan"))
+        with self.assertRaises(ValueError):
+            conductor_rail_resistor(0.1, b_tesla=True)  # type: ignore[arg-type]
+        with self.assertRaises(ValueError):
+            conductor_rail_capacitor(0.1, capacitance_f=-1.0)
+        with self.assertRaises(ValueError):
+            adiabatic_piston_small_oscillation(gamma=1.0)
+        with self.assertRaises(ValueError):
+            michaelis_menten_time_to(1.5, s0=1.0)
+        with self.assertRaises(ValueError):
+            michaelis_menten_state(-1.0)
+        with self.assertRaises(ValueError):
+            cart_pendulum_small_oscillation(cart_mass_kg=0.0)
+        with self.assertRaises(ValueError):
+            rlc_natural_response(-0.1)
+        with self.assertRaises(ValueError):
+            viscous_projectile_state(0.5, drag_coeff=0.0)
+        with self.assertRaises(ValueError):
+            consecutive_reaction_state(0.5, k1=0.0)
+        with self.assertRaises(ValueError):
+            logistic_growth_state(0.5, carrying_capacity=-10.0)
+        with self.assertRaises(ValueError):
+            damped_driven_oscillator_steady(4.0, damping_c=0.0, spring_k=16.0, mass_kg=1.0)
+        with self.assertRaises(ValueError):
+            charged_particle_cyclotron_drift(0.5, bz_tesla=0.0)
+        with self.assertRaises(ValueError):
+            kepler_orbit_elements(v_perp0_mps=2.0)
+        with self.assertRaises(ValueError):
+            predator_prey_invariant(prey=0.0)
+        with self.assertRaises(ValueError):
+            two_body_thermal_state(1.0, conductance_w_per_k=0.0)
+
+    def test_damped_driven_oscillator_steady(self) -> None:
+        res = damped_driven_oscillator_steady(4.0, mass_kg=1.0, damping_c=0.4, spring_k=16.0, drive_force_n=2.0)
+        self.assertAlmostEqual(res["omega0_rad_s"], 4.0, places=12)
+        self.assertAlmostEqual(res["amplitude_m"], 2.0 / (0.4 * 4.0), places=12)
+        self.assertAlmostEqual(res["phase_lag_rad"], math.pi / 2.0, places=12)
+
+    def test_charged_particle_cyclotron_drift_work_energy(self) -> None:
+        res = charged_particle_cyclotron_drift(1.25)
+        k0 = 0.5 * 1.0 * (1.0**2 + 0.0**2 + 0.5**2)
+        self.assertAlmostEqual(res["kinetic_energy_j"] - res["electric_work_j"], k0, places=12)
+        self.assertAlmostEqual(res["v_drift_x_mps"], 0.5, places=12)
+
+    def test_kepler_orbit_elements(self) -> None:
+        res = kepler_orbit_elements(mu_m3_s2=1.0, r0_m=1.0, v_perp0_mps=1.2)
+        self.assertLess(res["specific_energy_j_per_kg"], 0.0)
+        self.assertGreater(res["eccentricity"], 0.0)
+        self.assertLess(res["eccentricity"], 1.0)
+        self.assertAlmostEqual(res["r_periapsis_m"], 1.0, places=12)
+
+    def test_predator_prey_invariant(self) -> None:
+        res = predator_prey_invariant()
+        self.assertAlmostEqual(res["prey_eq"], 20.0, places=12)
+        self.assertAlmostEqual(res["predator_eq"], 10.0, places=12)
+
+    def test_two_body_thermal_state_and_entropy(self) -> None:
+        res = two_body_thermal_state(5.0)
+        self.assertAlmostEqual(res["t_eq_k"], 320.0, places=12)
+        self.assertAlmostEqual(100.0 * res["t1_k"] + 200.0 * res["t2_k"], 100.0 * 360.0 + 200.0 * 300.0, places=9)
+        self.assertGreater(res["entropy_production_j_per_k"], 0.0)
+
+    def test_coupled_modes_conservation_and_frequencies(self) -> None:
+        s0 = coupled_modes_state(0.0)
+        s1 = coupled_modes_state(1.23)
+        self.assertAlmostEqual(s1["total_energy_j"], s0["total_energy_j"], places=12)
+        self.assertAlmostEqual(s0["omega_sym_rad_s"], 4.0, places=12)
+        self.assertAlmostEqual(s0["omega_anti_rad_s"], math.sqrt(18.0), places=12)
+
+    def test_mutual_inductance_lc_conservation(self) -> None:
+        s0 = mutual_inductance_lc_state(0.0)
+        s1 = mutual_inductance_lc_state(0.85)
+        self.assertAlmostEqual(s1["total_energy_j"], s0["total_energy_j"], places=12)
+        with self.assertRaises(ValueError):
+            mutual_inductance_lc_state(0.1, inductance_h=1.0, mutual_m_h=1.0)
+
+    def test_atmospheric_profile_isothermal_and_lapse(self) -> None:
+        iso = atmospheric_pressure_profile(5000.0, lapse_rate_k_per_m=0.0)
+        lapse = atmospheric_pressure_profile(5000.0, lapse_rate_k_per_m=0.0065)
+        self.assertLess(iso["pressure_pa"], 101325.0)
+        self.assertLess(lapse["pressure_pa"], iso["pressure_pa"])
+        with self.assertRaises(ValueError):
+            atmospheric_pressure_profile(50000.0, lapse_rate_k_per_m=0.0065)
+
+    def test_reversible_reaction_equilibrium(self) -> None:
+        res = reversible_reaction_state(2.0, a0=1.0, b0=0.0, kf=0.6, kr=0.2)
+        self.assertAlmostEqual(res["a"] + res["b"], 1.0, places=12)
+        self.assertAlmostEqual(res["k_eq"], 3.0, places=12)
+
+    def test_sir_epidemic_thresholds(self) -> None:
+        res = sir_epidemic_thresholds()
+        self.assertAlmostEqual(res["r0"], 4.0, places=12)
+        self.assertAlmostEqual(res["s_peak_threshold"], 250.0, places=12)
+        self.assertGreater(res["peak_infected"], 10.0)
+
+    def test_double_pendulum_small_modes(self) -> None:
+        res = double_pendulum_small_modes()
+        self.assertAlmostEqual(res["omega_low_rad_s"], math.sqrt(9.8 * (2.0 - math.sqrt(2.0))), places=11)
+        self.assertAlmostEqual(res["omega_high_rad_s"], math.sqrt(9.8 * (2.0 + math.sqrt(2.0))), places=11)
+
+    def test_rutherford_scattering_angle(self) -> None:
+        res = rutherford_scattering_angle(k_c=1.0, mass_kg=1.0, v_inf_mps=2.0, impact_param_m=0.5)
+        self.assertAlmostEqual(res["scattering_angle_rad"], 2.0 * math.atan2(0.25, 0.5), places=12)
+        self.assertGreater(res["eccentricity"], 1.0)
+
+    def test_second_order_reaction_equal_and_unequal(self) -> None:
+        res_eq = second_order_reaction_state(2.0, a0=1.0, b0=1.0, k=0.5)
+        self.assertAlmostEqual(res_eq["a"], 0.5, places=12)
+        res_un = second_order_reaction_state(2.0, a0=1.0, b0=1.5, k=0.4)
+        self.assertAlmostEqual(res_un["a"] + res_un["c"], 1.0, places=12)
+        self.assertAlmostEqual(res_un["b"] + res_un["c"], 1.5, places=12)
+
+    def test_radiative_cooling_linearized(self) -> None:
+        res = radiative_cooling_linearized()
+        self.assertGreater(res["radiative_conductance_w_per_k"], 0.0)
+        self.assertGreater(res["tau_linear_s"], 0.0)
+
+    def test_lif_firing_rate(self) -> None:
+        res = lif_firing_rate()
+        self.assertGreater(res["firing_rate_hz"], 0.0)
+        sub_th = lif_firing_rate(i_ext_a=0.5e-9)
+        self.assertEqual(sub_th["firing_rate_hz"], 0.0)
+
+
+if __name__ == "__main__":
+    unittest.main()

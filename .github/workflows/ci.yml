@@ -178,6 +178,17 @@ jobs:
             fluidlib/daniell_cell.py
             fluidlib/ion_transport.py
             fluidlib/stochastic_events.py
+      - name: Stage pinned FFSS exam simulation provider
+        if: matrix.os == 'ubuntu-latest' && matrix.python-version == '3.15'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: myon-bioinformatics/FluidFullSpeedSimulation
+          ref: 801f1e8b8e602404ba8fff35a3c647efe6965dc5 # FFSS #129; exact simulation candidate under review
+          path: .test-deps/exam/FluidFullSpeedSimulation
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            fluidlib/*_sim.py
       - name: Stage ascii_artist structure provider (main)
         if: matrix.os == 'ubuntu-latest' && matrix.python-version == '3.15'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -256,6 +267,7 @@ jobs:
       - name: Record native pytest outcomes and JUnit
         id: native-pytest
         env:
+          SSIS_EXAM_PROVIDER_ROOT: ${{ matrix.os == 'ubuntu-latest' && matrix.python-version == '3.15' && format('{0}/.test-deps/exam/FluidFullSpeedSimulation', github.workspace) || '' }}
           SSIS_STRUCTURE_PROVIDER_ROOT: ${{ matrix.os == 'ubuntu-latest' && matrix.python-version == '3.15' && format('{0}/.test-deps/structure', github.workspace) || '' }}
         run: uv run --locked pytest tests -p vendor.xprobe_pytest --xprobe-jsonl=reports/pytest-events.jsonl --xprobe-repository="${{ github.repository }}" --junitxml=reports/${{ matrix.report }}
       - name: Preserve native observations

@@ -3,7 +3,7 @@
 import math
 import unittest
 
-from ssislib.waveform_compare import compare_waveforms
+from ssislib.waveform_compare import compare_waveforms, waveform_anomalies
 
 
 class WaveformCompareTests(unittest.TestCase):
@@ -37,6 +37,43 @@ class WaveformCompareTests(unittest.TestCase):
         res = compare_waveforms([0.0, 0.0, 0.0], [0.0, 0.1, 0.0])
         self.assertIsNone(res["relative_energy_change"])
         self.assertEqual(res["cosine_similarity"], 0.0)
+
+    def test_integrity_trace_localizes_contiguous_excursions(self) -> None:
+        # Zero/one evidence from an external exact verification step.
+        # No compression-specific algorithm belongs in this module.
+        result = waveform_anomalies([0, 1, 1, 0, 0, 1])
+        self.assertEqual(result["excursion_indices"], [1, 2, 5])
+        self.assertEqual(result["anomaly_spans"], [{"start": 1, "end": 3}, {"start": 5, "end": 6}])
+        self.assertTrue(result["anomaly_detected"])
+        self.assertFalse(waveform_anomalies([0, 0])["anomaly_detected"])
+        self.assertEqual(waveform_anomalies([1])["anomaly_spans"], [{"start": 0, "end": 1}])
+        persistent = waveform_anomalies([0, 1, 1, 0, 0, 1], min_samples=2)
+        self.assertEqual(persistent["excursion_indices"], [1, 2, 5])
+        self.assertEqual(persistent["anomaly_spans"], [{"start": 1, "end": 3}])
+
+    def test_residual_threshold_is_strict_and_signed(self) -> None:
+        ref = [1, 1, 1, 1, 1]
+        obs = [0.5, 1.25, 1.5, 0, 1]
+        report = waveform_anomalies(obs, reference=ref, tolerance=0.25)
+        self.assertEqual(report["residual_wave"], [-0.5, 0.25, 0.5, -1.0, 0.0])
+        self.assertEqual(report["excursion_indices"], [0, 2, 3])
+        self.assertEqual(report["anomaly_spans"], [{"start": 0, "end": 1}, {"start": 2, "end": 4}])
+        self.assertFalse(waveform_anomalies(ref, reference=ref)["anomaly_detected"])
+
+    def test_anomaly_inputs_reject_missing_invalid_and_misaligned_samples(self) -> None:
+        for observed in ([], [None], [math.nan], [math.inf], [True], "12"):
+            with self.subTest(observed=observed), self.assertRaises(ValueError):
+                waveform_anomalies(observed)
+        for tolerance in (-1, math.inf, math.nan, True):
+            with self.subTest(tolerance=tolerance), self.assertRaises(ValueError):
+                waveform_anomalies([1], tolerance=tolerance)
+        for min_samples in (0, 1.5, True):
+            with self.subTest(min_samples=min_samples), self.assertRaises(ValueError):
+                waveform_anomalies([1], min_samples=min_samples)
+        with self.assertRaises(ValueError):
+            waveform_anomalies([1, 2], reference=[1])
+        with self.assertRaises(ValueError):
+            waveform_anomalies([1e308], reference=[-1e308])
 
     def test_invalid_inputs_rejected(self) -> None:
         with self.assertRaises(ValueError):
