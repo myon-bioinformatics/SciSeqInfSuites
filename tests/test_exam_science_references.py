@@ -5,18 +5,23 @@ import unittest
 
 from ssislib.adiabatic_piston_reference import adiabatic_piston_small_oscillation
 from ssislib.cart_pendulum_reference import cart_pendulum_small_oscillation
+from ssislib.charged_particle_em_reference import charged_particle_cyclotron_drift
 from ssislib.conductor_rail_reference import (
     conductor_rail_capacitor,
     conductor_rail_resistor,
 )
 from ssislib.consecutive_reaction_reference import consecutive_reaction_state
+from ssislib.damped_driven_oscillator_reference import damped_driven_oscillator_steady
+from ssislib.kepler_orbit_reference import kepler_orbit_elements
 from ssislib.logistic_growth_reference import logistic_growth_state
 from ssislib.michaelis_menten_reference import (
     michaelis_menten_state,
     michaelis_menten_time_to,
 )
+from ssislib.predator_prey_reference import predator_prey_invariant
 from ssislib.rlc_circuit_reference import rlc_natural_response
 from ssislib.two_body_spring_reference import two_body_spring_state
+from ssislib.two_body_thermal_reference import two_body_thermal_state
 from ssislib.viscous_projectile_reference import viscous_projectile_state
 
 
@@ -158,6 +163,46 @@ class TestExamScienceReferences(unittest.TestCase):
             consecutive_reaction_state(0.5, k1=0.0)
         with self.assertRaises(ValueError):
             logistic_growth_state(0.5, carrying_capacity=-10.0)
+        with self.assertRaises(ValueError):
+            damped_driven_oscillator_steady(4.0, damping_c=0.0, spring_k=16.0, mass_kg=1.0)
+        with self.assertRaises(ValueError):
+            charged_particle_cyclotron_drift(0.5, bz_tesla=0.0)
+        with self.assertRaises(ValueError):
+            kepler_orbit_elements(v_perp0_mps=2.0)
+        with self.assertRaises(ValueError):
+            predator_prey_invariant(prey=0.0)
+        with self.assertRaises(ValueError):
+            two_body_thermal_state(1.0, conductance_w_per_k=0.0)
+
+    def test_damped_driven_oscillator_steady(self) -> None:
+        res = damped_driven_oscillator_steady(4.0, mass_kg=1.0, damping_c=0.4, spring_k=16.0, drive_force_n=2.0)
+        self.assertAlmostEqual(res["omega0_rad_s"], 4.0, places=12)
+        self.assertAlmostEqual(res["amplitude_m"], 2.0 / (0.4 * 4.0), places=12)
+        self.assertAlmostEqual(res["phase_lag_rad"], math.pi / 2.0, places=12)
+
+    def test_charged_particle_cyclotron_drift_work_energy(self) -> None:
+        res = charged_particle_cyclotron_drift(1.25)
+        k0 = 0.5 * 1.0 * (1.0**2 + 0.0**2 + 0.5**2)
+        self.assertAlmostEqual(res["kinetic_energy_j"] - res["electric_work_j"], k0, places=12)
+        self.assertAlmostEqual(res["v_drift_x_mps"], 0.5, places=12)
+
+    def test_kepler_orbit_elements(self) -> None:
+        res = kepler_orbit_elements(mu_m3_s2=1.0, r0_m=1.0, v_perp0_mps=1.2)
+        self.assertLess(res["specific_energy_j_per_kg"], 0.0)
+        self.assertGreater(res["eccentricity"], 0.0)
+        self.assertLess(res["eccentricity"], 1.0)
+        self.assertAlmostEqual(res["r_periapsis_m"], 1.0, places=12)
+
+    def test_predator_prey_invariant(self) -> None:
+        res = predator_prey_invariant()
+        self.assertAlmostEqual(res["prey_eq"], 20.0, places=12)
+        self.assertAlmostEqual(res["predator_eq"], 10.0, places=12)
+
+    def test_two_body_thermal_state_and_entropy(self) -> None:
+        res = two_body_thermal_state(5.0)
+        self.assertAlmostEqual(res["t_eq_k"], 320.0, places=12)
+        self.assertAlmostEqual(100.0 * res["t1_k"] + 200.0 * res["t2_k"], 100.0 * 360.0 + 200.0 * 300.0, places=9)
+        self.assertGreater(res["entropy_production_j_per_k"], 0.0)
 
 
 if __name__ == "__main__":
