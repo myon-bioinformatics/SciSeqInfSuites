@@ -1,12 +1,12 @@
 """Spectrum and filter helpers in ssislib/signal.py (stdlib only; collected by pytest too).
 
-    python3 -S -m unittest tests/test_audio_spectrum.py
+    python3 -S -m unittest discover -s tests -p test_signal_spectrum.py
 """
 from __future__ import annotations
 
-import itertools
-import json, math, random, sys, unittest
+import cmath, itertools, json, math, random, sys, unittest
 from pathlib import Path
+from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
@@ -47,6 +47,75 @@ def _json_roundtrip(value):
 
 
 class AudioSpectrumTests(unittest.TestCase):
+    def test_ifft_dc_nyquist_and_single_sample(self):
+        self.assertEqual(signal.ifft([[2.5, -3.0]]), [[2.5, -3.0]])
+        self.assertEqual(signal.ifft([[8, 0], [0, 0], [0, 0], [0, 0]]),
+                         [[2.0, 0.0]] * 4)
+        self.assertEqual(signal.ifft([[0, 0], [0, 0], [4, 0], [0, 0]]),
+                         [[1.0, 0.0], [-1.0, 0.0], [1.0, 0.0], [-1.0, 0.0]])
+
+    def test_ifft_preserves_signed_complex_rotation(self):
+        for index, direction in ((1, 1), (3, -1)):
+            with self.subTest(index=index):
+                bins = [[0.0, 0.0] for _ in range(4)]
+                bins[index] = [4.0, 0.0]
+                actual = signal.ifft(bins)
+                expected = [[1, 0], [0, direction], [-1, 0], [0, -direction]]
+                for pair, wanted in zip(actual, expected, strict=True):
+                    for value, target in zip(pair, wanted, strict=True):
+                        self.assertAlmostEqual(value, target, places=14)
+
+    def test_ifft_matches_independent_inverse_dft_and_parseval(self):
+        rng = random.Random(20261212)
+        for length in (1, 2, 4, 8, 16, 32):
+            with self.subTest(length=length):
+                bins = [[rng.uniform(-2, 2), rng.uniform(-2, 2)] for _ in range(length)]
+                before = _json_roundtrip(bins)
+                actual = signal.ifft(iter(bins))
+                expected = [sum(complex(*value) * cmath.exp(2j * math.pi * k * n / length)
+                                for k, value in enumerate(bins)) / length
+                            for n in range(length)]
+                for (re, im), wanted in zip(actual, expected, strict=True):
+                    self.assertAlmostEqual(re, wanted.real, places=12)
+                    self.assertAlmostEqual(im, wanted.imag, places=12)
+                self.assertAlmostEqual(sum(re * re + im * im for re, im in actual),
+                                       sum(re * re + im * im for re, im in bins) / length,
+                                       places=12)
+                self.assertEqual(bins, before)
+                self.assertEqual(_json_roundtrip(actual), actual)
+
+    def test_ifft_scales_before_large_finite_butterflies(self):
+        self.assertEqual(signal.ifft([[1e308, 0.0], [1e308, 0.0]]),
+                         [[1e308, 0.0], [0.0, 0.0]])
+        self.assertEqual(signal.ifft([[0.0, 1e308], [0.0, 1e308]]),
+                         [[0.0, 1e308], [0.0, 0.0]])
+
+    def test_ifft_rejects_malformed_or_nonfinite_spectra(self):
+        invalid = (None, 0, "00", b"00", {}, {(1, 0)}, [], [[0, 0]] * 3,
+                   [None], [0], ["00"], [[1]], [[1, 2, 3]], [{0: 1, 1: 2}],
+                   [[True, 0]], [[0, False]], [["1", 0]], [[1j, 0]],
+                   [[float("nan"), 0]], [[0, float("inf")]], [[float("-inf"), 0]],
+                   [[10 ** 400, 0]], [[0, 10 ** 400]])
+        for bins in invalid:
+            with self.subTest(bins=bins), self.assertRaises(ValueError):
+                signal.ifft(bins)
+
+    def test_ifft_bounds_outer_and_pair_iterators(self):
+        seen = []
+        def spectrum():
+            for index in itertools.count():
+                seen.append(index)
+                yield [0.0, 0.0]
+        with patch.object(signal, "_MAX_IFFT_LENGTH", 8):
+            self.assertEqual(signal.ifft([[0, 0]] * 8), [[0.0, 0.0]] * 8)
+            with self.assertRaises(ValueError):
+                signal.ifft(spectrum())
+        self.assertEqual(seen, list(range(9)))
+        pair = itertools.count()
+        with self.assertRaises(ValueError):
+            signal.ifft([pair])
+        self.assertEqual(next(pair), 3)
+
     def test_fft_impulse_is_flat(self):
         bins = signal.fft(_impulse(8)[0])
         self.assertEqual(bins, [[1.0, 0.0]] * 8)
