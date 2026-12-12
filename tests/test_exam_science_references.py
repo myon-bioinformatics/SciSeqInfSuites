@@ -4,20 +4,30 @@ import math
 import unittest
 
 from ssislib.adiabatic_piston_reference import adiabatic_piston_small_oscillation
+from ssislib.allele_selection_reference import hardy_weinberg_selection_step
 from ssislib.atmospheric_profile_reference import atmospheric_pressure_profile
 from ssislib.autocatalytic_reaction_reference import autocatalytic_reaction_state
 from ssislib.bouncing_ball_reference import bouncing_ball_totals
 from ssislib.cart_pendulum_reference import cart_pendulum_small_oscillation
 from ssislib.charged_particle_em_reference import charged_particle_cyclotron_drift
+from ssislib.chemostat_reference import chemostat_steady_state
+from ssislib.competitive_inhibition_reference import competitive_inhibition_rate
 from ssislib.conductor_rail_reference import (
     conductor_rail_capacitor,
     conductor_rail_resistor,
 )
 from ssislib.consecutive_reaction_reference import consecutive_reaction_state
+from ssislib.coriolis_deflection_reference import coriolis_inertial_circle
 from ssislib.coupled_modes_reference import coupled_modes_state
 from ssislib.damped_driven_oscillator_reference import damped_driven_oscillator_steady
+from ssislib.dielectric_capacitor_reference import dielectric_capacitor_force
+from ssislib.doppler_shift_reference import doppler_observed_frequency
 from ssislib.double_pendulum_reference import double_pendulum_small_modes
+from ssislib.eddy_brake_reference import eddy_brake_entry
+from ssislib.elastic_wall_collisions_reference import elastic_wall_collisions_count
 from ssislib.gene_expression_reference import gene_expression_state
+from ssislib.heat_diffusion_1d_reference import heat_diffusion_1d_mode
+from ssislib.hill_kinetics_reference import hill_kinetics_rate
 from ssislib.kepler_orbit_reference import kepler_orbit_elements
 from ssislib.leaky_integrate_fire_reference import lif_firing_rate
 from ssislib.logistic_growth_reference import logistic_growth_state
@@ -26,18 +36,23 @@ from ssislib.michaelis_menten_reference import (
     michaelis_menten_time_to,
 )
 from ssislib.mutual_inductance_reference import mutual_inductance_lc_state
+from ssislib.photoelectric_effect_reference import photoelectric_stopping_potential
 from ssislib.planetary_energy_balance_reference import planetary_equilibrium_temperature
 from ssislib.predator_prey_reference import predator_prey_invariant
 from ssislib.radiative_cooling_reference import radiative_cooling_linearized
 from ssislib.reversible_reaction_reference import reversible_reaction_state
 from ssislib.rlc_circuit_reference import rlc_natural_response
+from ssislib.rocket_ascent_reference import rocket_tsiolkovsky_burnout
 from ssislib.rutherford_scattering_reference import rutherford_scattering_angle
 from ssislib.second_order_reaction_reference import second_order_reaction_state
 from ssislib.sir_epidemic_reference import sir_epidemic_thresholds
+from ssislib.spin_precession_reference import spin_precession_state
 from ssislib.two_body_spring_reference import two_body_spring_state
 from ssislib.two_body_thermal_reference import two_body_thermal_state
 from ssislib.van_der_pol_reference import van_der_pol_reference
+from ssislib.vibrating_string_reference import vibrating_string_mode
 from ssislib.viscous_projectile_reference import viscous_projectile_state
+from ssislib.weak_acid_equilibrium_reference import weak_acid_ph
 
 
 class TestExamScienceReferences(unittest.TestCase):
@@ -330,6 +345,86 @@ class TestExamScienceReferences(unittest.TestCase):
         self.assertAlmostEqual(res["mrna_steady"], 4.0, places=12)
         self.assertAlmostEqual(res["protein_steady"], 60.0, places=12)
         self.assertGreater(res["protein"], 0.0)
+
+    def test_elastic_wall_collisions_count(self) -> None:
+        res = elastic_wall_collisions_count(big_mass_kg=100.0, small_mass_kg=1.0, v0_mps=1.0)
+        self.assertEqual(res["collision_count"], 31)
+
+    def test_vibrating_string_mode(self) -> None:
+        res = vibrating_string_mode(1, num_masses=16)
+        self.assertGreater(res["omega_continuum_rad_s"], res["omega_discrete_rad_s"])
+        self.assertGreater(res["wave_speed_mps"], 0.0)
+
+    def test_spin_precession_state(self) -> None:
+        res = spin_precession_state(1.0)
+        norm = math.sqrt(res["mx"] ** 2 + res["my"] ** 2 + res["mz"] ** 2)
+        self.assertAlmostEqual(norm, 1.0, places=12)
+
+    def test_hill_kinetics_rate(self) -> None:
+        res = hill_kinetics_rate(0.5, v_max=1.0, k_half=0.5, hill_n=2.0)
+        self.assertAlmostEqual(res["fractional_saturation"], 0.5, places=12)
+        self.assertAlmostEqual(res["rate"], 0.5, places=12)
+
+    def test_chemostat_steady_state(self) -> None:
+        res = chemostat_steady_state()
+        self.assertFalse(res["is_washout"])
+        self.assertGreater(float(res["x_steady"]), 0.0)
+        wash = chemostat_steady_state(dilution_rate=0.9)
+        self.assertTrue(wash["is_washout"])
+        self.assertEqual(wash["x_steady"], 0.0)
+
+    def test_photoelectric_stopping_potential(self) -> None:
+        res = photoelectric_stopping_potential(wavelength_nm=250.0, work_function_ev=2.3)
+        self.assertTrue(res["emitted"])
+        self.assertGreater(float(res["stopping_voltage_v"]), 2.0)
+
+    def test_heat_diffusion_1d_mode(self) -> None:
+        res = heat_diffusion_1d_mode(100.0)
+        self.assertLess(res["peak_temperature_k"], 100.0)
+        self.assertGreater(res["tau_s"], 0.0)
+
+    def test_dielectric_capacitor_force(self) -> None:
+        res = dielectric_capacitor_force()
+        self.assertGreater(res["capacitance_f"], 0.0)
+        self.assertAlmostEqual(res["force_const_v_n"], res["force_const_q_n"], places=12)
+
+    def test_competitive_inhibition_rate(self) -> None:
+        res = competitive_inhibition_rate(0.5)
+        self.assertGreater(res["k_m_apparent"], 0.2)
+        self.assertLess(res["activity_ratio"], 1.0)
+
+    def test_rocket_tsiolkovsky_burnout(self) -> None:
+        res = rocket_tsiolkovsky_burnout()
+        self.assertAlmostEqual(res["burn_time_s"], 40.0, places=12)
+        self.assertGreater(res["burnout_velocity_mps"], 3000.0)
+        self.assertGreater(res["burnout_altitude_m"], 40000.0)
+
+    def test_coriolis_inertial_circle(self) -> None:
+        res = coriolis_inertial_circle(3600.0)
+        self.assertAlmostEqual(res["speed_mps"], 10.0, places=12)
+        self.assertGreater(res["inertial_period_s"], 0.0)
+
+    def test_doppler_observed_frequency(self) -> None:
+        res = doppler_observed_frequency()
+        self.assertGreater(res["f_approach_hz"], 440.0)
+        self.assertLess(res["f_recede_hz"], 440.0)
+
+    def test_eddy_brake_entry(self) -> None:
+        res = eddy_brake_entry()
+        self.assertTrue(res["passes_through"])
+        self.assertGreater(float(res["joule_heat_j"]), 0.0)
+        stop = eddy_brake_entry(v0_mps=0.1)
+        self.assertFalse(stop["passes_through"])
+
+    def test_weak_acid_ph(self) -> None:
+        res = weak_acid_ph(concentration_m=0.1, k_a=1.8e-5)
+        self.assertGreater(res["ph"], 2.5)
+        self.assertLess(res["ph"], 3.5)
+
+    def test_hardy_weinberg_selection_step(self) -> None:
+        res = hardy_weinberg_selection_step(0.1)
+        self.assertGreater(res["delta_p"], 0.0)
+        self.assertAlmostEqual(res["heterozygosity"], 0.18, places=12)
 
 
 if __name__ == "__main__":
