@@ -447,6 +447,21 @@ class TestExamScienceReferences(unittest.TestCase):
             res["inductor_energy_j"] + res["joule_heat_j"], res["emf_work_j"], places=12
         )
 
+    def test_rl_transient_preserves_short_time_dissipation(self) -> None:
+        t = 1e-10
+        res = rl_transient_state(t)
+        # Leading terms from i(t) = V/L * t + O(t^2) at zero initial current.
+        self.assertTrue(math.isclose(res["current_a"], 24.0 * t, rel_tol=2e-9))
+        self.assertTrue(math.isclose(res["joule_heat_j"], 10.0 * 24.0**2 * t**3 / 3.0,
+                                     rel_tol=2e-9))
+        self.assertTrue(math.isclose(res["emf_work_j"], 12.0 * 24.0 * t**2 / 2.0,
+                                     rel_tol=2e-9))
+        reverse = rl_transient_state(0.05, i0_a=-1.2)
+        initial_energy = 0.5 * 0.5 * 1.2**2
+        self.assertGreater(reverse["joule_heat_j"], 0.0)
+        self.assertAlmostEqual(initial_energy + reverse["emf_work_j"],
+                               reverse["inductor_energy_j"] + reverse["joule_heat_j"], places=12)
+
     def test_snell_refraction_point(self) -> None:
         res = snell_refraction_point()
         self.assertLess(res["snell_residual"], 1e-12)
