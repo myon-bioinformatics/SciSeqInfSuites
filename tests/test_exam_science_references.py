@@ -25,30 +25,40 @@ from ssislib.doppler_shift_reference import doppler_observed_frequency
 from ssislib.double_pendulum_reference import double_pendulum_small_modes
 from ssislib.eddy_brake_reference import eddy_brake_entry
 from ssislib.elastic_wall_collisions_reference import elastic_wall_collisions_count
+from ssislib.facilitated_transport_reference import facilitated_transport_flux
+from ssislib.fermat_refraction_reference import snell_refraction_point
 from ssislib.gene_expression_reference import gene_expression_state
 from ssislib.heat_diffusion_1d_reference import heat_diffusion_1d_mode
+from ssislib.henry_partition_reference import henry_partition_state
 from ssislib.hill_kinetics_reference import hill_kinetics_rate
 from ssislib.kepler_orbit_reference import kepler_orbit_elements
 from ssislib.leaky_integrate_fire_reference import lif_firing_rate
 from ssislib.logistic_growth_reference import logistic_growth_state
+from ssislib.logistic_harvesting_reference import logistic_msy_equilibrium
 from ssislib.michaelis_menten_reference import (
     michaelis_menten_state,
     michaelis_menten_time_to,
 )
 from ssislib.mutual_inductance_reference import mutual_inductance_lc_state
+from ssislib.nernst_cell_reference import nernst_concentration_cell
 from ssislib.photoelectric_effect_reference import photoelectric_stopping_potential
 from ssislib.planetary_energy_balance_reference import planetary_equilibrium_temperature
 from ssislib.predator_prey_reference import predator_prey_invariant
 from ssislib.radiative_cooling_reference import radiative_cooling_linearized
 from ssislib.reversible_reaction_reference import reversible_reaction_state
+from ssislib.rl_transient_reference import rl_transient_state
 from ssislib.rlc_circuit_reference import rlc_natural_response
 from ssislib.rocket_ascent_reference import rocket_tsiolkovsky_burnout
+from ssislib.rolling_incline_reference import rolling_incline_kinematics
 from ssislib.rutherford_scattering_reference import rutherford_scattering_angle
 from ssislib.second_order_reaction_reference import second_order_reaction_state
 from ssislib.sir_epidemic_reference import sir_epidemic_thresholds
 from ssislib.spin_precession_reference import spin_precession_state
+from ssislib.stokes_settling_reference import stokes_settling_state
+from ssislib.torsion_pendulum_reference import torsion_pendulum_state
 from ssislib.two_body_spring_reference import two_body_spring_state
 from ssislib.two_body_thermal_reference import two_body_thermal_state
+from ssislib.two_stage_rc_reference import two_stage_rc_poles
 from ssislib.van_der_pol_reference import van_der_pol_reference
 from ssislib.vibrating_string_reference import vibrating_string_mode
 from ssislib.viscous_projectile_reference import viscous_projectile_state
@@ -425,6 +435,77 @@ class TestExamScienceReferences(unittest.TestCase):
         res = hardy_weinberg_selection_step(0.1)
         self.assertGreater(res["delta_p"], 0.0)
         self.assertAlmostEqual(res["heterozygosity"], 0.18, places=12)
+
+    def test_rolling_incline_kinematics(self) -> None:
+        res = rolling_incline_kinematics(shape_factor=0.5)
+        self.assertAlmostEqual(res["acceleration_mps2"], 9.8 * 0.5 / 1.5, places=12)
+        self.assertAlmostEqual(res["rotational_ke_j"], 0.5 * res["translational_ke_j"], places=12)
+
+    def test_rl_transient_state(self) -> None:
+        res = rl_transient_state(0.05)
+        self.assertAlmostEqual(
+            res["inductor_energy_j"] + res["joule_heat_j"], res["emf_work_j"], places=12
+        )
+
+    def test_rl_transient_preserves_short_time_dissipation(self) -> None:
+        t = 1e-10
+        res = rl_transient_state(t)
+        # Leading terms from i(t) = V/L * t + O(t^2) at zero initial current.
+        self.assertTrue(math.isclose(res["current_a"], 24.0 * t, rel_tol=2e-9))
+        self.assertTrue(math.isclose(res["joule_heat_j"], 10.0 * 24.0**2 * t**3 / 3.0,
+                                     rel_tol=2e-9))
+        self.assertTrue(math.isclose(res["emf_work_j"], 12.0 * 24.0 * t**2 / 2.0,
+                                     rel_tol=2e-9))
+        reverse = rl_transient_state(0.05, i0_a=-1.2)
+        initial_energy = 0.5 * 0.5 * 1.2**2
+        self.assertGreater(reverse["joule_heat_j"], 0.0)
+        self.assertAlmostEqual(initial_energy + reverse["emf_work_j"],
+                               reverse["inductor_energy_j"] + reverse["joule_heat_j"], places=12)
+
+    def test_snell_refraction_point(self) -> None:
+        res = snell_refraction_point()
+        self.assertLess(res["snell_residual"], 1e-12)
+        self.assertGreater(res["theta1_rad"], res["theta2_rad"])
+
+    def test_henry_partition_state(self) -> None:
+        res = henry_partition_state(2.0)
+        self.assertAlmostEqual(2.0 * res["c_gas"] + 1.0 * res["c_liq"], 2.0, places=12)
+
+    def test_logistic_msy_equilibrium(self) -> None:
+        res = logistic_msy_equilibrium(r=0.8, carrying_capacity=1000.0, harvest_rate=0.4)
+        self.assertAlmostEqual(float(res["yield_steady"]), float(res["msy_yield"]), places=12)
+        self.assertFalse(res["is_overfished"])
+
+    def test_torsion_pendulum_state(self) -> None:
+        res = torsion_pendulum_state(0.5)
+        e0 = 0.5 * 0.2 * (0.5**2)
+        self.assertAlmostEqual(
+            float(res["rotational_ke_j"]) + float(res["torsional_pe_j"]) + float(res["dissipated_energy_j"]),
+            e0,
+            places=12,
+        )
+        self.assertEqual(res["regime"], "underdamped")
+
+    def test_two_stage_rc_poles(self) -> None:
+        res = two_stage_rc_poles()
+        self.assertGreater(res["rate_fast_per_s"], res["rate_slow_per_s"])
+        self.assertGreater(res["tau_slow_s"], res["tau_fast_s"])
+
+    def test_stokes_settling_state(self) -> None:
+        res = stokes_settling_state(0.05)
+        self.assertGreater(res["velocity_mps"], 0.0)
+        self.assertLess(res["velocity_mps"], res["v_terminal_mps"])
+
+    def test_nernst_concentration_cell(self) -> None:
+        res = nernst_concentration_cell()
+        self.assertGreater(res["e_cell_v"], 0.0)
+        self.assertLess(res["delta_g_j_per_mol"], 0.0)
+
+    def test_facilitated_transport_flux(self) -> None:
+        res = facilitated_transport_flux()
+        self.assertGreater(res["net_flux"], 0.0)
+        eq = facilitated_transport_flux(c_out=1.0, c_in=1.0)
+        self.assertAlmostEqual(eq["net_flux"], 0.0, places=12)
 
 
 if __name__ == "__main__":

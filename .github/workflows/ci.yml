@@ -61,6 +61,9 @@ jobs:
           candidate-versions: "3.12"
           case: >-
             {"script":"ssis.py","args":["fasta","validate","tests/fixtures/P37840_bom.fasta"]}
+      - name: Verify phase-preserving signal transforms at the supported floor
+        if: github.event_name == 'pull_request'
+        run: uv run --no-project --managed-python --python 3.12 -- python -B -S -m unittest discover -s tests -p '*signal*' -v
 
   actionlint:
     if: github.event.schedule != '47 0-20,22-23 * * *'

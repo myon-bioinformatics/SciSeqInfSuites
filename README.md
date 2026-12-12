@@ -484,7 +484,7 @@ and the boundary with the full pytest suite.
 ### Sampled-signal processing
 
 `ssislib.signal` owns channel-by-frame PCM WAV / AIFF I/O, peak/RMS and dBFS,
-FFT/STFT, dominant frequency, 🎼 pitch (`fundamental_frequency`: the note a
+FFT/IFFT/STFT, dominant frequency, 🎼 pitch (`fundamental_frequency`: the note a
 recording plays even under a louder overtone; `pitch`: its name and cents;
 `resample`: the recording played faster or slower, as a sampler transposes it),
 RBJ low/high/band-pass filters, and silence intervals. 🎹 It also owns the
@@ -498,6 +498,45 @@ transposed). These implementations and regression suites originate from
 The existing `ssislib.wave.sample_wave` generates sinusoidal superpositions;
 pass `[record["values"]]` to signal processing functions. Audio playback,
 composition, and visualization remain consumer responsibilities.
+
+#### Phase-preserving Fourier recovery
+
+`fft(values)` returns the full, unnormalized spectrum as `[real, imag]`
+pairs. `ifft(bins)` recovers the sampled waveform with the positive-exponent
+inverse and `1/N` normalization, reusing the same FFT kernel. It accepts a
+power-of-two number of pairs, from 1 through 1,048,576, and returns complex
+`[real, imag]` time samples. For a real waveform, check that the recovered
+imaginary parts are within the application's numerical tolerance before
+selecting the real parts. Editing only one of a conjugate pair can produce
+a complex wave; the API preserves that evidence.
+
+```python
+from ssislib.signal import fft, ifft
+from ssislib.wave import sample_wave
+
+wave = sample_wave([{"frequency_hz": 4, "amplitude": 0.5, "phase_rad": 0.3}],
+                   sample_rate_hz=128, samples=128)
+bins = fft(wave["values"])
+restored = ifft(bins)
+assert max(abs(imag) for real, imag in restored) < 1e-12
+assert max(abs(pair[0] - value) for pair, value in zip(restored, wave["values"])) < 1e-12
+```
+
+This recovers finite, uniformly sampled data to floating-point precision;
+it does not recover an unknown original analog signal after aliasing or
+quantization. Use the existing PCM writer/reader for declared 8/16/24/32-bit
+quantization, and measure its error separately from FFT/IFFT recovery.
+Magnitudes and the current magnitude-only STFT omit phase and cannot serve
+as inverse input. No implicit padding, window, interpolation, or symmetry
+repair occurs. Very small subnormal values can underflow during inverse
+normalization; this is not a bit-exact transform.
+
+FFSS continues to own numerical integration and conservation checks. Its
+consumer declares sample times, units and numerical tolerances, while SSIS
+owns spectral analysis and recovery. Check equal spacing before using an
+FFT: a rounded, sparsely sampled simulation grid need not be uniform. A
+periodic interval with both endpoints should explicitly select the half-open
+grid rather than count the duplicated endpoint as an extra FFT sample.
 
 #### Reversible integer wavelet transform
 
