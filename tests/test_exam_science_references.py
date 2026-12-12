@@ -83,6 +83,11 @@ from ssislib.donnan_equilibrium_reference import donnan_equilibrium_state
 from ssislib.shallow_water_shoaling_reference import shallow_water_wave_speed
 from ssislib.single_slit_reference import single_slit_minima
 from ssislib.van_der_waals_reference import van_der_waals_critical
+from ssislib.brusselator_reference import brusselator_steady_state
+from ssislib.geostrophic_adjustment_reference import geostrophic_equilibrium_state
+from ssislib.langmuir_adsorption_reference import langmuir_adsorption_state
+from ssislib.nonlinear_pendulum_reference import nonlinear_pendulum_period
+from ssislib.plasma_oscillation_reference import plasma_frequency_state
 
 
 class TestExamScienceReferences(unittest.TestCase):
@@ -662,6 +667,35 @@ class TestExamScienceReferences(unittest.TestCase):
         res = shallow_water_wave_speed()
         self.assertGreater(float(res["deep_speed_mps"]), float(res["shelf_speed_mps"]))
         self.assertAlmostEqual(float(res["shoaling_factor"]), 100.0**0.25, places=9)
+
+    def test_nonlinear_pendulum_reference(self) -> None:
+        res = nonlinear_pendulum_period(theta0_rad=1.2)
+        self.assertGreater(float(res["period_ratio"]), 1.05)
+        self.assertGreater(float(res["initial_energy_j"]), 0.0)
+
+    def test_plasma_oscillation_reference(self) -> None:
+        res = plasma_frequency_state(0.0)
+        self.assertGreater(float(res["plasma_omega_rad_s"]), 1.0e9)
+        self.assertGreater(float(res["debye_length_m"]), 0.0)
+        self.assertAlmostEqual(float(res["displacement_m"]), 1.0e-4, places=12)
+
+    def test_langmuir_adsorption_reference(self) -> None:
+        res = langmuir_adsorption_state(1.0)
+        self.assertAlmostEqual(float(res["theta_eq"]), 0.8, places=12)
+        self.assertGreater(float(res["theta"]), 0.0)
+        self.assertLess(float(res["theta"]), 0.8)
+
+    def test_brusselator_reference(self) -> None:
+        res = brusselator_steady_state(a_conc=1.0, b_conc=3.0)
+        self.assertTrue(res["is_oscillatory"])
+        self.assertAlmostEqual(float(res["b_hopf"]), 2.0, places=12)
+        self.assertAlmostEqual(float(res["y_star"]), 3.0, places=12)
+
+    def test_geostrophic_adjustment_reference(self) -> None:
+        res = geostrophic_equilibrium_state(latitude_deg=35.0)
+        self.assertGreater(float(res["coriolis_f_rad_s"]), 0.0)
+        self.assertGreater(float(res["rossby_radius_m"]), 1.0e5)
+        self.assertGreater(float(res["inertial_period_s"]), 36000.0)
 
 
 if __name__ == "__main__":
