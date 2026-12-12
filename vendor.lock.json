@@ -94,11 +94,11 @@
     {
       "repository": "myon-bioinformatics/yourself",
       "ref": "main",
-      "commit": "955b120fbe494ae4f319ea86dec097960cc1233c",
+      "commit": "421ea8bda3f68730f8c100491a294758c429b297",
       "source": "yourself.py",
       "destination": "vendor/yourself.py",
-      "blob_sha": "e9eb66b982cfa897068d86bc09959eedc62ce4e1",
-      "sha256": "a39992c165c563669f45db5ef15c5d4aa84756bb7c64af9a33b83fd3ad575787"
+      "blob_sha": "c0378e5fa02672775bd817b7e21b705bb670d3f9",
+      "sha256": "beab843dc3d00c845cb66577d19630496ed65ff914f606487dacb0f8241be01b"
     },
     {
       "repository": "myon-bioinformatics/PythDRagoras",
@@ -121,7 +121,7 @@
     {
       "repository": "myon-bioinformatics/yourself",
       "ref": "main",
-      "commit": "955b120fbe494ae4f319ea86dec097960cc1233c",
+      "commit": "421ea8bda3f68730f8c100491a294758c429b297",
       "source": "LICENSE",
       "destination": "vendor/yourself-LICENSE",
       "blob_sha": "4ec4989b801bf1a3df6184d21f79e6e7ed5931f6",
@@ -156,7 +156,7 @@
     },
     {
       "repository": "myon-bioinformatics/FluidFullSpeedSimulation",
-      "ref": "fc3419cccfd1a98e35ee51d6fc811159fece5883",
+      "ref": "main",
       "commit": "fc3419cccfd1a98e35ee51d6fc811159fece5883",
       "source": "fluidlib/rk4.py",
       "destination": "vendor/ffss_rk4.py",
@@ -165,7 +165,7 @@
     },
     {
       "repository": "myon-bioinformatics/FluidFullSpeedSimulation",
-      "ref": "fc3419cccfd1a98e35ee51d6fc811159fece5883",
+      "ref": "main",
       "commit": "fc3419cccfd1a98e35ee51d6fc811159fece5883",
       "source": "LICENSE",
       "destination": "vendor/ffss-LICENSE",
