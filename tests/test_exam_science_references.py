@@ -73,6 +73,11 @@ from ssislib.van_der_pol_reference import van_der_pol_reference
 from ssislib.vibrating_string_reference import vibrating_string_mode
 from ssislib.viscous_projectile_reference import viscous_projectile_state
 from ssislib.weak_acid_equilibrium_reference import weak_acid_ph
+from ssislib.acoustic_pipe_reference import acoustic_pipe_harmonics
+from ssislib.fitzhugh_nagumo_reference import fitzhugh_nagumo_nullcline_equilibrium
+from ssislib.lorenz_convection_reference import lorenz_fixed_points
+from ssislib.rabi_oscillation_reference import rabi_population_state
+from ssislib.thermal_runaway_reference import semenov_critical_ambient
 
 
 class TestExamScienceReferences(unittest.TestCase):
@@ -567,6 +572,55 @@ class TestExamScienceReferences(unittest.TestCase):
         self.assertTrue(res["stable_coexistence"])
         self.assertGreater(float(res["n1_steady"]), 0.0)
         self.assertGreater(float(res["n2_steady"]), 0.0)
+
+    def test_lorenz_convection_reference(self) -> None:
+        res = lorenz_fixed_points()
+        self.assertTrue(res["is_beyond_hopf"])
+        self.assertAlmostEqual(
+            float(res["phase_space_divergence"]),
+            -(10.0 + 1.0 + 8.0 / 3.0),
+            places=9,
+        )
+        self.assertGreater(float(res["x_convective_star"]), 0.0)
+        self.assertGreater(float(res["z_convective_star"]), 0.0)
+
+    def test_acoustic_pipe_reference(self) -> None:
+        open_pipe = acoustic_pipe_harmonics(open_ends=2, max_mode=3)
+        self.assertGreater(float(open_pipe["effective_length_m"]), 0.5)
+        freqs = open_pipe["frequencies_hz"]
+        self.assertAlmostEqual(float(freqs[1]), 2.0 * float(open_pipe["fundamental_hz"]), places=9)
+        self.assertAlmostEqual(float(freqs[2]), 3.0 * float(open_pipe["fundamental_hz"]), places=9)
+        closed_pipe = acoustic_pipe_harmonics(open_ends=1, max_mode=2)
+        self.assertAlmostEqual(
+            float(closed_pipe["frequencies_hz"][1]),
+            3.0 * float(closed_pipe["fundamental_hz"]),
+            places=9,
+        )
+
+    def test_rabi_oscillation_reference(self) -> None:
+        res = rabi_population_state(1.0)
+        self.assertAlmostEqual(float(res["p_excited"]) + float(res["p_ground"]), 1.0, places=12)
+        self.assertGreater(float(res["p_excited_max"]), 0.0)
+        self.assertLessEqual(float(res["p_excited"]), float(res["p_excited_max"]) + 1e-12)
+
+    def test_thermal_runaway_reference(self) -> None:
+        res = semenov_critical_ambient()
+        self.assertGreater(float(res["delta_t_crit_k"]), 0.0)
+        self.assertAlmostEqual(
+            float(res["critical_temp_k"]),
+            350.0 + float(res["delta_t_crit_k"]),
+            places=9,
+        )
+
+    def test_fitzhugh_nagumo_reference(self) -> None:
+        res = fitzhugh_nagumo_nullcline_equilibrium()
+        self.assertTrue(res["is_oscillatory"])
+        self.assertGreater(float(res["jacobian_trace"]), 0.0)
+        self.assertAlmostEqual(
+            float(res["w_star"]),
+            (float(res["v_star"]) + 0.7) / 0.8,
+            places=9,
+        )
 
 
 if __name__ == "__main__":
