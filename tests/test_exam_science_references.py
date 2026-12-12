@@ -8,6 +8,7 @@ from ssislib.allele_selection_reference import hardy_weinberg_selection_step
 from ssislib.atmospheric_profile_reference import atmospheric_pressure_profile
 from ssislib.autocatalytic_reaction_reference import autocatalytic_reaction_state
 from ssislib.bouncing_ball_reference import bouncing_ball_totals
+from ssislib.bragg_diffraction_reference import bragg_diffraction_angles
 from ssislib.cart_pendulum_reference import cart_pendulum_small_oscillation
 from ssislib.charged_particle_em_reference import charged_particle_cyclotron_drift
 from ssislib.chemostat_reference import chemostat_steady_state
@@ -28,6 +29,7 @@ from ssislib.elastic_wall_collisions_reference import elastic_wall_collisions_co
 from ssislib.facilitated_transport_reference import facilitated_transport_flux
 from ssislib.fermat_refraction_reference import snell_refraction_point
 from ssislib.gene_expression_reference import gene_expression_state
+from ssislib.genetic_toggle_reference import genetic_toggle_symmetric_fixed_point
 from ssislib.heat_diffusion_1d_reference import heat_diffusion_1d_mode
 from ssislib.henry_partition_reference import henry_partition_state
 from ssislib.hill_kinetics_reference import hill_kinetics_rate
@@ -35,14 +37,17 @@ from ssislib.kepler_orbit_reference import kepler_orbit_elements
 from ssislib.leaky_integrate_fire_reference import lif_firing_rate
 from ssislib.logistic_growth_reference import logistic_growth_state
 from ssislib.logistic_harvesting_reference import logistic_msy_equilibrium
+from ssislib.magnetic_mirror_reference import magnetic_mirror_turning_point
 from ssislib.michaelis_menten_reference import (
     michaelis_menten_state,
     michaelis_menten_time_to,
 )
 from ssislib.mutual_inductance_reference import mutual_inductance_lc_state
 from ssislib.nernst_cell_reference import nernst_concentration_cell
+from ssislib.osmotic_pressure_reference import osmotic_equilibrium_height
 from ssislib.photoelectric_effect_reference import photoelectric_stopping_potential
 from ssislib.planetary_energy_balance_reference import planetary_equilibrium_temperature
+from ssislib.poiseuille_flow_reference import poiseuille_pipe_flow
 from ssislib.predator_prey_reference import predator_prey_invariant
 from ssislib.radiative_cooling_reference import radiative_cooling_linearized
 from ssislib.reversible_reaction_reference import reversible_reaction_state
@@ -506,6 +511,31 @@ class TestExamScienceReferences(unittest.TestCase):
         self.assertGreater(res["net_flux"], 0.0)
         eq = facilitated_transport_flux(c_out=1.0, c_in=1.0)
         self.assertAlmostEqual(eq["net_flux"], 0.0, places=12)
+
+    def test_bragg_diffraction_angles(self) -> None:
+        res = bragg_diffraction_angles()
+        self.assertEqual(res["max_observable_order"], 3)
+        self.assertEqual(len(res["angles_deg"]), 3)
+
+    def test_magnetic_mirror_turning_point(self) -> None:
+        res = magnetic_mirror_turning_point()
+        self.assertAlmostEqual(res["critical_mirror_ratio"], 4.0, places=12)
+        self.assertAlmostEqual(res["z_turn_m"], math.sqrt(3.0 / 4.0), places=12)
+
+    def test_osmotic_equilibrium_height(self) -> None:
+        res = osmotic_equilibrium_height()
+        self.assertGreater(res["osmotic_pressure_pa"], 400000.0)
+        self.assertGreater(res["equilibrium_height_m"], 40.0)
+
+    def test_poiseuille_pipe_flow(self) -> None:
+        res = poiseuille_pipe_flow()
+        self.assertAlmostEqual(res["v_max_mps"], 2.0 * res["v_avg_mps"], places=12)
+        self.assertGreater(res["flow_rate_m3_s"], 0.0)
+
+    def test_genetic_toggle_symmetric_fixed_point(self) -> None:
+        res = genetic_toggle_symmetric_fixed_point()
+        self.assertTrue(res["is_bistable"])
+        self.assertGreater(float(res["repression_slope"]), 1.0)
 
 
 if __name__ == "__main__":
