@@ -25,12 +25,15 @@ from ssislib.doppler_shift_reference import doppler_observed_frequency
 from ssislib.double_pendulum_reference import double_pendulum_small_modes
 from ssislib.eddy_brake_reference import eddy_brake_entry
 from ssislib.elastic_wall_collisions_reference import elastic_wall_collisions_count
+from ssislib.fermat_refraction_reference import snell_refraction_point
 from ssislib.gene_expression_reference import gene_expression_state
 from ssislib.heat_diffusion_1d_reference import heat_diffusion_1d_mode
+from ssislib.henry_partition_reference import henry_partition_state
 from ssislib.hill_kinetics_reference import hill_kinetics_rate
 from ssislib.kepler_orbit_reference import kepler_orbit_elements
 from ssislib.leaky_integrate_fire_reference import lif_firing_rate
 from ssislib.logistic_growth_reference import logistic_growth_state
+from ssislib.logistic_harvesting_reference import logistic_msy_equilibrium
 from ssislib.michaelis_menten_reference import (
     michaelis_menten_state,
     michaelis_menten_time_to,
@@ -41,8 +44,10 @@ from ssislib.planetary_energy_balance_reference import planetary_equilibrium_tem
 from ssislib.predator_prey_reference import predator_prey_invariant
 from ssislib.radiative_cooling_reference import radiative_cooling_linearized
 from ssislib.reversible_reaction_reference import reversible_reaction_state
+from ssislib.rl_transient_reference import rl_transient_state
 from ssislib.rlc_circuit_reference import rlc_natural_response
 from ssislib.rocket_ascent_reference import rocket_tsiolkovsky_burnout
+from ssislib.rolling_incline_reference import rolling_incline_kinematics
 from ssislib.rutherford_scattering_reference import rutherford_scattering_angle
 from ssislib.second_order_reaction_reference import second_order_reaction_state
 from ssislib.sir_epidemic_reference import sir_epidemic_thresholds
@@ -425,6 +430,31 @@ class TestExamScienceReferences(unittest.TestCase):
         res = hardy_weinberg_selection_step(0.1)
         self.assertGreater(res["delta_p"], 0.0)
         self.assertAlmostEqual(res["heterozygosity"], 0.18, places=12)
+
+    def test_rolling_incline_kinematics(self) -> None:
+        res = rolling_incline_kinematics(shape_factor=0.5)
+        self.assertAlmostEqual(res["acceleration_mps2"], 9.8 * 0.5 / 1.5, places=12)
+        self.assertAlmostEqual(res["rotational_ke_j"], 0.5 * res["translational_ke_j"], places=12)
+
+    def test_rl_transient_state(self) -> None:
+        res = rl_transient_state(0.05)
+        self.assertAlmostEqual(
+            res["inductor_energy_j"] + res["joule_heat_j"], res["emf_work_j"], places=12
+        )
+
+    def test_snell_refraction_point(self) -> None:
+        res = snell_refraction_point()
+        self.assertLess(res["snell_residual"], 1e-12)
+        self.assertGreater(res["theta1_rad"], res["theta2_rad"])
+
+    def test_henry_partition_state(self) -> None:
+        res = henry_partition_state(2.0)
+        self.assertAlmostEqual(2.0 * res["c_gas"] + 1.0 * res["c_liq"], 2.0, places=12)
+
+    def test_logistic_msy_equilibrium(self) -> None:
+        res = logistic_msy_equilibrium(r=0.8, carrying_capacity=1000.0, harvest_rate=0.4)
+        self.assertAlmostEqual(float(res["yield_steady"]), float(res["msy_yield"]), places=12)
+        self.assertFalse(res["is_overfished"])
 
 
 if __name__ == "__main__":
