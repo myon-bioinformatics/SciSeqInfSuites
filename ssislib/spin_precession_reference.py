@@ -27,7 +27,7 @@ def spin_precession_state(
     eta = math.atanh(mz0) + alpha * omega_l * t
     mz = math.tanh(eta)
     r_perp = math.sqrt(max(0.0, 1.0 - mz * mz))
-    phi = -omega_l * t
+    phi = omega_l * t
     mx = r_perp * math.cos(phi)
     my = r_perp * math.sin(phi)
 
