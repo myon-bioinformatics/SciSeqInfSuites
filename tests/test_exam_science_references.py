@@ -83,6 +83,16 @@ from ssislib.donnan_equilibrium_reference import donnan_equilibrium_state
 from ssislib.shallow_water_shoaling_reference import shallow_water_wave_speed
 from ssislib.single_slit_reference import single_slit_minima
 from ssislib.van_der_waals_reference import van_der_waals_critical
+from ssislib.brusselator_reference import brusselator_steady_state
+from ssislib.geostrophic_adjustment_reference import geostrophic_equilibrium_state
+from ssislib.langmuir_adsorption_reference import langmuir_adsorption_state
+from ssislib.nonlinear_pendulum_reference import nonlinear_pendulum_period
+from ssislib.plasma_oscillation_reference import plasma_frequency_state
+from ssislib.acid_base_titration_reference import weak_acid_titration_point
+from ssislib.isostatic_rebound_reference import isostatic_rebound_state
+from ssislib.joule_radiative_reference import joule_radiative_steady
+from ssislib.replicator_hawk_dove_reference import hawk_dove_equilibrium
+from ssislib.ultracentrifuge_reference import ultracentrifuge_equilibrium
 
 
 class TestExamScienceReferences(unittest.TestCase):
@@ -662,6 +672,66 @@ class TestExamScienceReferences(unittest.TestCase):
         res = shallow_water_wave_speed()
         self.assertGreater(float(res["deep_speed_mps"]), float(res["shelf_speed_mps"]))
         self.assertAlmostEqual(float(res["shoaling_factor"]), 100.0**0.25, places=9)
+
+    def test_nonlinear_pendulum_reference(self) -> None:
+        res = nonlinear_pendulum_period(theta0_rad=1.2)
+        self.assertGreater(float(res["period_ratio"]), 1.05)
+        self.assertGreater(float(res["initial_energy_j"]), 0.0)
+
+    def test_plasma_oscillation_reference(self) -> None:
+        res = plasma_frequency_state(0.0)
+        self.assertGreater(float(res["plasma_omega_rad_s"]), 1.0e9)
+        self.assertGreater(float(res["debye_length_m"]), 0.0)
+        self.assertAlmostEqual(float(res["displacement_m"]), 1.0e-4, places=12)
+
+    def test_langmuir_adsorption_reference(self) -> None:
+        res = langmuir_adsorption_state(1.0)
+        self.assertAlmostEqual(float(res["theta_eq"]), 0.8, places=12)
+        self.assertGreater(float(res["theta"]), 0.0)
+        self.assertLess(float(res["theta"]), 0.8)
+
+    def test_brusselator_reference(self) -> None:
+        res = brusselator_steady_state(a_conc=1.0, b_conc=3.0)
+        self.assertTrue(res["is_oscillatory"])
+        self.assertAlmostEqual(float(res["b_hopf"]), 2.0, places=12)
+        self.assertAlmostEqual(float(res["y_star"]), 3.0, places=12)
+
+    def test_geostrophic_adjustment_reference(self) -> None:
+        res = geostrophic_equilibrium_state(latitude_deg=35.0)
+        self.assertGreater(float(res["coriolis_f_rad_s"]), 0.0)
+        self.assertGreater(float(res["rossby_radius_m"]), 1.0e5)
+        self.assertGreater(float(res["inertial_period_s"]), 36000.0)
+
+    def test_ultracentrifuge_reference(self) -> None:
+        res = ultracentrifuge_equilibrium(3600.0)
+        self.assertGreater(float(res["radius_m"]), 0.05)
+        self.assertGreater(float(res["equilibrium_conc_ratio"]), 1.0)
+
+    def test_joule_radiative_reference(self) -> None:
+        res = joule_radiative_steady()
+        self.assertAlmostEqual(float(res["joule_power_w"]), 40.0, places=9)
+        self.assertGreater(float(res["steady_temp_k"]), 300.0)
+        self.assertGreater(float(res["linearized_tau_s"]), 0.0)
+
+    def test_acid_base_titration_reference(self) -> None:
+        half = weak_acid_titration_point(12.5)
+        self.assertAlmostEqual(float(half["ph"]), float(half["pka"]), delta=0.02)
+        eq = weak_acid_titration_point(25.0)
+        self.assertGreater(float(eq["ph"]), 7.0)
+        self.assertLess(float(eq["charge_residual"]), 1e-12)
+
+    def test_hawk_dove_reference(self) -> None:
+        res = hawk_dove_equilibrium(resource_value_v=4.0, fighting_cost_c=6.0)
+        self.assertAlmostEqual(float(res["ess_hawk_freq"]), 2.0 / 3.0, places=12)
+        self.assertAlmostEqual(float(res["ess_hawk_freq"]) + float(res["ess_dove_freq"]), 1.0, places=12)
+
+    def test_isostatic_rebound_reference(self) -> None:
+        res = isostatic_rebound_state(1.2e11)
+        self.assertAlmostEqual(
+            float(res["depression_m"]),
+            float(res["initial_depression_m"]) * math.exp(-1.0),
+            places=9,
+        )
 
 
 if __name__ == "__main__":
