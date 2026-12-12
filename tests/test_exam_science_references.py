@@ -5,6 +5,8 @@ import unittest
 
 from ssislib.adiabatic_piston_reference import adiabatic_piston_small_oscillation
 from ssislib.atmospheric_profile_reference import atmospheric_pressure_profile
+from ssislib.autocatalytic_reaction_reference import autocatalytic_reaction_state
+from ssislib.bouncing_ball_reference import bouncing_ball_totals
 from ssislib.cart_pendulum_reference import cart_pendulum_small_oscillation
 from ssislib.charged_particle_em_reference import charged_particle_cyclotron_drift
 from ssislib.conductor_rail_reference import (
@@ -15,6 +17,7 @@ from ssislib.consecutive_reaction_reference import consecutive_reaction_state
 from ssislib.coupled_modes_reference import coupled_modes_state
 from ssislib.damped_driven_oscillator_reference import damped_driven_oscillator_steady
 from ssislib.double_pendulum_reference import double_pendulum_small_modes
+from ssislib.gene_expression_reference import gene_expression_state
 from ssislib.kepler_orbit_reference import kepler_orbit_elements
 from ssislib.leaky_integrate_fire_reference import lif_firing_rate
 from ssislib.logistic_growth_reference import logistic_growth_state
@@ -23,6 +26,7 @@ from ssislib.michaelis_menten_reference import (
     michaelis_menten_time_to,
 )
 from ssislib.mutual_inductance_reference import mutual_inductance_lc_state
+from ssislib.planetary_energy_balance_reference import planetary_equilibrium_temperature
 from ssislib.predator_prey_reference import predator_prey_invariant
 from ssislib.radiative_cooling_reference import radiative_cooling_linearized
 from ssislib.reversible_reaction_reference import reversible_reaction_state
@@ -32,6 +36,7 @@ from ssislib.second_order_reaction_reference import second_order_reaction_state
 from ssislib.sir_epidemic_reference import sir_epidemic_thresholds
 from ssislib.two_body_spring_reference import two_body_spring_state
 from ssislib.two_body_thermal_reference import two_body_thermal_state
+from ssislib.van_der_pol_reference import van_der_pol_reference
 from ssislib.viscous_projectile_reference import viscous_projectile_state
 
 
@@ -297,6 +302,34 @@ class TestExamScienceReferences(unittest.TestCase):
         self.assertGreater(res["firing_rate_hz"], 0.0)
         sub_th = lif_firing_rate(i_ext_a=0.5e-9)
         self.assertEqual(sub_th["firing_rate_hz"], 0.0)
+
+    def test_van_der_pol_reference(self) -> None:
+        res = van_der_pol_reference(mu=2.0)
+        self.assertAlmostEqual(res["small_amplitude_growth_rate"], 1.0, places=12)
+        self.assertAlmostEqual(res["limit_cycle_amplitude"], 2.0, places=12)
+
+    def test_bouncing_ball_totals(self) -> None:
+        res = bouncing_ball_totals(height_m=5.0, restitution=0.8, g_mps2=9.8)
+        self.assertGreater(res["total_stopping_time_s"], res["first_fall_time_s"])
+        self.assertGreater(res["total_distance_m"], 5.0)
+        with self.assertRaises(ValueError):
+            bouncing_ball_totals(restitution=1.0)
+
+    def test_autocatalytic_reaction_state(self) -> None:
+        res = autocatalytic_reaction_state(2.0, a0=1.0, b0=0.05, k=0.8)
+        self.assertAlmostEqual(res["a"] + res["b"], 1.05, places=12)
+        self.assertGreater(res["t_peak_rate_s"], 0.0)
+
+    def test_planetary_equilibrium_temperature(self) -> None:
+        res = planetary_equilibrium_temperature()
+        self.assertGreater(res["t_eq_k"], res["t_bare_k"])
+        self.assertGreater(res["tau_linear_s"], 0.0)
+
+    def test_gene_expression_state(self) -> None:
+        res = gene_expression_state(5.0)
+        self.assertAlmostEqual(res["mrna_steady"], 4.0, places=12)
+        self.assertAlmostEqual(res["protein_steady"], 60.0, places=12)
+        self.assertGreater(res["protein"], 0.0)
 
 
 if __name__ == "__main__":
