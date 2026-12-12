@@ -9,6 +9,7 @@ from ssislib.autocatalytic_reaction_reference import autocatalytic_reaction_stat
 from ssislib.bouncing_ball_reference import bouncing_ball_totals
 from ssislib.cart_pendulum_reference import cart_pendulum_small_oscillation
 from ssislib.charged_particle_em_reference import charged_particle_cyclotron_drift
+from ssislib.chemostat_reference import chemostat_steady_state
 from ssislib.conductor_rail_reference import (
     conductor_rail_capacitor,
     conductor_rail_resistor,
@@ -17,7 +18,9 @@ from ssislib.consecutive_reaction_reference import consecutive_reaction_state
 from ssislib.coupled_modes_reference import coupled_modes_state
 from ssislib.damped_driven_oscillator_reference import damped_driven_oscillator_steady
 from ssislib.double_pendulum_reference import double_pendulum_small_modes
+from ssislib.elastic_wall_collisions_reference import elastic_wall_collisions_count
 from ssislib.gene_expression_reference import gene_expression_state
+from ssislib.hill_kinetics_reference import hill_kinetics_rate
 from ssislib.kepler_orbit_reference import kepler_orbit_elements
 from ssislib.leaky_integrate_fire_reference import lif_firing_rate
 from ssislib.logistic_growth_reference import logistic_growth_state
@@ -34,9 +37,11 @@ from ssislib.rlc_circuit_reference import rlc_natural_response
 from ssislib.rutherford_scattering_reference import rutherford_scattering_angle
 from ssislib.second_order_reaction_reference import second_order_reaction_state
 from ssislib.sir_epidemic_reference import sir_epidemic_thresholds
+from ssislib.spin_precession_reference import spin_precession_state
 from ssislib.two_body_spring_reference import two_body_spring_state
 from ssislib.two_body_thermal_reference import two_body_thermal_state
 from ssislib.van_der_pol_reference import van_der_pol_reference
+from ssislib.vibrating_string_reference import vibrating_string_mode
 from ssislib.viscous_projectile_reference import viscous_projectile_state
 
 
@@ -330,6 +335,33 @@ class TestExamScienceReferences(unittest.TestCase):
         self.assertAlmostEqual(res["mrna_steady"], 4.0, places=12)
         self.assertAlmostEqual(res["protein_steady"], 60.0, places=12)
         self.assertGreater(res["protein"], 0.0)
+
+    def test_elastic_wall_collisions_count(self) -> None:
+        res = elastic_wall_collisions_count(big_mass_kg=100.0, small_mass_kg=1.0, v0_mps=1.0)
+        self.assertEqual(res["collision_count"], 31)
+
+    def test_vibrating_string_mode(self) -> None:
+        res = vibrating_string_mode(1, num_masses=16)
+        self.assertGreater(res["omega_continuum_rad_s"], res["omega_discrete_rad_s"])
+        self.assertGreater(res["wave_speed_mps"], 0.0)
+
+    def test_spin_precession_state(self) -> None:
+        res = spin_precession_state(1.0)
+        norm = math.sqrt(res["mx"] ** 2 + res["my"] ** 2 + res["mz"] ** 2)
+        self.assertAlmostEqual(norm, 1.0, places=12)
+
+    def test_hill_kinetics_rate(self) -> None:
+        res = hill_kinetics_rate(0.5, v_max=1.0, k_half=0.5, hill_n=2.0)
+        self.assertAlmostEqual(res["fractional_saturation"], 0.5, places=12)
+        self.assertAlmostEqual(res["rate"], 0.5, places=12)
+
+    def test_chemostat_steady_state(self) -> None:
+        res = chemostat_steady_state()
+        self.assertFalse(res["is_washout"])
+        self.assertGreater(float(res["x_steady"]), 0.0)
+        wash = chemostat_steady_state(dilution_rate=0.9)
+        self.assertTrue(wash["is_washout"])
+        self.assertEqual(wash["x_steady"], 0.0)
 
 
 if __name__ == "__main__":
