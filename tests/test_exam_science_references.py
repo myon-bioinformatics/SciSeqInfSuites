@@ -8,10 +8,12 @@ from ssislib.allele_selection_reference import hardy_weinberg_selection_step
 from ssislib.atmospheric_profile_reference import atmospheric_pressure_profile
 from ssislib.autocatalytic_reaction_reference import autocatalytic_reaction_state
 from ssislib.bouncing_ball_reference import bouncing_ball_totals
+from ssislib.bragg_diffraction_reference import bragg_diffraction_angles
 from ssislib.cart_pendulum_reference import cart_pendulum_small_oscillation
 from ssislib.charged_particle_em_reference import charged_particle_cyclotron_drift
 from ssislib.chemostat_reference import chemostat_steady_state
 from ssislib.competitive_inhibition_reference import competitive_inhibition_rate
+from ssislib.competitive_lotka_volterra_reference import competitive_lv_coexistence
 from ssislib.conductor_rail_reference import (
     conductor_rail_capacitor,
     conductor_rail_resistor,
@@ -23,11 +25,15 @@ from ssislib.damped_driven_oscillator_reference import damped_driven_oscillator_
 from ssislib.dielectric_capacitor_reference import dielectric_capacitor_force
 from ssislib.doppler_shift_reference import doppler_observed_frequency
 from ssislib.double_pendulum_reference import double_pendulum_small_modes
+from ssislib.double_slit_reference import double_slit_fringes
 from ssislib.eddy_brake_reference import eddy_brake_entry
 from ssislib.elastic_wall_collisions_reference import elastic_wall_collisions_count
 from ssislib.facilitated_transport_reference import facilitated_transport_flux
 from ssislib.fermat_refraction_reference import snell_refraction_point
+from ssislib.foucault_pendulum_reference import foucault_pendulum_precession
 from ssislib.gene_expression_reference import gene_expression_state
+from ssislib.genetic_toggle_reference import genetic_toggle_symmetric_fixed_point
+from ssislib.hall_effect_reference import hall_voltage_equilibrium
 from ssislib.heat_diffusion_1d_reference import heat_diffusion_1d_mode
 from ssislib.henry_partition_reference import henry_partition_state
 from ssislib.hill_kinetics_reference import hill_kinetics_rate
@@ -35,14 +41,17 @@ from ssislib.kepler_orbit_reference import kepler_orbit_elements
 from ssislib.leaky_integrate_fire_reference import lif_firing_rate
 from ssislib.logistic_growth_reference import logistic_growth_state
 from ssislib.logistic_harvesting_reference import logistic_msy_equilibrium
+from ssislib.magnetic_mirror_reference import magnetic_mirror_turning_point
 from ssislib.michaelis_menten_reference import (
     michaelis_menten_state,
     michaelis_menten_time_to,
 )
 from ssislib.mutual_inductance_reference import mutual_inductance_lc_state
 from ssislib.nernst_cell_reference import nernst_concentration_cell
+from ssislib.osmotic_pressure_reference import osmotic_equilibrium_height
 from ssislib.photoelectric_effect_reference import photoelectric_stopping_potential
 from ssislib.planetary_energy_balance_reference import planetary_equilibrium_temperature
+from ssislib.poiseuille_flow_reference import poiseuille_pipe_flow
 from ssislib.predator_prey_reference import predator_prey_invariant
 from ssislib.radiative_cooling_reference import radiative_cooling_linearized
 from ssislib.reversible_reaction_reference import reversible_reaction_state
@@ -55,6 +64,7 @@ from ssislib.second_order_reaction_reference import second_order_reaction_state
 from ssislib.sir_epidemic_reference import sir_epidemic_thresholds
 from ssislib.spin_precession_reference import spin_precession_state
 from ssislib.stokes_settling_reference import stokes_settling_state
+from ssislib.substrate_inhibition_reference import haldane_optimal_substrate
 from ssislib.torsion_pendulum_reference import torsion_pendulum_state
 from ssislib.two_body_spring_reference import two_body_spring_state
 from ssislib.two_body_thermal_reference import two_body_thermal_state
@@ -63,6 +73,11 @@ from ssislib.van_der_pol_reference import van_der_pol_reference
 from ssislib.vibrating_string_reference import vibrating_string_mode
 from ssislib.viscous_projectile_reference import viscous_projectile_state
 from ssislib.weak_acid_equilibrium_reference import weak_acid_ph
+from ssislib.acoustic_pipe_reference import acoustic_pipe_harmonics
+from ssislib.fitzhugh_nagumo_reference import fitzhugh_nagumo_nullcline_equilibrium
+from ssislib.lorenz_convection_reference import lorenz_fixed_points
+from ssislib.rabi_oscillation_reference import rabi_population_state
+from ssislib.thermal_runaway_reference import semenov_critical_ambient
 
 
 class TestExamScienceReferences(unittest.TestCase):
@@ -506,6 +521,106 @@ class TestExamScienceReferences(unittest.TestCase):
         self.assertGreater(res["net_flux"], 0.0)
         eq = facilitated_transport_flux(c_out=1.0, c_in=1.0)
         self.assertAlmostEqual(eq["net_flux"], 0.0, places=12)
+
+    def test_bragg_diffraction_angles(self) -> None:
+        res = bragg_diffraction_angles()
+        self.assertEqual(res["max_observable_order"], 3)
+        self.assertEqual(len(res["angles_deg"]), 3)
+
+    def test_magnetic_mirror_turning_point(self) -> None:
+        res = magnetic_mirror_turning_point()
+        self.assertAlmostEqual(res["critical_mirror_ratio"], 4.0, places=12)
+        self.assertAlmostEqual(res["z_turn_m"], math.sqrt(3.0 / 4.0), places=12)
+
+    def test_osmotic_equilibrium_height(self) -> None:
+        res = osmotic_equilibrium_height()
+        self.assertGreater(res["osmotic_pressure_pa"], 400000.0)
+        self.assertGreater(res["equilibrium_height_m"], 40.0)
+
+    def test_poiseuille_pipe_flow(self) -> None:
+        res = poiseuille_pipe_flow()
+        self.assertAlmostEqual(res["v_max_mps"], 2.0 * res["v_avg_mps"], places=12)
+        self.assertGreater(res["flow_rate_m3_s"], 0.0)
+
+    def test_genetic_toggle_symmetric_fixed_point(self) -> None:
+        res = genetic_toggle_symmetric_fixed_point()
+        self.assertTrue(res["is_bistable"])
+        self.assertGreater(float(res["repression_slope"]), 1.0)
+
+    def test_foucault_pendulum_precession(self) -> None:
+        res = foucault_pendulum_precession()
+        self.assertGreater(res["precession_period_s"], 86400.0)
+        self.assertGreater(res["hourly_rotation_deg"], 0.0)
+
+    def test_hall_voltage_equilibrium(self) -> None:
+        res = hall_voltage_equilibrium()
+        self.assertGreater(res["hall_voltage_v"], 0.0)
+        self.assertGreater(res["drift_velocity_mps"], 0.0)
+
+    def test_double_slit_fringes(self) -> None:
+        res = double_slit_fringes()
+        self.assertAlmostEqual(res["missing_order_ratio"], 5.0, places=12)
+        self.assertGreater(res["first_diffraction_min_m"], res["fringe_spacing_m"])
+
+    def test_haldane_optimal_substrate(self) -> None:
+        res = haldane_optimal_substrate()
+        self.assertAlmostEqual(res["s_optimal"], math.sqrt(0.4), places=12)
+        self.assertLess(res["v_optimal"], 1.0)
+
+    def test_competitive_lv_coexistence(self) -> None:
+        res = competitive_lv_coexistence()
+        self.assertTrue(res["stable_coexistence"])
+        self.assertGreater(float(res["n1_steady"]), 0.0)
+        self.assertGreater(float(res["n2_steady"]), 0.0)
+
+    def test_lorenz_convection_reference(self) -> None:
+        res = lorenz_fixed_points()
+        self.assertTrue(res["is_beyond_hopf"])
+        self.assertAlmostEqual(
+            float(res["phase_space_divergence"]),
+            -(10.0 + 1.0 + 8.0 / 3.0),
+            places=9,
+        )
+        self.assertGreater(float(res["x_convective_star"]), 0.0)
+        self.assertGreater(float(res["z_convective_star"]), 0.0)
+
+    def test_acoustic_pipe_reference(self) -> None:
+        open_pipe = acoustic_pipe_harmonics(open_ends=2, max_mode=3)
+        self.assertGreater(float(open_pipe["effective_length_m"]), 0.5)
+        freqs = open_pipe["frequencies_hz"]
+        self.assertAlmostEqual(float(freqs[1]), 2.0 * float(open_pipe["fundamental_hz"]), places=9)
+        self.assertAlmostEqual(float(freqs[2]), 3.0 * float(open_pipe["fundamental_hz"]), places=9)
+        closed_pipe = acoustic_pipe_harmonics(open_ends=1, max_mode=2)
+        self.assertAlmostEqual(
+            float(closed_pipe["frequencies_hz"][1]),
+            3.0 * float(closed_pipe["fundamental_hz"]),
+            places=9,
+        )
+
+    def test_rabi_oscillation_reference(self) -> None:
+        res = rabi_population_state(1.0)
+        self.assertAlmostEqual(float(res["p_excited"]) + float(res["p_ground"]), 1.0, places=12)
+        self.assertGreater(float(res["p_excited_max"]), 0.0)
+        self.assertLessEqual(float(res["p_excited"]), float(res["p_excited_max"]) + 1e-12)
+
+    def test_thermal_runaway_reference(self) -> None:
+        res = semenov_critical_ambient()
+        self.assertGreater(float(res["delta_t_crit_k"]), 0.0)
+        self.assertAlmostEqual(
+            float(res["critical_temp_k"]),
+            350.0 + float(res["delta_t_crit_k"]),
+            places=9,
+        )
+
+    def test_fitzhugh_nagumo_reference(self) -> None:
+        res = fitzhugh_nagumo_nullcline_equilibrium()
+        self.assertTrue(res["is_oscillatory"])
+        self.assertGreater(float(res["jacobian_trace"]), 0.0)
+        self.assertAlmostEqual(
+            float(res["w_star"]),
+            (float(res["v_star"]) + 0.7) / 0.8,
+            places=9,
+        )
 
 
 if __name__ == "__main__":

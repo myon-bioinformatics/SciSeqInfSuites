@@ -275,8 +275,17 @@ from CCZ1 to verify marker IDs, guide paths and errors.
 python -S examples/structure_benchmark.py --pdb 3KMD --preview-step 0.01 --preview-max-error 0.01 --out build/3kmd-benchmark
 ```
 
-`benchmark.json` records the actual source SHA-256, model, counts, Python/OS,
-wall-clock seconds and file byte counts. TNR1/parsed CCZ1 cover all parsed
+`benchmark.json` records the actual source SHA-256, model, counts, environment,
+wall-clock seconds and file byte counts. Its single `environment` record comes
+from the existing `tools.benchmark_evaluation.environment()` adapter: Yourself
+supplies structured OS/Python facts and resource conditions. The observation
+occurs outside timing and allocation tracing; unknown values stay null and
+measured zero stays zero. Standalone selection measurements carry this record
+themselves; a complete benchmark promotes the same observation to the top level
+instead of observing again or repeating it in `selection`. The former separate
+`python` and `platform` metadata fields are removed. This auxiliary metadata is
+outside the scientific verifier's coordinate/cache contract; its `/1` schema
+and historical evidence remain unchanged. TNR1/parsed CCZ1 cover all parsed
 atoms; TNI1/preview cover the selected model only. Compare the raw XYZ
 binary64 baseline (24 bytes per point) with TNR1 and TNI1, and include the
 preview manifest (point identities, basis, origin, errors) when comparing
