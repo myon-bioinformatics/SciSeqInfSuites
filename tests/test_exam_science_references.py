@@ -78,6 +78,11 @@ from ssislib.fitzhugh_nagumo_reference import fitzhugh_nagumo_nullcline_equilibr
 from ssislib.lorenz_convection_reference import lorenz_fixed_points
 from ssislib.rabi_oscillation_reference import rabi_population_state
 from ssislib.thermal_runaway_reference import semenov_critical_ambient
+from ssislib.bateman_decay_reference import bateman_two_step_state
+from ssislib.donnan_equilibrium_reference import donnan_equilibrium_state
+from ssislib.shallow_water_shoaling_reference import shallow_water_wave_speed
+from ssislib.single_slit_reference import single_slit_minima
+from ssislib.van_der_waals_reference import van_der_waals_critical
 
 
 class TestExamScienceReferences(unittest.TestCase):
@@ -621,6 +626,42 @@ class TestExamScienceReferences(unittest.TestCase):
             (float(res["v_star"]) + 0.7) / 0.8,
             places=9,
         )
+
+    def test_bateman_decay_reference(self) -> None:
+        res = bateman_two_step_state(2.0)
+        self.assertAlmostEqual(
+            float(res["n_a"]) + float(res["n_b"]) + float(res["n_c"]),
+            float(res["total"]),
+            places=9,
+        )
+        self.assertGreater(float(res["t_peak_b_s"]), 0.0)
+        eq_res = bateman_two_step_state(2.0, lambda_a=0.4, lambda_b=0.4)
+        self.assertAlmostEqual(float(eq_res["t_peak_b_s"]), 2.5, places=9)
+
+    def test_single_slit_reference(self) -> None:
+        res = single_slit_minima()
+        self.assertEqual(len(res["positions_m"]), 3)
+        self.assertAlmostEqual(float(res["central_lobe_width_m"]), 2.0 * float(res["positions_m"][0]), places=12)
+
+    def test_van_der_waals_reference(self) -> None:
+        res = van_der_waals_critical()
+        self.assertAlmostEqual(float(res["critical_compressibility"]), 0.375, places=12)
+        self.assertGreater(float(res["pressure_pa"]), 0.0)
+
+    def test_donnan_equilibrium_reference(self) -> None:
+        res = donnan_equilibrium_state()
+        self.assertAlmostEqual(
+            float(res["m_in_mol_l"]) * float(res["a_in_mol_l"]),
+            0.01,
+            places=12,
+        )
+        self.assertGreater(float(res["donnan_ratio"]), 1.0)
+        self.assertLess(float(res["donnan_potential_v"]), 0.0)
+
+    def test_shallow_water_reference(self) -> None:
+        res = shallow_water_wave_speed()
+        self.assertGreater(float(res["deep_speed_mps"]), float(res["shelf_speed_mps"]))
+        self.assertAlmostEqual(float(res["shoaling_factor"]), 100.0**0.25, places=9)
 
 
 if __name__ == "__main__":
