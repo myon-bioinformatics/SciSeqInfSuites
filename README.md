@@ -124,6 +124,24 @@ python -S ssis.py wave --sample-rate 100 --samples 100 --component 3 0.5 0 --com
 
 The JSON `ssis-wave/1` contains explicit time coordinates, amplitudes, input components and sampling parameters. Limits: 32 components, 100,000 samples and 1,000,000 component evaluations. Floating-point results are deterministic for the same runtime; use tolerance-based numerical comparisons across runtimes.
 
+## Numerical integration and independent references
+
+`ssislib.calculus.solve_ode_rk4(rhs, t0, y0, t1, steps=...)` assembles an
+observation grid using the canonical `FluidFullSpeedSimulation/fluidlib/rk4.py`
+step adopted as `vendor/ffss_rk4.py`. Its exact source identity is recorded in
+`vendor.lock.json`; `vendor/ffss-LICENSE` preserves the provider's MIT license.
+SSIS no longer implements a separate RK4 stage formula. Its existing stacked
+spring consumer uses this shared path. Signed time intervals are supported;
+zero duration returns the initial state without evaluating the derivative.
+
+FFSS owns numerical stepping and model-specific domain checks. SSIS retains
+independent closed-form references, including RL current/work/heat, Henry
+gas/liquid concentrations, and the two-stage RC decay poles. The existing
+cross-repository suite compares common observation times and halved steps,
+including exact RC eigenmode trajectories built from those poles. Conservation
+and numerical convergence are separate checks: a preserved mass or energy
+balance alone does not establish agreement with an analytic trajectory.
+
 ## Protein sequence tools (in development)
 Standard library only. CI uses Python 3.12 and 3.15. Values are sequence-derived hints, not structure.
 

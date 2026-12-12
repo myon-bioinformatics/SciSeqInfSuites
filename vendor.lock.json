@@ -153,6 +153,24 @@
       "destination": "vendor/ironmate-LICENSE",
       "blob_sha": "4ec4989b801bf1a3df6184d21f79e6e7ed5931f6",
       "sha256": "15f66204c4a6a1ce0c94f0ed4319ff9400f872e85fd32c95f21695c2f231af59"
+    },
+    {
+      "repository": "myon-bioinformatics/FluidFullSpeedSimulation",
+      "ref": "fc3419cccfd1a98e35ee51d6fc811159fece5883",
+      "commit": "fc3419cccfd1a98e35ee51d6fc811159fece5883",
+      "source": "fluidlib/rk4.py",
+      "destination": "vendor/ffss_rk4.py",
+      "blob_sha": "aa9af559240e3f530fb750b0401ea24dbbbff923",
+      "sha256": "5222eadc82b82a1499899bd36efff8d6452e8cd7ac210d42e39e0889a86c3300"
+    },
+    {
+      "repository": "myon-bioinformatics/FluidFullSpeedSimulation",
+      "ref": "fc3419cccfd1a98e35ee51d6fc811159fece5883",
+      "commit": "fc3419cccfd1a98e35ee51d6fc811159fece5883",
+      "source": "LICENSE",
+      "destination": "vendor/ffss-LICENSE",
+      "blob_sha": "4ec4989b801bf1a3df6184d21f79e6e7ed5931f6",
+      "sha256": "15f66204c4a6a1ce0c94f0ed4319ff9400f872e85fd32c95f21695c2f231af59"
     }
   ]
 }

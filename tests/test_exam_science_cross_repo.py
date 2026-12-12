@@ -1,4 +1,4 @@
-"""20 independent SSIS/FFSS model contracts on a common observation grid.
+"""Independent SSIS/FFSS model contracts on a common observation grid.
 
 An explicit exam-provider checkout is required in the native CI lane.
 Closed form, linearized, steady-state and invariant-only references are
@@ -80,6 +80,11 @@ CONSERVATION = {
     "reversible_reaction": MASS,
     "sir_epidemic": {"max_population_error": 1e-10, "max_invariant_error": 1e-6},
 }
+SHARED_RK4_CONSERVATION = {
+    "rl_transient": ENERGY_J,
+    "henry_partition": MASS,
+    "two_stage_rc": {"max_energy_error_j": 1e-10},
+}
 
 
 
@@ -114,23 +119,28 @@ class ExamScienceCrossRepo(unittest.TestCase):
         if not re.fullmatch(r"[0-9a-f]{40}", sha):
             raise ValueError("missing exam provider checkout identity")
         print(f"FFSS exam provider {sha}")
+        # Load the actual package so shared relative imports use this same
+        # staged checkout. No process search-path changes or module aliases.
+        cls.package = _cli.load_vendored(
+            "ssis_exam_fluidlib", cls.root / "fluidlib/__init__.py")
 
     def simulator(self, model, entry=None):
         path = self.root / "fluidlib" / f"{model}_sim.py"
-        module = _cli.load_vendored(f"ssis_exam_{model}", path)
+        module = importlib.import_module(f"{self.package.__name__}.{model}_sim")
         self.assertEqual(Path(module.__file__).resolve(), path.resolve())
         return getattr(module, entry or f"simulate_{model}")
 
     def reference(self, model, entry):
         return getattr(importlib.import_module(f"ssislib.{model}_reference"), entry)
 
-    def runs(self, simulator, fields, options=None, duration=None, axis="time_s"):
+    def runs(self, simulator, fields, options=None, duration=None, axis="time_s",
+             levels=LEVELS):
         options = dict(options or {})
         arg = "max_altitude_m" if axis == "altitude_m" else "duration_s"
         end = (inspect.signature(simulator).parameters[arg].default
                if duration is None else duration)
         runs = []
-        for steps in LEVELS:
+        for steps in levels:
             run = simulator(**{arg: end}, steps=steps, sample_count=SAMPLES, **options)
             rows = run["samples"]
             self.assertEqual(run["steps"], steps)
@@ -151,7 +161,7 @@ class ExamScienceCrossRepo(unittest.TestCase):
         # diagnostics separately from trajectory agreement.
         finest = runs[-1]
         model = Path(inspect.getfile(simulator)).stem.removesuffix("_sim")
-        bounds = CONSERVATION[model]
+        bounds = (CONSERVATION | SHARED_RK4_CONSERVATION)[model]
         if bounds:
             checks = {f"{key}:{op}": (key, op, bound)
                       for key, limit in bounds.items()
@@ -217,6 +227,72 @@ class ExamScienceCrossRepo(unittest.TestCase):
                     reference_rows = [ref(end * i / (SAMPLES - 1), **options)
                                       for i in range(SAMPLES)]
                     self.trajectory(runs, reference_rows, fields, order)
+
+    def test_shared_rk4_rl_and_henry_analytic_trajectories(self):
+        cases = (
+            ("rl_transient", "rl_transient_state",
+             "current_a inductor_energy_j joule_heat_j emf_work_j",
+             ({}, {"i0_a": -1.2}, {"emf_v": -6.0, "i0_a": 0.5})),
+            ("henry_partition", "henry_partition_state", "c_gas c_liq",
+             ({}, {"c_gas_0": 0.0, "c_liq_0": 2.0},
+              {"vol_gas_l": 1.5, "vol_liq_l": 2.0, "henry_h": 0.8})),
+        )
+        for model, reference_name, keys, variants in cases:
+            simulator = self.simulator(model)
+            reference = self.reference(model, reference_name)
+            fields = keys.split()
+            for options in variants:
+                with self.subTest(model=model, options=options):
+                    runs, end = self.runs(simulator, fields, options,
+                                          levels=(32, 64, 128, 256))
+                    expected = [reference(end * i / (SAMPLES - 1), **options)
+                                for i in range(SAMPLES)]
+                    self.trajectory(runs, expected, fields, 4)
+                    zero = simulator(duration_s=0.0, steps=4, sample_count=5, **options)
+                    for row in zero["samples"]:
+                        for key in fields:
+                            self.assertAlmostEqual(row[key], expected[0][key], places=13)
+            if model == "henry_partition":
+                # The old one-step result conserved total mass while producing
+                # negative concentrations. Conservation cannot waive this limit.
+                with self.assertRaisesRegex(ValueError, "physical-stage limit"):
+                    simulator(duration_s=10.0, steps=1)
+
+    def test_shared_rk4_two_stage_rc_exact_decay_modes(self):
+        simulator = self.simulator("two_stage_rc")
+        reference = self.reference("two_stage_rc", "two_stage_rc_poles")
+        params = {"r1_ohm": 1000.0, "r2_ohm": 1000.0,
+                  "c1_f": 1e-6, "c2_f": 1e-6, "v_in": 0.0}
+        poles = reference(**params)
+        gamma = 1.0 / (params["r2_ohm"] * params["c2_f"])
+        fields = "v1_v v2_v joule_heat_j input_work_j".split()
+        for name in ("rate_slow_per_s", "rate_fast_per_s"):
+            rate = poles[name]
+            # With zero drive and an eigenvector initial condition, both
+            # capacitor voltages are exact exponentials. The fast mode has
+            # opposite signed voltages, which are valid physical inputs.
+            v2 = 0.5
+            v1 = (1.0 - rate / gamma) * v2
+            initial_energy = 0.5 * (params["c1_f"] * v1**2
+                                    + params["c2_f"] * v2**2)
+            with self.subTest(mode=name):
+                runs, end = self.runs(
+                    simulator, fields, {**params, "v1_0": v1, "v2_0": v2},
+                    duration=4.0 / rate, levels=(64, 128, 256, 512))
+                expected = []
+                for index in range(SAMPLES):
+                    t = end * index / (SAMPLES - 1)
+                    decay = math.exp(-rate * t)
+                    expected.append({
+                        "v1_v": v1 * decay, "v2_v": v2 * decay,
+                        "joule_heat_j": -initial_energy * math.expm1(-2.0 * rate * t),
+                        "input_work_j": 0.0,
+                    })
+                self.trajectory(runs, expected, fields, 4,
+                                scales={"joule_heat_j": initial_energy})
+                self.assertAlmostEqual(runs[-1]["capacitor_energy_j"],
+                                       initial_energy * math.exp(-2.0 * rate * end),
+                                       delta=initial_energy * 2e-7)
 
     def test_adiabatic_piston_linearized_and_nonlinear(self):
         sim = self.simulator("adiabatic_piston")

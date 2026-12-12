@@ -186,11 +186,14 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: myon-bioinformatics/FluidFullSpeedSimulation
-          ref: 9c59ed975de1e53f2d7b0f5175313506f9d16e3e # FFSS #131; exact bouncing-ball candidate under review
+          ref: fc3419cccfd1a98e35ee51d6fc811159fece5883 # merged FFSS #135; shared RK4 and numerical-domain checks
           path: .test-deps/exam/FluidFullSpeedSimulation
           persist-credentials: false
           sparse-checkout-cone-mode: false
           sparse-checkout: |
+            fluidlib/__init__.py
+            fluidlib/simulation_inputs.py
+            fluidlib/rk4.py
             fluidlib/*_sim.py
       - name: Stage ascii_artist structure provider (main)
         if: matrix.os == 'ubuntu-latest' && matrix.python-version == '3.15'
