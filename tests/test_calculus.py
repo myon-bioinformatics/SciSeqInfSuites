@@ -31,6 +31,44 @@ class CalculusTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             calc.solve_ode_rk4(lambda t, y: y, 0.0, [], 1.0)
 
+    def test_rk4_grid_uses_signed_times_and_independent_snapshots(self):
+        # y' = t has an exact quadratic solution, including reversed time.
+        for start, end in ((0.3, 1.7), (1.7, 0.3)):
+            with self.subTest(start=start, end=end):
+                sol = calc.solve_ode_rk4(lambda t, y: [t], start, [2.0], end, steps=13)
+                self.assertEqual(len(sol["t"]), 14)
+                self.assertEqual(sol["t"][-1], end)
+                for t, state in zip(sol["t"], sol["y"], strict=True):
+                    self.assertAlmostEqual(state[0], 2.0 + (t * t - start * start) / 2,
+                                           places=13)
+                sol["y"][0][0] = -99.0
+                self.assertNotEqual(sol["y"][1][0], -99.0)
+
+    def test_rk4_zero_interval_does_not_evaluate_rhs(self):
+        def undefined_rhs(t, state):
+            self.fail("zero interval evaluated rhs")
+
+        sol = calc.solve_ode_rk4(undefined_rhs, 2.0, [-3.0, 4.0], 2.0, steps=3)
+        self.assertEqual(sol, {"t": [2.0] * 4, "y": [[-3.0, 4.0] for _ in range(4)]})
+
+    def test_rk4_rejects_underflowed_steps_for_nonzero_intervals(self):
+        smallest = math.ulp(0.0)
+        for start, end in ((0.0, smallest), (smallest, 0.0)):
+            with self.subTest(start=start, end=end):
+                with self.assertRaisesRegex(ValueError, "RK4 time step"):
+                    calc.solve_ode_rk4(lambda t, state: [1.0], start, [0.0], end,
+                                       steps=2)
+
+    def test_rk4_fourth_order_convergence_against_independent_exponential(self):
+        errors = []
+        for steps in (4, 8, 16):
+            result = calc.solve_ode_rk4(lambda t, y: [-y[0]], 0.0, [1.0], 1.0,
+                                       steps=steps)
+            errors.append(abs(result["y"][-1][0] - math.exp(-1.0)))
+        for coarse, fine in zip(errors, errors[1:]):
+            self.assertGreater(coarse / fine, 14.0)
+            self.assertLess(coarse / fine, 20.0)
+
     def test_rk4_checks_rhs_dimension_at_each_stage(self):
         for bad_stage in range(1, 5):
             for wrong in ([1.0], [1.0, 0.0, 0.0]):

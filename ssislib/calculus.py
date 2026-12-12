@@ -1,14 +1,13 @@
 """General numerical calculus & ODE helpers (stdlib only).
 
 Provides reusable central-difference derivatives, composite trapezoidal/Simpson
-definite integrals, cumulative discrete integration, and RK4 ODE stepping so
-physics and engineering consumers do not need to hand-roll calculus per problem.
+definite integrals and cumulative discrete integration. ODE observation grids
+delegate RK4 stages to the pinned FluidFullSpeedSimulation numerical provider.
 """
 
 from __future__ import annotations
 
-from itertools import islice
-
+from ssislib import load_vendored
 from ssislib.vacuum_validation import _finite
 
 
@@ -74,7 +73,13 @@ def cumulative_integral(xs, ys):
 
 
 def solve_ode_rk4(rhs, t0, y0, t1, *, steps=100):
-    """Integrate y' = rhs(t, y) from t0 to t1 using 4th-order Runge-Kutta with matching finite slopes."""
+    """Return an RK4 observation grid using FFSS's shared numerical step.
+
+    SSIS owns the grid and scientific comparisons; the pinned MIT-licensed
+    FFSS provider owns stage updates, slope dimensions and finite-state checks.
+    A zero-length interval repeats the initial state without evaluating rhs.
+    Signed intervals are supported; physical-domain limits belong to rhs.
+    """
     t_start = _finite(t0, "t0")
     t_end = _finite(t1, "t1")
     if type(steps) is not int or steps < 1:
@@ -84,30 +89,18 @@ def solve_ode_rk4(rhs, t0, y0, t1, *, steps=100):
         raise ValueError("y0 must be non-empty")
 
     dt = _finite((t_end - t_start) / steps, "RK4 time step")
+    if t_start != t_end and dt == 0.0:
+        raise ValueError("RK4 time step underflows for a nonzero interval")
     t = t_start
     times = [t]
     states = [list(y)]
-    dim = len(y)
+    rk4_step = load_vendored("ssis_ffss_rk4", "vendor/ffss_rk4.py").rk4_step
 
-    def slope(stage, time, state):
-        time = _finite(time, f"{stage} time")
-        state = [_finite(v, f"{stage} state[{j}]") for j, v in enumerate(state)]
-        result = list(islice(rhs(time, state), dim + 1))
-        if len(result) != dim:
-            raise ValueError(f"{stage}: rhs must return {dim} components")
-        return [_finite(v, f"{stage}[{j}]") for j, v in enumerate(result)]
-
-    for _ in range(steps):
-        k1 = slope("k1", t, y)
-        k2 = slope("k2", t + 0.5 * dt, [y[j] + 0.5 * dt * k1[j] for j in range(dim)])
-        k3 = slope("k3", t + 0.5 * dt, [y[j] + 0.5 * dt * k2[j] for j in range(dim)])
-        k4 = slope("k4", t + dt, [y[j] + dt * k3[j] for j in range(dim)])
-        y = [
-            _finite(y[j] + (dt / 6.0) * (k1[j] + 2.0 * k2[j] + 2.0 * k3[j] + k4[j]),
-                    f"RK4 result[{j}]")
-            for j in range(dim)
-        ]
-        t += dt
+    for index in range(steps):
+        y = list(rk4_step(rhs, t, y, dt))
+        # The observation grid must not accumulate the repeated-addition drift
+        # of the old stepping loop; the last observation is exactly t1.
+        t = t_end if index + 1 == steps else t_start + (index + 1) * dt
         times.append(t)
         states.append(list(y))
 

@@ -32,6 +32,8 @@ class FleetTests(unittest.TestCase):
             "vendor/myon-bioinformatics-LICENSE": (fleet.PARENT, "LICENSE"),
             "vendor/cli_args.py": ("myon-bioinformatics/cli_args", "cli_args.py"),
             "vendor/cli_args-LICENSE": ("myon-bioinformatics/cli_args", "LICENSE"),
+            "vendor/ffss_rk4.py": ("myon-bioinformatics/FluidFullSpeedSimulation", "fluidlib/rk4.py"),
+            "vendor/ffss-LICENSE": ("myon-bioinformatics/FluidFullSpeedSimulation", "LICENSE"),
             "vendor/saka_metrics.py": ("myon-bioinformatics/SakAnalytics", "sakalib/metrics.py"),
             "vendor/sakanalytics-LICENSE": ("myon-bioinformatics/SakAnalytics", "LICENSE"),
             "vendor/yourself.py": ("myon-bioinformatics/yourself", "yourself.py"),
