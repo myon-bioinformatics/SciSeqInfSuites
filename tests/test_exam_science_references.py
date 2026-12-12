@@ -93,6 +93,12 @@ from ssislib.isostatic_rebound_reference import isostatic_rebound_state
 from ssislib.joule_radiative_reference import joule_radiative_steady
 from ssislib.replicator_hawk_dove_reference import hawk_dove_equilibrium
 from ssislib.ultracentrifuge_reference import ultracentrifuge_equilibrium
+from ssislib.cytokine_receptor_reference import cytokine_receptor_steady_state
+from ssislib.hemoglobin_bohr_reference import hemoglobin_bohr_saturation
+from ssislib.immune_feedback_reference import immune_cytokine_steady_state
+from ssislib.nephron_urea_reference import nephron_urea_steady_state
+from ssislib.organ_system_reference import organ_network_steady_state
+from ssislib.pharmacokinetics_reference import two_compartment_pk_state
 
 
 class TestExamScienceReferences(unittest.TestCase):
@@ -730,6 +736,47 @@ class TestExamScienceReferences(unittest.TestCase):
         self.assertAlmostEqual(
             float(res["depression_m"]),
             float(res["initial_depression_m"]) * math.exp(-1.0),
+            places=9,
+        )
+
+    def test_nephron_urea_reference(self) -> None:
+        res = nephron_urea_steady_state()
+        self.assertAlmostEqual(float(res["urea_clearance_l_per_min"]), 0.06, places=12)
+        self.assertAlmostEqual(float(res["plasma_urea_mmol_per_l"]), 5.0, places=12)
+        self.assertGreater(float(res["medullary_recycle_flux_mmol_per_min"]), 0.0)
+
+    def test_cytokine_receptor_reference(self) -> None:
+        tight = cytokine_receptor_steady_state(k_off=0.2)
+        loose = cytokine_receptor_steady_state(k_off=1.0)
+        self.assertGreater(
+            float(loose["free_cytokine_if_receptor_cleared"]),
+            float(tight["free_cytokine_if_receptor_cleared"]),
+        )
+        self.assertLess(float(loose["receptor_occupancy"]), float(tight["receptor_occupancy"]))
+
+    def test_pharmacokinetics_reference(self) -> None:
+        res = two_compartment_pk_state(0.0)
+        self.assertAlmostEqual(float(res["central_mg"]), 100.0, places=12)
+        self.assertAlmostEqual(float(res["peripheral_mg"]), 0.0, places=12)
+        self.assertAlmostEqual(float(res["auc_total_mg_h"]), 100.0 / 0.3, places=9)
+
+    def test_immune_feedback_reference(self) -> None:
+        res = immune_cytokine_steady_state()
+        self.assertGreater(float(res["cytokine_steady"]), 0.0)
+        self.assertGreater(float(res["effector_steady"]), 0.0)
+
+    def test_hemoglobin_bohr_reference(self) -> None:
+        normal = hemoglobin_bohr_saturation(40.0, ph=7.4)
+        acidic = hemoglobin_bohr_saturation(40.0, ph=7.2)
+        self.assertGreater(float(acidic["p50_mmhg"]), float(normal["p50_mmhg"]))
+        self.assertLess(float(acidic["saturation"]), float(normal["saturation"]))
+
+    def test_organ_network_reference(self) -> None:
+        res = organ_network_steady_state()
+        self.assertGreater(float(res["plasma_amount"]), 0.0)
+        self.assertAlmostEqual(
+            float(res["total_production_rate"]),
+            float(res["total_clearance_rate"]),
             places=9,
         )
 
