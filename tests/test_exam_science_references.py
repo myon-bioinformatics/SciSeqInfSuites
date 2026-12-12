@@ -4,6 +4,7 @@ import math
 import unittest
 
 from ssislib.adiabatic_piston_reference import adiabatic_piston_small_oscillation
+from ssislib.allele_selection_reference import hardy_weinberg_selection_step
 from ssislib.atmospheric_profile_reference import atmospheric_pressure_profile
 from ssislib.autocatalytic_reaction_reference import autocatalytic_reaction_state
 from ssislib.bouncing_ball_reference import bouncing_ball_totals
@@ -16,10 +17,13 @@ from ssislib.conductor_rail_reference import (
     conductor_rail_resistor,
 )
 from ssislib.consecutive_reaction_reference import consecutive_reaction_state
+from ssislib.coriolis_deflection_reference import coriolis_inertial_circle
 from ssislib.coupled_modes_reference import coupled_modes_state
 from ssislib.damped_driven_oscillator_reference import damped_driven_oscillator_steady
 from ssislib.dielectric_capacitor_reference import dielectric_capacitor_force
+from ssislib.doppler_shift_reference import doppler_observed_frequency
 from ssislib.double_pendulum_reference import double_pendulum_small_modes
+from ssislib.eddy_brake_reference import eddy_brake_entry
 from ssislib.elastic_wall_collisions_reference import elastic_wall_collisions_count
 from ssislib.gene_expression_reference import gene_expression_state
 from ssislib.heat_diffusion_1d_reference import heat_diffusion_1d_mode
@@ -48,6 +52,7 @@ from ssislib.two_body_thermal_reference import two_body_thermal_state
 from ssislib.van_der_pol_reference import van_der_pol_reference
 from ssislib.vibrating_string_reference import vibrating_string_mode
 from ssislib.viscous_projectile_reference import viscous_projectile_state
+from ssislib.weak_acid_equilibrium_reference import weak_acid_ph
 
 
 class TestExamScienceReferences(unittest.TestCase):
@@ -393,6 +398,33 @@ class TestExamScienceReferences(unittest.TestCase):
         self.assertAlmostEqual(res["burn_time_s"], 40.0, places=12)
         self.assertGreater(res["burnout_velocity_mps"], 3000.0)
         self.assertGreater(res["burnout_altitude_m"], 40000.0)
+
+    def test_coriolis_inertial_circle(self) -> None:
+        res = coriolis_inertial_circle(3600.0)
+        self.assertAlmostEqual(res["speed_mps"], 10.0, places=12)
+        self.assertGreater(res["inertial_period_s"], 0.0)
+
+    def test_doppler_observed_frequency(self) -> None:
+        res = doppler_observed_frequency()
+        self.assertGreater(res["f_approach_hz"], 440.0)
+        self.assertLess(res["f_recede_hz"], 440.0)
+
+    def test_eddy_brake_entry(self) -> None:
+        res = eddy_brake_entry()
+        self.assertTrue(res["passes_through"])
+        self.assertGreater(float(res["joule_heat_j"]), 0.0)
+        stop = eddy_brake_entry(v0_mps=0.1)
+        self.assertFalse(stop["passes_through"])
+
+    def test_weak_acid_ph(self) -> None:
+        res = weak_acid_ph(concentration_m=0.1, k_a=1.8e-5)
+        self.assertGreater(res["ph"], 2.5)
+        self.assertLess(res["ph"], 3.5)
+
+    def test_hardy_weinberg_selection_step(self) -> None:
+        res = hardy_weinberg_selection_step(0.1)
+        self.assertGreater(res["delta_p"], 0.0)
+        self.assertAlmostEqual(res["heterozygosity"], 0.18, places=12)
 
 
 if __name__ == "__main__":
