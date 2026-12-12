@@ -13,6 +13,7 @@ from ssislib.cart_pendulum_reference import cart_pendulum_small_oscillation
 from ssislib.charged_particle_em_reference import charged_particle_cyclotron_drift
 from ssislib.chemostat_reference import chemostat_steady_state
 from ssislib.competitive_inhibition_reference import competitive_inhibition_rate
+from ssislib.competitive_lotka_volterra_reference import competitive_lv_coexistence
 from ssislib.conductor_rail_reference import (
     conductor_rail_capacitor,
     conductor_rail_resistor,
@@ -24,12 +25,15 @@ from ssislib.damped_driven_oscillator_reference import damped_driven_oscillator_
 from ssislib.dielectric_capacitor_reference import dielectric_capacitor_force
 from ssislib.doppler_shift_reference import doppler_observed_frequency
 from ssislib.double_pendulum_reference import double_pendulum_small_modes
+from ssislib.double_slit_reference import double_slit_fringes
 from ssislib.eddy_brake_reference import eddy_brake_entry
 from ssislib.elastic_wall_collisions_reference import elastic_wall_collisions_count
 from ssislib.facilitated_transport_reference import facilitated_transport_flux
 from ssislib.fermat_refraction_reference import snell_refraction_point
+from ssislib.foucault_pendulum_reference import foucault_pendulum_precession
 from ssislib.gene_expression_reference import gene_expression_state
 from ssislib.genetic_toggle_reference import genetic_toggle_symmetric_fixed_point
+from ssislib.hall_effect_reference import hall_voltage_equilibrium
 from ssislib.heat_diffusion_1d_reference import heat_diffusion_1d_mode
 from ssislib.henry_partition_reference import henry_partition_state
 from ssislib.hill_kinetics_reference import hill_kinetics_rate
@@ -60,6 +64,7 @@ from ssislib.second_order_reaction_reference import second_order_reaction_state
 from ssislib.sir_epidemic_reference import sir_epidemic_thresholds
 from ssislib.spin_precession_reference import spin_precession_state
 from ssislib.stokes_settling_reference import stokes_settling_state
+from ssislib.substrate_inhibition_reference import haldane_optimal_substrate
 from ssislib.torsion_pendulum_reference import torsion_pendulum_state
 from ssislib.two_body_spring_reference import two_body_spring_state
 from ssislib.two_body_thermal_reference import two_body_thermal_state
@@ -536,6 +541,32 @@ class TestExamScienceReferences(unittest.TestCase):
         res = genetic_toggle_symmetric_fixed_point()
         self.assertTrue(res["is_bistable"])
         self.assertGreater(float(res["repression_slope"]), 1.0)
+
+    def test_foucault_pendulum_precession(self) -> None:
+        res = foucault_pendulum_precession()
+        self.assertGreater(res["precession_period_s"], 86400.0)
+        self.assertGreater(res["hourly_rotation_deg"], 0.0)
+
+    def test_hall_voltage_equilibrium(self) -> None:
+        res = hall_voltage_equilibrium()
+        self.assertGreater(res["hall_voltage_v"], 0.0)
+        self.assertGreater(res["drift_velocity_mps"], 0.0)
+
+    def test_double_slit_fringes(self) -> None:
+        res = double_slit_fringes()
+        self.assertAlmostEqual(res["missing_order_ratio"], 5.0, places=12)
+        self.assertGreater(res["first_diffraction_min_m"], res["fringe_spacing_m"])
+
+    def test_haldane_optimal_substrate(self) -> None:
+        res = haldane_optimal_substrate()
+        self.assertAlmostEqual(res["s_optimal"], math.sqrt(0.4), places=12)
+        self.assertLess(res["v_optimal"], 1.0)
+
+    def test_competitive_lv_coexistence(self) -> None:
+        res = competitive_lv_coexistence()
+        self.assertTrue(res["stable_coexistence"])
+        self.assertGreater(float(res["n1_steady"]), 0.0)
+        self.assertGreater(float(res["n2_steady"]), 0.0)
 
 
 if __name__ == "__main__":
