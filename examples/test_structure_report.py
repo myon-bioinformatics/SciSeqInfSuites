@@ -15,6 +15,44 @@ def pdb_line(i, atom, res, chain, number, x, y):
 
 
 class StructureReportTest(unittest.TestCase):
+    def test_selection_environment_is_forwarded_once_outside_measurements(self):
+        import tracemalloc
+        from unittest.mock import patch
+        from ssislib import load_vendored
+        from structure_benchmark import measure_structure_selection
+        from tools import benchmark_evaluation
+
+        observed = benchmark_evaluation.environment()
+        observed['resources']['memory_available_bytes'] = None
+        observed['resources']['swap_total_bytes'] = 0
+        probe = load_vendored('ssis_xprobe', 'vendor/xprobe.py')
+        timed_call = probe.timed_call
+        timing = False
+
+        def timed(call):
+            nonlocal timing
+            timing = True
+            try:
+                return timed_call(call)
+            finally:
+                timing = False
+
+        def observe():
+            self.assertFalse(timing)
+            self.assertFalse(tracemalloc.is_tracing())
+            return observed
+
+        text = '\n'.join([pdb_line(1, 'CA', 'ALA', 'A', 1, 0., 0.),
+                          pdb_line(2, 'CA', 'GLY', 'B', 2, 1., 0.)]) + '\n'
+        with (patch.object(benchmark_evaluation, 'environment', side_effect=observe) as observation,
+              patch.object(probe, 'timed_call', side_effect=timed)):
+            measured = measure_structure_selection(text, format='pdb', samples=1)
+        observation.assert_called_once_with()
+        self.assertIs(measured['environment'], observed)
+        self.assertIsNone(measured['environment']['resources']['memory_available_bytes'])
+        self.assertEqual(measured['environment']['resources']['swap_total_bytes'], 0)
+        self.assertFalse({'python', 'platform'} & measured.keys())
+
     def test_graph_selection_measurement_preserves_omitted_contacts_and_coordinates(self):
         import sys
         import tracemalloc
@@ -543,8 +581,11 @@ class StructureBenchmarkTest(unittest.TestCase):
         from ssislib.acquisition import Client
         from structure_benchmark import benchmark, verify_saved_structure
         from ssislib import load_vendored
+        from tools import benchmark_evaluation
         run_cases = load_vendored('ssis_xprobe', 'vendor/xprobe.py').run_cases
         import json
+
+        observed = benchmark_evaluation.environment()
 
         # Deterministic synthetic input, not a substitute for a live 3KMD run.
         data = ('\n'.join([pdb_line(1,'CA','ALA','A',1,.123,-0.),
@@ -563,7 +604,13 @@ class StructureBenchmarkTest(unittest.TestCase):
 
         with TemporaryDirectory() as root, patch('ssislib.acquisition.Client', side_effect=client):
             out = Path(root)/'benchmark'
-            result = benchmark('0SYN',out,format='pdb')
+            with patch.object(benchmark_evaluation, 'environment', return_value=observed) as observation:
+                result = benchmark('0SYN',out,format='pdb')
+            observation.assert_called_once_with()
+            self.assertIs(result['environment'], observed)
+            self.assertNotIn('environment', result['selection'])
+            self.assertFalse({'python', 'platform'} & result.keys())
+            self.assertFalse({'python', 'platform'} & result['selection'].keys())
             self.assertEqual(calls, ['https://files.rcsb.org/download/0SYN.pdb'])
             self.assertEqual(result['source_sha256'],hashlib.sha256(data).hexdigest())
             self.assertEqual(result['parsed_atoms'],4)

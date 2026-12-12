@@ -3,13 +3,9 @@
 No new renderer, coordinate codec, network policy or mandatory CI network call.
 Run with the same pinned sibling PYTHONPATH as structure_report.py.
 """
-import argparse
+import argparse, json, math, struct
 from hashlib import sha256
-import json
-import math
 from pathlib import Path
-import platform
-import struct
 from time import perf_counter
 
 from structure_report import acquire_pdb, build_report, observed_structure_graph
@@ -41,7 +37,7 @@ def measure_structure_selection(text, *, format='cif', model=None, cutoff=4.0,
     from ssislib.result_summary import integer
     from ssislib.structure_tools import geometry, parse_structure
     from ssislib import load_vendored
-    from tools.benchmark_evaluation import summarize_comparison
+    from tools.benchmark_evaluation import environment, summarize_comparison
 
     probe = load_vendored("ssis_xprobe", "vendor/xprobe.py")
 
@@ -92,7 +88,7 @@ def measure_structure_selection(text, *, format='cif', model=None, cutoff=4.0,
                 source_sha256=parsed['source_sha256'], atom_count=len(parsed['atoms']),
                 source_utf8_bytes=len(text.encode('utf-8')), source_python_bytes=sys.getsizeof(text),
                 options=options, parsed_structure_memory=parsing, selections=selections,
-                samples_per_selection=samples, python=platform.python_version(), platform=platform.platform(),
+                samples_per_selection=samples, environment=environment(),
                 timing_scope='untraced native calls; no transport, rendering or parse-cache setup',
                 memory_scope='new Python allocations only; retained bytes after gc with result alive; '
                              'input string and imports excluded; cached parsed structure measured separately; '
@@ -390,6 +386,7 @@ def benchmark(identifier, output, *, format='cif', step=.01, max_error=.01):
                     source_sha256=record['sha256'])
     del separate, shared, report_geometry
     selection = measure_structure_selection(record['text'], format=format)
+    conditions = selection.pop('environment')
 
     exact = timed('report_exact_warm', lambda: build_report(record, parsed_cache=parsed_cache))
     report = timed('report_with_preview_warm', lambda: build_report(
@@ -427,7 +424,7 @@ def benchmark(identifier, output, *, format='cif', step=.01, max_error=.01):
                   preview_max_error_angstrom=maximum, preview_rms_error_angstrom=rms,
                   sizes_bytes=sizes, seconds=seconds, analysis=analysis, selection=selection,
                   artifacts_bytes={name: len(content) for name,content in artifacts.items()},
-                  python=platform.python_version(), platform=platform.platform(), samples=1,
+                  environment=conditions, samples=1,
                   browser_render_seconds=None, browser_render_status='not measured')
     (output/'benchmark.json').write_bytes(_json_bytes(result))
     return result
