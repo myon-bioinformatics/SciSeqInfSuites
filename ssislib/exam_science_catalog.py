@@ -368,6 +368,149 @@ def moist_adiabatic_foehn(
     }
 
 
+def ac_rlc_resonance(
+    *,
+    resistance_ohm: float = 10.0,
+    inductance_h: float = 0.05,
+    capacitance_f: float = 2.0e-5,
+    drive_omega_rad_s: float = 1000.0,
+    v_rms_v: float = 100.0,
+) -> dict[str, float]:
+    """Series AC RLC resonance frequency, quality factor Q, impedance Z, and I_rms."""
+    r = _finite(resistance_ohm, "resistance_ohm", positive=True)
+    l_val = _finite(inductance_h, "inductance_h", positive=True)
+    c_val = _finite(capacitance_f, "capacitance_f", positive=True)
+    omega = _finite(drive_omega_rad_s, "drive_omega_rad_s", positive=True)
+    v_rms = _finite(v_rms_v, "v_rms_v", nonnegative=True)
+
+    omega0 = 1.0 / math.sqrt(l_val * c_val)
+    q_factor = (1.0 / r) * math.sqrt(l_val / c_val)
+    reactance = omega * l_val - 1.0 / (omega * c_val)
+    impedance = math.hypot(r, reactance)
+    i_rms = v_rms / impedance
+    return {
+        "resonance_omega_rad_s": omega0,
+        "quality_factor": q_factor,
+        "impedance_ohm": impedance,
+        "current_rms_a": i_rms,
+        "phase_rad": math.atan2(reactance, r),
+    }
+
+
+def relativistic_constant_force(
+    time_s: float = 1.0e7,
+    *,
+    force_n: float = 1.0e-22,
+    mass_kg: float = 1.6726e-27,
+) -> dict[str, float]:
+    """Relativistic hyperbolic motion under constant force F: v(t) < c and gamma(t)."""
+    t = _finite(time_s, "time_s", nonnegative=True)
+    f = _finite(force_n, "force_n")
+    m = _finite(mass_kg, "mass_kg", positive=True)
+    p = f * t
+    mc = m * C_LIGHT
+    gamma = math.hypot(1.0, p / mc)
+    vel = p / (m * gamma)
+    return {
+        "momentum_kg_mps": p,
+        "lorentz_gamma": gamma,
+        "velocity_mps": vel,
+        "beta": vel / C_LIGHT,
+    }
+
+
+def ostwald_dilution_law(
+    *,
+    concentration_mol_l: float = 0.1,
+    ka: float = 1.8e-5,
+) -> dict[str, float]:
+    """Ostwald's dilution law ionization degree alpha and [H+] for weak electrolyte."""
+    c = _finite(concentration_mol_l, "concentration_mol_l", positive=True)
+    ka_val = _finite(ka, "ka", positive=True)
+    alpha = (-ka_val + math.sqrt(ka_val * ka_val + 4.0 * ka_val * c)) / (2.0 * c)
+    h_plus = c * alpha
+    return {
+        "ionization_degree": alpha,
+        "h_plus_mol_l": h_plus,
+        "ph": -math.log10(h_plus),
+    }
+
+
+def repressilator_oscillator(
+    *,
+    alpha_transcription: float = 20.0,
+    hill_n: float = 2.5,
+) -> dict[str, float]:
+    """Symmetric 3-gene repressilator fixed point p* satisfying p*(1 + p*^n) = alpha."""
+    alpha = _finite(alpha_transcription, "alpha_transcription", positive=True)
+    n = _finite(hill_n, "hill_n", positive=True)
+    lo, hi = 0.0, max(1.0, alpha)
+    for _ in range(80):
+        mid = 0.5 * (lo + hi)
+        if mid * (1.0 + mid**n) < alpha:
+            lo = mid
+        else:
+            hi = mid
+    p_star = 0.5 * (lo + hi)
+    return {"symmetric_protein_star": p_star, "hill_n": n}
+
+
+def goldman_hodgkin_katz_potential(
+    *,
+    temperature_k: float = 310.15,
+    p_k: float = 1.0,
+    p_na: float = 0.04,
+    p_cl: float = 0.45,
+    k_in_mm: float = 140.0,
+    k_out_mm: float = 5.0,
+    na_in_mm: float = 15.0,
+    na_out_mm: float = 145.0,
+    cl_in_mm: float = 10.0,
+    cl_out_mm: float = 110.0,
+) -> dict[str, float]:
+    """Goldman-Hodgkin-Katz resting membrane potential (V and mV)."""
+    temp = _finite(temperature_k, "temperature_k", positive=True)
+    pk = _finite(p_k, "p_k", nonnegative=True)
+    pna = _finite(p_na, "p_na", nonnegative=True)
+    pcl = _finite(p_cl, "p_cl", nonnegative=True)
+    ki = _finite(k_in_mm, "k_in_mm", nonnegative=True)
+    ko = _finite(k_out_mm, "k_out_mm", nonnegative=True)
+    nai = _finite(na_in_mm, "na_in_mm", nonnegative=True)
+    nao = _finite(na_out_mm, "na_out_mm", nonnegative=True)
+    cli = _finite(cl_in_mm, "cl_in_mm", nonnegative=True)
+    clo = _finite(cl_out_mm, "cl_out_mm", nonnegative=True)
+
+    num = pk * ko + pna * nao + pcl * cli
+    den = pk * ki + pna * nai + pcl * clo
+    if num <= 0.0 or den <= 0.0:
+        raise ValueError("GHK numerator and denominator must be > 0")
+    faraday = 96485.33212
+    v_m = (R_GAS * temp / faraday) * math.log(num / den)
+    return {"membrane_potential_v": v_m, "membrane_potential_mv": 1000.0 * v_m}
+
+
+def friedmann_flat_cosmos(
+    redshift_z: float = 1.0,
+    *,
+    h0_km_s_mpc: float = 70.0,
+    omega_m: float = 0.3,
+) -> dict[str, float]:
+    """Flat Lambda-CDM Hubble parameter H(z) and deceleration parameter q0."""
+    z = _finite(redshift_z, "redshift_z", nonnegative=True)
+    h0 = _finite(h0_km_s_mpc, "h0_km_s_mpc", positive=True)
+    om = _finite(omega_m, "omega_m", nonnegative=True)
+    if om > 1.0:
+        raise ValueError("omega_m must be <= 1.0 for flat Lambda-CDM with omega_lambda >= 0")
+    ol = 1.0 - om
+    hz = h0 * math.sqrt(om * ((1.0 + z) ** 3) + ol)
+    q0 = 0.5 * om - ol
+    return {
+        "hubble_z_km_s_mpc": hz,
+        "omega_lambda": ol,
+        "deceleration_q0": q0,
+    }
+
+
 EXAM_REFERENCE_CATALOG = {
     "atwood_machine": atwood_machine,
     "conical_pendulum": conical_pendulum,
@@ -389,6 +532,12 @@ EXAM_REFERENCE_CATALOG = {
     "clausius_clapeyron_vapor": clausius_clapeyron_vapor,
     "dna_melting_curve": dna_melting_curve,
     "moist_adiabatic_foehn": moist_adiabatic_foehn,
+    "ac_rlc_resonance": ac_rlc_resonance,
+    "relativistic_constant_force": relativistic_constant_force,
+    "ostwald_dilution_law": ostwald_dilution_law,
+    "repressilator_oscillator": repressilator_oscillator,
+    "goldman_hodgkin_katz_potential": goldman_hodgkin_katz_potential,
+    "friedmann_flat_cosmos": friedmann_flat_cosmos,
 }
 
 
