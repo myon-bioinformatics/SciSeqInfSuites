@@ -99,6 +99,7 @@ from ssislib.immune_feedback_reference import immune_cytokine_steady_state
 from ssislib.nephron_urea_reference import nephron_urea_steady_state
 from ssislib.organ_system_reference import organ_network_steady_state
 from ssislib.pharmacokinetics_reference import two_compartment_pk_state
+from ssislib.exam_science_catalog import EXAM_REFERENCE_CATALOG, solve_exam_reference
 
 
 class TestExamScienceReferences(unittest.TestCase):
@@ -779,6 +780,33 @@ class TestExamScienceReferences(unittest.TestCase):
             float(res["total_clearance_rate"]),
             places=9,
         )
+
+    def test_generalized_exam_reference_catalog(self) -> None:
+        self.assertEqual(len(EXAM_REFERENCE_CATALOG), 14)
+        for sys_id in EXAM_REFERENCE_CATALOG:
+            with self.subTest(system_id=sys_id):
+                out = solve_exam_reference(sys_id)
+                self.assertTrue(all(math.isfinite(float(v)) for v in out.values()))
+
+        self.assertAlmostEqual(
+            float(solve_exam_reference("atwood_machine", incline_deg=90.0)["acceleration_mps2"]),
+            9.80665 / 5.0,
+            places=9,
+        )
+        self.assertAlmostEqual(
+            float(solve_exam_reference("wheatstone_bridge_balance")["is_balanced"]),
+            1.0,
+            places=9,
+        )
+        self.assertAlmostEqual(
+            float(solve_exam_reference("elastic_head_on_collision")["ke_loss_j"]),
+            0.0,
+            places=9,
+        )
+        with self.assertRaises(ValueError):
+            solve_exam_reference("unknown_system")
+        with self.assertRaises(ValueError):
+            solve_exam_reference("thin_lens_optics", focal_length_m=0.0)
 
 
 if __name__ == "__main__":
