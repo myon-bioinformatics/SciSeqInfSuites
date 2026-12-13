@@ -234,6 +234,140 @@ def seismic_two_layer_refraction(*, v1_mps: float = 4000.0, v2_mps: float = 6000
     }
 
 
+def helical_cyclotron_3d(
+    *,
+    mass_kg: float = 1.6726e-27,
+    charge_c: float = E_CHARGE,
+    b_field_t: float = 0.5,
+    v_perp_mps: float = 1.0e5,
+    v_parallel_mps: float = 5.0e4,
+) -> dict[str, float]:
+    """3D helical cyclotron radius, period, and pitch in uniform magnetic field."""
+    m = _finite(mass_kg, "mass_kg", positive=True)
+    q = _finite(charge_c, "charge_c")
+    if q == 0.0:
+        raise ValueError("charge_c must be non-zero")
+    b = _finite(b_field_t, "b_field_t", positive=True)
+    vp = _finite(v_perp_mps, "v_perp_mps", nonnegative=True)
+    vz = _finite(v_parallel_mps, "v_parallel_mps")
+    omega_c = (abs(q) * b) / m
+    period = (2.0 * math.pi) / omega_c
+    radius = vp / omega_c
+    pitch = abs(vz) * period
+    return {
+        "cyclotron_omega_rad_s": omega_c,
+        "cyclotron_period_s": period,
+        "cyclotron_radius_m": radius,
+        "helical_pitch_m": pitch,
+    }
+
+
+def malus_polarizer_chain(
+    *,
+    incident_intensity: float = 100.0,
+    num_polarizers: int = 3,
+    step_angle_deg: float = 30.0,
+) -> dict[str, float]:
+    """Malus's law intensity through an initial polarizer + N-1 rotated analyzers."""
+    i0 = _finite(incident_intensity, "incident_intensity", nonnegative=True)
+    n = _positive_int(num_polarizers, "num_polarizers")
+    step_deg = _finite(step_angle_deg, "step_angle_deg")
+    cos_sq = math.cos(math.radians(step_deg)) ** 2
+    transmitted = 0.5 * i0 * (cos_sq ** (n - 1))
+    return {
+        "transmitted_intensity": transmitted,
+        "transmission_ratio": transmitted / i0 if i0 > 0.0 else 0.0,
+    }
+
+
+def faraday_electrolysis(
+    *,
+    current_a: float = 2.0,
+    duration_s: float = 964.8533212,
+    molar_mass_g_per_mol: float = 63.546,
+    valence: int = 2,
+) -> dict[str, float]:
+    """Faraday's law of electrolysis charge, moles of electrons, and deposited mass."""
+    curr = _finite(current_a, "current_a", nonnegative=True)
+    t = _finite(duration_s, "duration_s", nonnegative=True)
+    mm = _finite(molar_mass_g_per_mol, "molar_mass_g_per_mol", positive=True)
+    z = _positive_int(valence, "valence")
+    faraday = 96485.33212
+    charge_c = curr * t
+    moles_e = charge_c / faraday
+    moles_metal = moles_e / z
+    return {
+        "charge_c": charge_c,
+        "moles_electrons": moles_e,
+        "deposited_mass_g": moles_metal * mm,
+    }
+
+
+def clausius_clapeyron_vapor(
+    *,
+    t1_k: float = 373.15,
+    p1_pa: float = 101325.0,
+    delta_h_vap_j_per_mol: float = 40650.0,
+    t2_k: float = 353.15,
+) -> dict[str, float]:
+    """Clausius-Clapeyron saturation vapor pressure P2 at temperature T2."""
+    t1 = _finite(t1_k, "t1_k", positive=True)
+    p1 = _finite(p1_pa, "p1_pa", positive=True)
+    dh = _finite(delta_h_vap_j_per_mol, "delta_h_vap_j_per_mol", positive=True)
+    t2 = _finite(t2_k, "t2_k", positive=True)
+    p2 = p1 * math.exp(-(dh / R_GAS) * (1.0 / t2 - 1.0 / t1))
+    return {"vapor_pressure_pa": p2, "pressure_ratio": p2 / p1}
+
+
+def dna_melting_curve(
+    *,
+    temperature_k: float = 340.0,
+    delta_h_j_per_mol: float = -280000.0,
+    delta_s_j_per_mol_k: float = -800.0,
+) -> dict[str, float]:
+    """Two-state DNA duplex melting temperature Tm and double-stranded fraction."""
+    temp = _finite(temperature_k, "temperature_k", positive=True)
+    dh = _finite(delta_h_j_per_mol, "delta_h_j_per_mol")
+    ds = _finite(delta_s_j_per_mol_k, "delta_s_j_per_mol_k")
+    if dh >= 0.0 or ds >= 0.0:
+        raise ValueError("delta_h_j_per_mol and delta_s_j_per_mol_k must be < 0 for duplex formation")
+    tm = dh / ds
+    delta_g = dh - temp * ds
+    k_eq = math.exp(-delta_g / (R_GAS * temp))
+    f_ds = k_eq / (1.0 + k_eq)
+    return {"melting_temp_k": tm, "ds_fraction": f_ds, "ss_fraction": 1.0 - f_ds}
+
+
+def moist_adiabatic_foehn(
+    *,
+    initial_temp_c: float = 20.0,
+    lcl_height_m: float = 1000.0,
+    ridge_height_m: float = 3000.0,
+    dry_lapse_c_per_m: float = 0.0098,
+    moist_lapse_c_per_m: float = 0.006,
+) -> dict[str, float]:
+    """Foehn effect leeward temperature after dry/moist ascent and dry descent."""
+    t0 = _finite(initial_temp_c, "initial_temp_c")
+    h_lcl = _finite(lcl_height_m, "lcl_height_m", nonnegative=True)
+    h_ridge = _finite(ridge_height_m, "ridge_height_m", positive=True)
+    gd = _finite(dry_lapse_c_per_m, "dry_lapse_c_per_m", positive=True)
+    gm = _finite(moist_lapse_c_per_m, "moist_lapse_c_per_m", positive=True)
+    if h_lcl > h_ridge:
+        raise ValueError("lcl_height_m must be <= ridge_height_m")
+    if gm >= gd:
+        raise ValueError("moist_lapse_c_per_m must be < dry_lapse_c_per_m")
+
+    t_lcl = t0 - gd * h_lcl
+    t_ridge = t_lcl - gm * (h_ridge - h_lcl)
+    t_leeward = t_ridge + gd * h_ridge
+    return {
+        "lcl_temp_c": t_lcl,
+        "ridge_temp_c": t_ridge,
+        "leeward_temp_c": t_leeward,
+        "foehn_warming_c": t_leeward - t0,
+    }
+
+
 EXAM_REFERENCE_CATALOG = {
     "atwood_machine": atwood_machine,
     "conical_pendulum": conical_pendulum,
@@ -249,6 +383,12 @@ EXAM_REFERENCE_CATALOG = {
     "ideal_gas_cycle_efficiency": ideal_gas_cycle_efficiency,
     "hardy_weinberg_mutation_balance": hardy_weinberg_mutation_balance,
     "seismic_two_layer_refraction": seismic_two_layer_refraction,
+    "helical_cyclotron_3d": helical_cyclotron_3d,
+    "malus_polarizer_chain": malus_polarizer_chain,
+    "faraday_electrolysis": faraday_electrolysis,
+    "clausius_clapeyron_vapor": clausius_clapeyron_vapor,
+    "dna_melting_curve": dna_melting_curve,
+    "moist_adiabatic_foehn": moist_adiabatic_foehn,
 }
 
 
