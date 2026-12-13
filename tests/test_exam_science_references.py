@@ -782,7 +782,7 @@ class TestExamScienceReferences(unittest.TestCase):
         )
 
     def test_generalized_exam_reference_catalog(self) -> None:
-        self.assertEqual(len(EXAM_REFERENCE_CATALOG), 20)
+        self.assertEqual(len(EXAM_REFERENCE_CATALOG), 26)
         for sys_id in EXAM_REFERENCE_CATALOG:
             with self.subTest(system_id=sys_id):
                 out = solve_exam_reference(sys_id)
@@ -812,12 +812,27 @@ class TestExamScienceReferences(unittest.TestCase):
             float(solve_exam_reference("moist_adiabatic_foehn")["foehn_warming_c"]),
             0.0,
         )
+        self.assertAlmostEqual(
+            float(solve_exam_reference("ac_rlc_resonance")["resonance_omega_rad_s"]),
+            1000.0,
+            places=9,
+        )
+        self.assertLess(
+            float(solve_exam_reference("relativistic_constant_force")["beta"]),
+            1.0,
+        )
+        self.assertLess(
+            float(solve_exam_reference("goldman_hodgkin_katz_potential")["membrane_potential_mv"]),
+            -50.0,
+        )
         with self.assertRaises(ValueError):
             solve_exam_reference("unknown_system")
         with self.assertRaises(ValueError):
             solve_exam_reference("thin_lens_optics", focal_length_m=0.0)
         with self.assertRaises(ValueError):
             solve_exam_reference("dna_melting_curve", delta_h_j_per_mol=100.0)
+        with self.assertRaises(ValueError):
+            solve_exam_reference("friedmann_flat_cosmos", omega_m=1.2)
 
 
 if __name__ == "__main__":
