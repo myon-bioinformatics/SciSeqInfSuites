@@ -659,6 +659,145 @@ def two_layer_greenhouse(
     }
 
 
+def infinite_well_quantum(
+    *,
+    quantum_n: int = 1,
+    well_length_m: float = 1.0e-9,
+    mass_kg: float = M_ELECTRON,
+) -> dict[str, float]:
+    """1D infinite square well energy level En, <x> = L/2, and position variance."""
+    n = _positive_int(quantum_n, "quantum_n")
+    length = _finite(well_length_m, "well_length_m", positive=True)
+    m = _finite(mass_kg, "mass_kg", positive=True)
+    energy_j = (n * n * H_PLANCK * H_PLANCK) / (8.0 * m * length * length)
+    var_x = length * length * (1.0 / 12.0 - 1.0 / (2.0 * (n * math.pi) ** 2))
+    return {
+        "energy_j": energy_j,
+        "energy_ev": energy_j / E_CHARGE,
+        "mean_x_m": 0.5 * length,
+        "std_x_m": math.sqrt(var_x),
+    }
+
+
+def rc_filter_frequency_response(
+    *,
+    resistance_ohm: float = 1000.0,
+    capacitance_f: float = 1.0e-6,
+    omega_rad_s: float = 1000.0,
+) -> dict[str, float]:
+    """First-order RC low-pass cutoff omega_c, gain |H(w)|, and phase lag."""
+    r = _finite(resistance_ohm, "resistance_ohm", positive=True)
+    c = _finite(capacitance_f, "capacitance_f", positive=True)
+    w = _finite(omega_rad_s, "omega_rad_s", nonnegative=True)
+    tau = r * c
+    wc = 1.0 / tau
+    gain = 1.0 / math.hypot(1.0, w * tau)
+    phase = -math.atan(w * tau)
+    return {
+        "cutoff_omega_rad_s": wc,
+        "gain": gain,
+        "phase_rad": phase,
+    }
+
+
+def buffer_capacity_henderson(
+    *,
+    total_acid_mol_l: float = 0.1,
+    ka: float = 1.8e-5,
+    ph: float = 4.7447274948966935,
+) -> dict[str, float]:
+    """Van Slyke buffer capacity beta (mol/L per pH unit) at given pH."""
+    c_tot = _finite(total_acid_mol_l, "total_acid_mol_l", positive=True)
+    ka_val = _finite(ka, "ka", positive=True)
+    ph_val = _finite(ph, "ph", nonnegative=True)
+    if ph_val > 14.0:
+        raise ValueError("ph must be <= 14.0")
+    h = 10.0 ** (-ph_val)
+    oh = 1.0e-14 / h
+    beta = math.log(10.0) * ((c_tot * ka_val * h) / ((ka_val + h) ** 2) + h + oh)
+    beta_max = math.log(10.0) * (0.25 * c_tot)
+    return {
+        "buffer_capacity_mol_l": beta,
+        "max_intrinsic_beta_mol_l": beta_max,
+        "pka": -math.log10(ka_val),
+    }
+
+
+def neural_cable_attenuation(
+    distance_cm: float = 0.2,
+    *,
+    r_m_ohm_cm2: float = 10000.0,
+    r_i_ohm_cm: float = 100.0,
+    radius_cm: float = 0.005,
+    c_m_f_per_cm2: float = 1.0e-6,
+    v0_mv: float = 20.0,
+) -> dict[str, float]:
+    """Passive neural cable space constant lambda, time constant tau_m, and V(x)."""
+    x = _finite(distance_cm, "distance_cm", nonnegative=True)
+    rm = _finite(r_m_ohm_cm2, "r_m_ohm_cm2", positive=True)
+    ri = _finite(r_i_ohm_cm, "r_i_ohm_cm", positive=True)
+    rad = _finite(radius_cm, "radius_cm", positive=True)
+    cm = _finite(c_m_f_per_cm2, "c_m_f_per_cm2", positive=True)
+    v0 = _finite(v0_mv, "v0_mv")
+
+    lam_cm = math.sqrt((rm * rad) / (2.0 * ri))
+    tau_s = rm * cm
+    vx = v0 * math.exp(-x / lam_cm)
+    return {
+        "space_constant_cm": lam_cm,
+        "time_constant_s": tau_s,
+        "voltage_mv": vx,
+    }
+
+
+def saturable_pk_michaelis(
+    target_conc_mg_l: float = 5.0,
+    *,
+    c0_mg_l: float = 20.0,
+    v_max_mg_l_h: float = 4.0,
+    km_mg_l: float = 5.0,
+) -> dict[str, float]:
+    """Closed-form time t(C) for Michaelis-Menten saturable elimination."""
+    c_end = _finite(target_conc_mg_l, "target_conc_mg_l", positive=True)
+    c0 = _finite(c0_mg_l, "c0_mg_l", positive=True)
+    if c_end > c0:
+        raise ValueError("target_conc_mg_l must be <= c0_mg_l")
+    vmax = _finite(v_max_mg_l_h, "v_max_mg_l_h", positive=True)
+    km = _finite(km_mg_l, "km_mg_l", positive=True)
+    t_h = ((c0 - c_end) + km * math.log(c0 / c_end)) / vmax
+    t_half_h = (0.5 * c0 + km * math.log(2.0)) / vmax
+    return {
+        "time_to_target_h": t_h,
+        "initial_half_life_h": t_half_h,
+    }
+
+
+def ekman_spiral_transport(
+    *,
+    wind_stress_pa: float = 0.1,
+    eddy_viscosity_m2_s: float = 0.02,
+    latitude_deg: float = 35.0,
+    water_density_kg_m3: float = 1025.0,
+) -> dict[str, float]:
+    """Ekman layer depth De, surface speed V0, and cross-wind mass transport Me."""
+    tau0 = _finite(wind_stress_pa, "wind_stress_pa", nonnegative=True)
+    az = _finite(eddy_viscosity_m2_s, "eddy_viscosity_m2_s", positive=True)
+    lat = _finite(latitude_deg, "latitude_deg")
+    if abs(lat) > 90.0 or lat == 0.0:
+        raise ValueError("latitude_deg must be non-zero in [-90, 90]")
+    rho = _finite(water_density_kg_m3, "water_density_kg_m3", positive=True)
+
+    f = abs(2.0 * 7.2921159e-5 * math.sin(math.radians(lat)))
+    d_e = math.pi * math.sqrt((2.0 * az) / f)
+    v0 = tau0 / (rho * math.sqrt(az * f))
+    m_e = tau0 / f
+    return {
+        "ekman_depth_m": d_e,
+        "surface_speed_mps": v0,
+        "ekman_mass_transport_kg_m_s": m_e,
+    }
+
+
 EXAM_REFERENCE_CATALOG = {
     "atwood_machine": atwood_machine,
     "conical_pendulum": conical_pendulum,
@@ -692,6 +831,12 @@ EXAM_REFERENCE_CATALOG = {
     "monod_wyman_changeux": monod_wyman_changeux,
     "ross_macdonald_vector": ross_macdonald_vector,
     "two_layer_greenhouse": two_layer_greenhouse,
+    "infinite_well_quantum": infinite_well_quantum,
+    "rc_filter_frequency_response": rc_filter_frequency_response,
+    "buffer_capacity_henderson": buffer_capacity_henderson,
+    "neural_cable_attenuation": neural_cable_attenuation,
+    "saturable_pk_michaelis": saturable_pk_michaelis,
+    "ekman_spiral_transport": ekman_spiral_transport,
 }
 
 
