@@ -794,7 +794,7 @@ class TestExamScienceReferences(unittest.TestCase):
         )
 
     def test_generalized_exam_reference_catalog(self) -> None:
-        self.assertEqual(len(EXAM_REFERENCE_CATALOG), 74)
+        self.assertEqual(len(EXAM_REFERENCE_CATALOG), 80)
         for sys_id in EXAM_REFERENCE_CATALOG:
             with self.subTest(system_id=sys_id):
                 out = solve_exam_reference(sys_id)
@@ -977,6 +977,23 @@ class TestExamScienceReferences(unittest.TestCase):
         allee = solve_exam_reference("allee_population_threshold")
         self.assertEqual(float(allee["is_persistent"]), 1.0)
         self.assertGreater(float(allee["initial_rate_per_yr"]), 0.0)
+        motor = solve_exam_reference("dc_motor_back_emf")
+        self.assertGreater(float(motor["steady_angular_speed_rad_s"]), float(motor["angular_speed_rad_s"]))
+        self.assertGreater(float(motor["back_emf_v"]), 0.0)
+        fp = solve_exam_reference("fabry_perot_etalon")
+        self.assertAlmostEqual(float(fp["transmission"]) + float(fp["reflectance"]), 1.0, places=12)
+        self.assertGreater(float(fp["finesse"]), 10.0)
+        vh = solve_exam_reference("vant_hoff_equilibrium")
+        self.assertLess(float(vh["delta_g0_j_mol"]), 0.0)
+        self.assertGreater(float(vh["k_eq"]), 1.0)
+        gmap = solve_exam_reference("genetic_map_recombination")
+        self.assertGreater(float(gmap["kosambi_recomb_fraction"]), float(gmap["haldane_recomb_fraction"]))
+        fick = solve_exam_reference("fick_cardiac_oxygen_uptake")
+        self.assertAlmostEqual(float(fick["vo2_ml_min"]), 250.0, places=9)
+        self.assertAlmostEqual(float(fick["extraction_ratio"]), 0.25, places=9)
+        hohm = solve_exam_reference("hohmann_orbital_transfer")
+        self.assertGreater(float(hohm["total_delta_v_mps"]), 3000.0)
+        self.assertGreater(float(hohm["transfer_time_s"]), 10000.0)
         with self.assertRaises(ValueError):
             solve_exam_reference("unknown_system")
         with self.assertRaises(ValueError):
@@ -1011,6 +1028,10 @@ class TestExamScienceReferences(unittest.TestCase):
             solve_exam_reference("quantum_barrier_tunneling", particle_energy_ev=6.0)
         with self.assertRaises(ValueError):
             solve_exam_reference("allee_population_threshold", allee_threshold_a=1200.0)
+        with self.assertRaises(ValueError):
+            solve_exam_reference("fabry_perot_etalon", reflectivity=1.0)
+        with self.assertRaises(ValueError):
+            solve_exam_reference("hohmann_orbital_transfer", r1_m=7.0e6, r2_m=7.0e6)
 
 
 if __name__ == "__main__":
