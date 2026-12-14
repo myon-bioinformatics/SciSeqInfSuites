@@ -794,7 +794,7 @@ class TestExamScienceReferences(unittest.TestCase):
         )
 
     def test_generalized_exam_reference_catalog(self) -> None:
-        self.assertEqual(len(EXAM_REFERENCE_CATALOG), 44)
+        self.assertEqual(len(EXAM_REFERENCE_CATALOG), 50)
         for sys_id in EXAM_REFERENCE_CATALOG:
             with self.subTest(system_id=sys_id):
                 out = solve_exam_reference(sys_id)
@@ -876,6 +876,27 @@ class TestExamScienceReferences(unittest.TestCase):
             float(solve_exam_reference("crustal_geotherm_radiogenic")["temperature_k"]),
             288.0,
         )
+        couette = solve_exam_reference("couette_viscous_flow")
+        self.assertAlmostEqual(float(couette["shear_stress_pa"]), 0.1, places=9)
+        self.assertAlmostEqual(float(couette["volume_flux_m2_s"]), 0.005, places=9)
+        grating = solve_exam_reference("diffraction_grating_orders")
+        self.assertAlmostEqual(float(grating["diffraction_angle_rad"]), math.asin(0.5), places=9)
+        self.assertAlmostEqual(float(grating["resolving_power"]), 2000.0, places=9)
+        vib = solve_exam_reference("diatomic_harmonic_vibrations")
+        self.assertGreater(float(vib["frequency_hz"]), 1.0e13)
+        self.assertGreater(float(vib["zero_point_energy_ev"]), 0.05)
+        pk = solve_exam_reference("repeated_dosing_pk")
+        self.assertGreater(float(pk["accumulation_ratio"]), 1.0)
+        self.assertGreater(float(pk["steady_peak_mg"]), float(pk["steady_trough_mg"]))
+        wf = solve_exam_reference("wright_fisher_heterozygosity")
+        self.assertLess(float(wf["expected_heterozygosity"]), 0.5)
+        self.assertAlmostEqual(
+            float(wf["expected_heterozygosity"]) / 0.5 + float(wf["inbreeding_coeff"]),
+            1.0,
+            places=12,
+        )
+        roche = solve_exam_reference("roche_limit_tidal")
+        self.assertGreater(float(roche["fluid_roche_limit_m"]), float(roche["rigid_roche_limit_m"]))
         with self.assertRaises(ValueError):
             solve_exam_reference("unknown_system")
         with self.assertRaises(ValueError):
@@ -890,6 +911,10 @@ class TestExamScienceReferences(unittest.TestCase):
             solve_exam_reference("ekman_spiral_transport", latitude_deg=0.0)
         with self.assertRaises(ValueError):
             solve_exam_reference("torricelli_tank_drain", orifice_area_m2=2.0, tank_area_m2=1.0)
+        with self.assertRaises(ValueError):
+            solve_exam_reference("diffraction_grating_orders", order_m=5)
+        with self.assertRaises(ValueError):
+            solve_exam_reference("wright_fisher_heterozygosity", h0=1.2)
 
 
 if __name__ == "__main__":

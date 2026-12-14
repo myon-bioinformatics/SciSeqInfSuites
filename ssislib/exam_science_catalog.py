@@ -942,6 +942,131 @@ def crustal_geotherm_radiogenic(
     }
 
 
+def couette_viscous_flow(
+    *,
+    plate_speed_mps: float = 1.0,
+    gap_height_m: float = 0.01,
+    viscosity_pa_s: float = 0.001,
+) -> dict[str, float]:
+    """Steady planar Couette shear stress, volume flux per unit width, and dissipation."""
+    u_top = _finite(plate_speed_mps, "plate_speed_mps", nonnegative=True)
+    h = _finite(gap_height_m, "gap_height_m", positive=True)
+    mu = _finite(viscosity_pa_s, "viscosity_pa_s", positive=True)
+    shear_stress = mu * (u_top / h)
+    flux = 0.5 * u_top * h
+    dissipation = shear_stress * u_top
+    return {
+        "shear_stress_pa": shear_stress,
+        "volume_flux_m2_s": flux,
+        "dissipation_w_m2": dissipation,
+    }
+
+
+def diffraction_grating_orders(
+    *,
+    grating_pitch_m: float = 2.0e-6,
+    wavelength_m: float = 5.0e-7,
+    num_slits: int = 1000,
+    order_m: int = 2,
+) -> dict[str, float]:
+    """Diffraction grating m-th order angle, resolving power m*N, and max order."""
+    d = _finite(grating_pitch_m, "grating_pitch_m", positive=True)
+    lam = _finite(wavelength_m, "wavelength_m", positive=True)
+    n_slits = _positive_int(num_slits, "num_slits")
+    m = _positive_int(order_m, "order_m")
+    sin_theta = (m * lam) / d
+    if sin_theta >= 1.0:
+        raise ValueError("order_m * wavelength_m must be < grating_pitch_m")
+    return {
+        "diffraction_angle_rad": math.asin(sin_theta),
+        "resolving_power": float(m * n_slits),
+        "max_observable_order": float(int(d / lam)),
+    }
+
+
+def diatomic_harmonic_vibrations(
+    *,
+    mass1_amu: float = 1.007825,
+    mass2_amu: float = 34.96885,
+    spring_k_n_per_m: float = 516.0,
+) -> dict[str, float]:
+    """Diatomic reduced mass, fundamental vibrational frequency, and zero-point energy."""
+    m1 = _finite(mass1_amu, "mass1_amu", positive=True)
+    m2 = _finite(mass2_amu, "mass2_amu", positive=True)
+    k = _finite(spring_k_n_per_m, "spring_k_n_per_m", positive=True)
+    amu_kg = 1.66053906660e-27
+    mu_kg = ((m1 * m2) / (m1 + m2)) * amu_kg
+    omega = math.sqrt(k / mu_kg)
+    freq_hz = omega / (2.0 * math.pi)
+    zpe_j = 0.5 * H_PLANCK * freq_hz
+    return {
+        "reduced_mass_kg": mu_kg,
+        "frequency_hz": freq_hz,
+        "zero_point_energy_ev": zpe_j / E_CHARGE,
+    }
+
+
+def repeated_dosing_pk(
+    *,
+    dose_mg: float = 100.0,
+    ke_per_h: float = 0.2,
+    interval_h: float = 6.0,
+) -> dict[str, float]:
+    """Steady-state IV bolus repeated dosing peak, trough, mean, and accumulation ratio."""
+    dose = _finite(dose_mg, "dose_mg", nonnegative=True)
+    ke = _finite(ke_per_h, "ke_per_h", positive=True)
+    tau = _finite(interval_h, "interval_h", positive=True)
+    decay = math.exp(-ke * tau)
+    r_acc = 1.0 / (1.0 - decay)
+    c_max_ss = dose * r_acc
+    c_min_ss = c_max_ss * decay
+    c_avg_ss = dose / (ke * tau)
+    return {
+        "accumulation_ratio": r_acc,
+        "steady_peak_mg": c_max_ss,
+        "steady_trough_mg": c_min_ss,
+        "steady_mean_mg": c_avg_ss,
+    }
+
+
+def wright_fisher_heterozygosity(
+    generations: float = 50.0,
+    *,
+    effective_pop_ne: float = 100.0,
+    h0: float = 0.5,
+) -> dict[str, float]:
+    """Wright-Fisher expected heterozygosity decay Ht and inbreeding coefficient Ft."""
+    t = _finite(generations, "generations", nonnegative=True)
+    ne = _finite(effective_pop_ne, "effective_pop_ne", positive=True)
+    h_init = _finite(h0, "h0", positive=True)
+    if h_init > 1.0:
+        raise ValueError("h0 must be <= 1.0")
+    if 2.0 * ne <= 1.0:
+        raise ValueError("effective_pop_ne must be > 0.5")
+    h_t = h_init * ((1.0 - 1.0 / (2.0 * ne)) ** t)
+    return {
+        "expected_heterozygosity": h_t,
+        "inbreeding_coeff": 1.0 - h_t / h_init,
+    }
+
+
+def roche_limit_tidal(
+    *,
+    primary_radius_m: float = 5.8232e7,
+    primary_density_kg_m3: float = 687.0,
+    satellite_density_kg_m3: float = 1200.0,
+) -> dict[str, float]:
+    """Rigid and fluid Roche tidal disruption limits for a satellite."""
+    r_p = _finite(primary_radius_m, "primary_radius_m", positive=True)
+    rho_p = _finite(primary_density_kg_m3, "primary_density_kg_m3", positive=True)
+    rho_s = _finite(satellite_density_kg_m3, "satellite_density_kg_m3", positive=True)
+    ratio_cbrt = (rho_p / rho_s) ** (1.0 / 3.0)
+    return {
+        "rigid_roche_limit_m": 1.26 * r_p * ratio_cbrt,
+        "fluid_roche_limit_m": 2.44 * r_p * ratio_cbrt,
+    }
+
+
 EXAM_REFERENCE_CATALOG = {
     "atwood_machine": atwood_machine,
     "conical_pendulum": conical_pendulum,
@@ -987,6 +1112,12 @@ EXAM_REFERENCE_CATALOG = {
     "generalized_enzyme_inhibition": generalized_enzyme_inhibition,
     "morphogen_gradient_french_flag": morphogen_gradient_french_flag,
     "crustal_geotherm_radiogenic": crustal_geotherm_radiogenic,
+    "couette_viscous_flow": couette_viscous_flow,
+    "diffraction_grating_orders": diffraction_grating_orders,
+    "diatomic_harmonic_vibrations": diatomic_harmonic_vibrations,
+    "repeated_dosing_pk": repeated_dosing_pk,
+    "wright_fisher_heterozygosity": wright_fisher_heterozygosity,
+    "roche_limit_tidal": roche_limit_tidal,
 }
 
 
