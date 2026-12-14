@@ -1579,6 +1579,163 @@ def omori_seismic_epicenter(
     }
 
 
+def acoustic_pipe_resonance(
+    *,
+    pipe_length_m: float = 0.85,
+    pipe_radius_m: float = 0.02,
+    wave_speed_mps: float = 340.0,
+    harmonic_k: int = 1,
+    closed_one_end: bool = True,
+) -> dict[str, float]:
+    """Standing acoustic wave resonance frequency and wavelength with open-end correction."""
+    length_m = _finite(pipe_length_m, "pipe_length_m", positive=True)
+    radius_m = _finite(pipe_radius_m, "pipe_radius_m", nonnegative=True)
+    c_sound = _finite(wave_speed_mps, "wave_speed_mps", positive=True)
+    k = _positive_int(harmonic_k, "harmonic_k")
+    n_open = 1.0 if closed_one_end else 2.0
+    l_eff = length_m + n_open * 0.6 * radius_m
+    if closed_one_end:
+        mode_n = float(2 * k - 1)
+        wavelength_m = (4.0 * l_eff) / mode_n
+    else:
+        mode_n = float(k)
+        wavelength_m = (2.0 * l_eff) / mode_n
+    return {
+        "effective_length_m": l_eff,
+        "wavelength_m": wavelength_m,
+        "frequency_hz": c_sound / wavelength_m,
+    }
+
+
+def em_skin_depth(
+    *,
+    frequency_hz: float = 1.0e6,
+    conductivity_s_m: float = 5.96e7,
+    relative_permeability: float = 1.0,
+) -> dict[str, float]:
+    """Electromagnetic skin depth, surface resistance, and phase velocity in a conductor."""
+    freq = _finite(frequency_hz, "frequency_hz", positive=True)
+    sigma = _finite(conductivity_s_m, "conductivity_s_m", positive=True)
+    mu_r = _finite(relative_permeability, "relative_permeability", positive=True)
+    mu = mu_r * 4.0e-7 * math.pi
+    omega = 2.0 * math.pi * freq
+    delta = math.sqrt(2.0 / (omega * mu * sigma))
+    return {
+        "skin_depth_m": delta,
+        "surface_resistance_ohm": 1.0 / (sigma * delta),
+        "phase_velocity_mps": omega * delta,
+    }
+
+
+def quantum_barrier_tunneling(
+    *,
+    particle_energy_ev: float = 2.0,
+    barrier_height_ev: float = 5.0,
+    barrier_width_m: float = 5.0e-10,
+    particle_mass_kg: float = M_ELECTRON,
+) -> dict[str, float]:
+    """Exact 1D rectangular potential barrier quantum tunneling transmission and reflection."""
+    e_ev = _finite(particle_energy_ev, "particle_energy_ev", positive=True)
+    v0_ev = _finite(barrier_height_ev, "barrier_height_ev", positive=True)
+    if e_ev >= v0_ev:
+        raise ValueError("particle_energy_ev must be < barrier_height_ev for tunneling")
+    width_m = _finite(barrier_width_m, "barrier_width_m", positive=True)
+    mass_kg = _finite(particle_mass_kg, "particle_mass_kg", positive=True)
+    hbar = H_PLANCK / (2.0 * math.pi)
+    kappa = math.sqrt(2.0 * mass_kg * (v0_ev - e_ev) * E_CHARGE) / hbar
+    sinh_ka = math.sinh(kappa * width_m)
+    denom = 1.0 + ((v0_ev * v0_ev) / (4.0 * e_ev * (v0_ev - e_ev))) * sinh_ka * sinh_ka
+    trans = 1.0 / denom
+    return {
+        "kappa_per_m": kappa,
+        "transmission_prob": trans,
+        "reflection_prob": 1.0 - trans,
+    }
+
+
+def colligative_solution_properties(
+    *,
+    molality_mol_kg: float = 0.5,
+    vant_hoff_i: float = 2.0,
+    kf_k_kg_mol: float = 1.86,
+    kb_k_kg_mol: float = 0.512,
+    solvent_molar_mass_kg_mol: float = 0.01801528,
+    pure_vapor_pressure_pa: float = 3169.0,
+    temperature_k: float = 298.15,
+) -> dict[str, float]:
+    """Colligative freezing-point depression, boiling-point elevation, Raoult vapor pressure, and osmotic pressure."""
+    m = _finite(molality_mol_kg, "molality_mol_kg", nonnegative=True)
+    i_vh = _finite(vant_hoff_i, "vant_hoff_i", positive=True)
+    kf = _finite(kf_k_kg_mol, "kf_k_kg_mol", nonnegative=True)
+    kb = _finite(kb_k_kg_mol, "kb_k_kg_mol", nonnegative=True)
+    m_solv = _finite(solvent_molar_mass_kg_mol, "solvent_molar_mass_kg_mol", positive=True)
+    p0 = _finite(pure_vapor_pressure_pa, "pure_vapor_pressure_pa", positive=True)
+    temp = _finite(temperature_k, "temperature_k", positive=True)
+    n_solv = 1.0 / m_solv
+    n_solute = i_vh * m
+    x_solv = n_solv / (n_solv + n_solute)
+    return {
+        "freezing_depression_k": i_vh * kf * m,
+        "boiling_elevation_k": i_vh * kb * m,
+        "vapor_pressure_pa": x_solv * p0,
+        "osmotic_pressure_pa": i_vh * m * R_GAS * temp * 1000.0,
+    }
+
+
+def cytokine_receptor_kinetics(
+    *,
+    ligand_nm: float = 10.0,
+    k_on_per_nm_s: float = 1.0e-3,
+    k_off_per_s: float = 0.01,
+    k_int_per_s: float = 0.002,
+    receptor_synthesis_nm_s: float = 0.01,
+    receptor_deg_per_s: float = 0.001,
+) -> dict[str, float]:
+    """Steady-state cytokine-receptor binding, internalization, and apparent Kd."""
+    lig = _finite(ligand_nm, "ligand_nm", nonnegative=True)
+    kon = _finite(k_on_per_nm_s, "k_on_per_nm_s", positive=True)
+    koff = _finite(k_off_per_s, "k_off_per_s", nonnegative=True)
+    kint = _finite(k_int_per_s, "k_int_per_s", nonnegative=True)
+    ksyn = _finite(receptor_synthesis_nm_s, "receptor_synthesis_nm_s", nonnegative=True)
+    kdeg = _finite(receptor_deg_per_s, "receptor_deg_per_s", positive=True)
+    if koff + kint <= 0.0:
+        raise ValueError("k_off_per_s + k_int_per_s must be > 0")
+    kd_app = (koff + kint) / kon
+    r_free = ksyn / (kdeg + (kon * kint * lig) / (koff + kint))
+    rl_ss = (kon * lig * r_free) / (koff + kint)
+    total_r = r_free + rl_ss
+    occ = rl_ss / total_r if total_r > 0.0 else 0.0
+    return {
+        "kd_apparent_nm": kd_app,
+        "free_receptor_nm": r_free,
+        "bound_complex_nm": rl_ss,
+        "fractional_occupancy": occ,
+    }
+
+
+def allee_population_threshold(
+    *,
+    growth_rate_per_yr: float = 0.4,
+    carrying_capacity_k: float = 1000.0,
+    allee_threshold_a: float = 150.0,
+    n0: float = 200.0,
+) -> dict[str, float]:
+    """Strong Allee-effect population growth rate, persistence indicator, and peak-growth density."""
+    r = _finite(growth_rate_per_yr, "growth_rate_per_yr", positive=True)
+    k_cap = _finite(carrying_capacity_k, "carrying_capacity_k", positive=True)
+    a_thr = _finite(allee_threshold_a, "allee_threshold_a", positive=True)
+    if a_thr >= k_cap:
+        raise ValueError("allee_threshold_a must be < carrying_capacity_k")
+    pop0 = _finite(n0, "n0", nonnegative=True)
+    dn_dt = r * pop0 * (1.0 - pop0 / k_cap) * (pop0 / a_thr - 1.0)
+    peak_n = (k_cap + a_thr + math.sqrt(k_cap * k_cap - k_cap * a_thr + a_thr * a_thr)) / 3.0
+    return {
+        "initial_rate_per_yr": dn_dt,
+        "is_persistent": 1.0 if pop0 > a_thr else 0.0,
+        "peak_growth_pop": peak_n,
+    }
+
+
 EXAM_REFERENCE_CATALOG = {
     "atwood_machine": atwood_machine,
     "conical_pendulum": conical_pendulum,
@@ -1648,6 +1805,12 @@ EXAM_REFERENCE_CATALOG = {
     "butler_volmer_kinetics": butler_volmer_kinetics,
     "central_dogma_expression": central_dogma_expression,
     "omori_seismic_epicenter": omori_seismic_epicenter,
+    "acoustic_pipe_resonance": acoustic_pipe_resonance,
+    "em_skin_depth": em_skin_depth,
+    "quantum_barrier_tunneling": quantum_barrier_tunneling,
+    "colligative_solution_properties": colligative_solution_properties,
+    "cytokine_receptor_kinetics": cytokine_receptor_kinetics,
+    "allee_population_threshold": allee_population_threshold,
 }
 
 
