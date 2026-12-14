@@ -131,18 +131,30 @@ class UnifiedCIProducerTests(unittest.TestCase):
         self.assertIn("ironlib/phylo_xml.py", job)
         self.assertNotIn("ontolib/typed_graph.py", job)
 
-    def test_native_junit_is_preserved_before_independent_stdlib_gate(self):
+    def test_native_junit_is_preserved_beside_independent_stdlib_gate(self):
+        # 🧵 pytest and the stdlib suite share one native parallel group (independent writers, one runner);
+        # the group joins both, then the receipts are uploaded whatever either member concluded.
         job = fleet.workflow_job(ROOT, "test", "ci.yml")
-        producer = job.index("name: Record native pytest outcomes and JUnit")
-        receipt = job.index("name: Preserve raw JUnit")
-        self.assertLess(producer, receipt)
-        self.assertIn("id: native-pytest", job[producer:receipt])
-        self.assertLess(receipt, job.index("name: Run unit tests without site-packages"))
-        self.assertLess(receipt, job.index("name: Exercise runtime behavior without site-packages"))
-        guard = "!cancelled() && (steps.native-pytest.outcome == 'success' || steps.native-pytest.outcome == 'failure')"
-        self.assertIn("if: ${{ " + guard + " && matrix.os == 'ubuntu-latest' }}", job)
-        self.assertIn("if: ${{ " + guard + " && matrix.os != 'ubuntu-latest' }}", job)
-        self.assertNotIn("continue-on-error: true", job)
+        self.assertEqual(job.count("      - parallel:\n"), 1)
+        group = job.index("      - parallel:\n")
+        receipt = job.index("\n      - name: Preserve raw JUnit\n")
+        observations = job.index("\n      - name: Preserve native observations\n")
+        self.assertLess(group, observations)
+        self.assertLess(observations, receipt)
+        members = job[group:observations]
+        self.assertIn("          - name: Record native pytest outcomes and JUnit\n            env:\n", members)
+        self.assertIn("          - name: Run unit tests without site-packages\n"
+                      "            if: matrix.os == 'ubuntu-latest'\n", members)
+        self.assertIn("          - name: Exercise runtime behavior without site-packages\n"
+                      "            if: matrix.os != 'ubuntu-latest'\n", members)
+        self.assertEqual(members.count("          - name: "), 3)
+        self.assertIn('--log "${RUNNER_TEMP}/unittest.log"', members)
+        self.assertNotIn("reports/", members.split("- name: Run unit tests without site-packages")[1])
+        for name in ("Preserve native observations", "Preserve raw JUnit"):
+            self.assertIn(f"      - name: {name}\n        if: always()\n", job)
+        self.assertNotIn("steps.native-pytest", job)
+        self.assertNotIn("continue-on-error", job)
+        self.assertNotIn("background:", job)
 
     def test_matrix_reports_match_collector_exactly(self):
         job = fleet.workflow_job(ROOT, "test", "ci.yml")
