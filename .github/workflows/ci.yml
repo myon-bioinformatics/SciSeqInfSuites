@@ -186,7 +186,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: myon-bioinformatics/FluidFullSpeedSimulation
-          ref: 1f65b3f57df3aed40ef109cd3a9a1568a691021b # FFSS #150; oblique Fabry-Perot sweep (verify merge before integration)
+          ref: c42109ed170d1556c2f627b337cdafa6c4f9cf59 # merged FFSS #150; oblique Fabry-Perot sweep
           path: .test-deps/exam/FluidFullSpeedSimulation
           persist-credentials: false
           sparse-checkout-cone-mode: false
