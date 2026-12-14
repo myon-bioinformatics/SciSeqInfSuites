@@ -15,7 +15,9 @@ import unittest
 from pathlib import Path
 
 from ssislib import load_vendored
-from ssislib.exam_science_catalog import fabry_perot_etalon
+from ssislib.exam_science_catalog import (ac_rlc_resonance, acoustic_pipe_resonance,
+                                          diffraction_grating_orders, fabry_perot_etalon,
+                                          planck_blackbody_radiation)
 from ssislib.waveform_compare import compare_waveforms
 
 _cli = load_vendored("ssis_cli_args", "vendor/cli_args.py")
@@ -443,15 +445,21 @@ class ExamScienceCrossRepo(unittest.TestCase):
                                        0.5 * reference["first_impact_speed_mps"] ** 2)
 
 
-    def test_fabry_perot_sampled_fwhm_and_fsr(self):
-        # The generalized module uses native absolute fluidlib imports. Run the
-        # existing dispatcher in its staged checkout, not through a new alias.
+    def generalized(self, system_id, **payload):
+        # The generalized module has native absolute imports. Reuse the actual
+        # staged FFSS dispatcher and the existing bounded CLI provider.
         code = (
             "import json, sys; "
             "from fluidlib.generalized_exam_suite import simulate_exam_system; "
-            "print(json.dumps(simulate_exam_system('fabry_perot_phase_sweep', "
-            "**json.loads(sys.argv[1])), allow_nan=False))"
+            "print(json.dumps(simulate_exam_system(sys.argv[1], "
+            "**json.loads(sys.argv[2])), allow_nan=False))"
         )
+        run = _cli.run_command(
+            _cli.Command([sys.executable, "-E", "-S", "-B", "-c", code, system_id, json.dumps(payload)]),
+            cwd=self.root, check=True, timeout=30, max_output_bytes=2_000_000)
+        return json.loads(run.stdout)
+
+    def test_fabry_perot_sampled_fwhm_and_fsr(self):
         boundary = 1.0 / (3.0 + 2.0 * math.sqrt(2.0))
         for angle in (0.0, 60.0):
             wavelength, index = 5e-7, 1.5
@@ -466,10 +474,7 @@ class ExamScienceCrossRepo(unittest.TestCase):
                     with self.subTest(angle=angle, reflectivity=reflectivity, steps=steps):
                         payload = dict(options, d0_m=3.5 * period, duration_s=2 * period,
                                        steps=steps, sample_count=steps + 1)
-                        run = _cli.run_command(
-                            _cli.Command([sys.executable, "-E", "-S", "-B", "-c", code, json.dumps(payload)]),
-                            cwd=self.root, check=True, timeout=30, max_output_bytes=2_000_000)
-                        result = json.loads(run.stdout)
+                        result = self.generalized("fabry_perot_phase_sweep", **payload)
                         rows = result["samples"]
                         self.assertEqual(len(rows), steps + 1)
                         spacing = [row["cavity_spacing_m"] for row in rows]
@@ -528,6 +533,125 @@ class ExamScienceCrossRepo(unittest.TestCase):
                             self.assertLess(abs(measured_finesse / ref["finesse_exact"] - 1), 0.18)
                             if reflectivity == 0.2:
                                 self.assertGreater(abs(measured_finesse - ref["finesse_approx"]), 0.3)
+
+
+    def test_planck_spectrum_pointwise_units_peak_and_band(self):
+        # FFSS observes spectral exitance, SSIS spectral radiance. The
+        # Lambertian hemispherical conversion is pi, not equality of units.
+        for temperature in (3000.0, 5778.0):
+            ref = planck_blackbody_radiation(temperature_k=temperature)
+            errors = []
+            for steps in (256, 1024, 4096):
+                with self.subTest(temperature=temperature, steps=steps):
+                    span, start = 9.9e-6, 1e-7
+                    run = self.generalized("planck_spectrum_sweep", temperature_k=temperature,
+                                           wavelength_min_m=start, duration_s=span,
+                                           steps=steps, sample_count=steps + 1)
+                    rows = run["samples"]
+                    self.assertEqual(len(rows), steps + 1)
+                    wavelengths = [r["wavelength_m"] for r in rows]
+                    observed = [r["spectral_exitance_w_m3"] for r in rows]
+                    expected = [math.pi * planck_blackbody_radiation(
+                        temperature_k=temperature, wavelength_m=w)["spectral_radiance_w_m3_sr"]
+                                for w in wavelengths]
+                    peak = max(observed)
+                    self.assertGreater(peak, 0)
+                    for i, w in enumerate(wavelengths):
+                        self.assertAlmostEqual((w - start) / span, i / steps, places=12)
+                    peak_i = observed.index(peak)
+                    self.assertGreater(peak_i, 0)
+                    self.assertLess(peak_i, steps)
+                    self.assertLessEqual(wavelengths[peak_i - 1], ref["wien_peak_wavelength_m"])
+                    self.assertGreaterEqual(wavelengths[peak_i + 1], ref["wien_peak_wavelength_m"])
+                    check({"series_error": series_error([v / peak for v in expected],
+                                                         [v / peak for v in observed]),
+                           "fraction": run["relative_band_fraction"],
+                           "sb_error": abs(run["stefan_boltzmann_w_m2"] / ref["total_exitance_w_m2"] - 1)},
+                          {"spectrum": ("series_error", "<=", 1e-12),
+                           "positive": ("fraction", ">", 0),
+                           "finite_band": ("fraction", "<", 1),
+                           "bolometric": ("sb_error", "<=", 1e-12)})
+                    independent_integral = math.fsum((a + b) / 2 * (w1 - w0)
+                        for a, b, w0, w1 in zip(observed, observed[1:], wavelengths, wavelengths[1:]))
+                    self.assertAlmostEqual(run["integrated_exitance_w_m2"] / independent_integral, 1.0, places=12)
+                    errors.append(run["integrated_exitance_w_m2"])
+            self.assertLess(abs(errors[1] - errors[2]), abs(errors[0] - errors[2]))
+
+    def test_grating_nongrazing_orders_and_neighboring_minima(self):
+        pitch, wavelength = 2e-6, 5e-7
+        for order in (1, 2, 3):
+            for slits in (8, 16):
+                with self.subTest(order=order, slits=slits):
+                    ref = diffraction_grating_orders(grating_pitch_m=pitch, wavelength_m=wavelength,
+                                                     num_slits=slits, order_m=order)
+                    self.assertEqual(ref["max_observable_order"], 3.0)
+                    self.assertEqual(ref["resolving_power"], order * slits)
+                    peak = ref["diffraction_angle_rad"]
+                    lower, upper = (math.asin((order + sign / slits) * wavelength / pitch)
+                                    for sign in (-1, 1))
+                    for angle, expected in ((lower, 0.), (peak, 1.), (upper, 0.)):
+                        run = self.generalized("diffraction_grating_sweep", duration_s=angle,
+                                               grating_pitch_m=pitch, wavelength_m=wavelength,
+                                               num_slits=slits, steps=128, sample_count=129)
+                        self.assertEqual(len(run["samples"]), 129)
+                        self.assertAlmostEqual(run["samples"][-1]["angle_rad"], angle, places=12)
+                        self.assertAlmostEqual(run["samples"][-1]["intensity"], expected, places=12)
+                    # The finite-slit central lobe shrinks with N in sin(theta).
+                    self.assertAlmostEqual((math.sin(upper) - math.sin(lower)) * pitch / wavelength,
+                                           2 / slits, places=12)
+        with self.assertRaises(ValueError):
+            diffraction_grating_orders(grating_pitch_m=pitch, wavelength_m=wavelength, order_m=4)
+
+    def test_acoustic_modes_effective_length_and_end_conditions(self):
+        for closed in (False, True):
+            for harmonic in (1, 2, 3):
+                for radius in (0., 0.02):
+                    with self.subTest(closed=closed, harmonic=harmonic, radius=radius):
+                        ref = acoustic_pipe_resonance(closed_one_end=closed, harmonic_k=harmonic,
+                                                      pipe_radius_m=radius)
+                        length, wavelength = ref["effective_length_m"], ref["wavelength_m"]
+                        # FFSS sweeps its supplied length; supply the SSIS
+                        # effective length explicitly, not the physical tube.
+                        run = self.generalized("acoustic_pipe_mode_sweep", duration_s=length,
+                                               closed_one_end=closed, harmonic_k=harmonic,
+                                               steps=240, sample_count=241)
+                        rows = run["samples"]
+                        self.assertEqual(len(rows), 241)
+                        self.assertAlmostEqual(rows[-1]["position_m"], length, places=12)
+                        observed = [r["displacement_envelope"] for r in rows]
+                        expected = [abs(math.sin(2 * math.pi * r["position_m"] / wavelength))
+                                    for r in rows]
+                        check({"error": series_error(expected, observed),
+                               "frequency": abs(ref["frequency_hz"] * wavelength / 340. - 1)},
+                              {"envelope": ("error", "<=", 1e-12),
+                               "frequency": ("frequency", "<=", 1e-12)})
+                        self.assertAlmostEqual(observed[0], 0., places=12)
+                        self.assertAlmostEqual(observed[-1], 1. if closed else 0., places=12)
+
+    def test_rlc_steady_state_half_power_and_bandwidth(self):
+        ref = ac_rlc_resonance()
+        center = ref["resonance_omega_rad_s"]
+        self.assertAlmostEqual(ref["half_power_upper_rad_s"] - ref["half_power_lower_rad_s"],
+                               ref["half_power_bandwidth_rad_s"], places=10)
+        observed = []
+        for omega in (ref["half_power_lower_rad_s"], center, ref["half_power_upper_rad_s"]):
+            target = ac_rlc_resonance(drive_omega_rad_s=omega, v_rms_v=100 / math.sqrt(2))
+            for points_per_cycle in (64, 128):
+                with self.subTest(omega=omega, points_per_cycle=points_per_cycle):
+                    cycles = 32
+                    steps = cycles * points_per_cycle
+                    run = self.generalized("ac_rlc_resonance", drive_omega_rad_s=omega,
+                                           duration_s=cycles * 2 * math.pi / omega,
+                                           steps=steps, sample_count=steps + 1, v_peak_v=100.)
+                    rows = run["samples"]
+                    self.assertEqual(len(rows), steps + 1)
+                    # One complete late cycle, omit the duplicated endpoint.
+                    rms = math.sqrt(math.fsum(r["current_a"]**2 for r in rows[-points_per_cycle-1:-1])
+                                    / points_per_cycle)
+                    self.assertLess(abs(rms / target["current_rms_a"] - 1), 2e-4)
+            observed.append(rms)
+        for edge in (observed[0], observed[2]):
+            self.assertAlmostEqual((edge / observed[1])**2, 0.5, delta=2e-4)
 
     def test_domain_and_sampling_boundaries(self):
         # Each of the 19 models has at least one common invalid physical input.
