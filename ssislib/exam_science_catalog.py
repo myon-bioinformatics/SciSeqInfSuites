@@ -2049,6 +2049,147 @@ def water_wave_dispersion(
     }
 
 
+def viscoelastic_maxwell_relaxation(
+    time_s: float = 2.0,
+    *,
+    modulus_pa: float = 1.0e6,
+    viscosity_pa_s: float = 2.0e6,
+    initial_strain: float = 0.01,
+) -> dict[str, float]:
+    """Maxwell viscoelastic stress relaxation, elastic energy, and viscous dissipation."""
+    t = _finite(time_s, "time_s", nonnegative=True)
+    e_mod = _finite(modulus_pa, "modulus_pa", positive=True)
+    eta = _finite(viscosity_pa_s, "viscosity_pa_s", positive=True)
+    eps0 = _finite(initial_strain, "initial_strain", nonnegative=True)
+    tau = eta / e_mod
+    sigma0 = e_mod * eps0
+    sigma_t = sigma0 * math.exp(-t / tau)
+    u_total = 0.5 * e_mod * eps0 * eps0
+    u_elastic = 0.5 * (sigma_t * sigma_t) / e_mod
+    return {
+        "relaxation_time_s": tau,
+        "stress_pa": sigma_t,
+        "elastic_energy_j_m3": u_elastic,
+        "dissipated_energy_j_m3": u_total - u_elastic,
+    }
+
+
+def dielectric_capacitor_energy(
+    *,
+    plate_length_m: float = 0.1,
+    plate_width_m: float = 0.1,
+    plate_gap_m: float = 0.002,
+    dielectric_kappa: float = 4.0,
+    insertion_x_m: float = 0.05,
+    voltage_v: float = 100.0,
+) -> dict[str, float]:
+    """Parallel-plate capacitor with partial dielectric insertion at constant voltage."""
+    l_p = _finite(plate_length_m, "plate_length_m", positive=True)
+    w_p = _finite(plate_width_m, "plate_width_m", positive=True)
+    d_p = _finite(plate_gap_m, "plate_gap_m", positive=True)
+    kappa = _finite(dielectric_kappa, "dielectric_kappa", positive=True)
+    if kappa < 1.0:
+        raise ValueError("dielectric_kappa must be >= 1.0")
+    x = _finite(insertion_x_m, "insertion_x_m", nonnegative=True)
+    if x > l_p:
+        raise ValueError("insertion_x_m must be <= plate_length_m")
+    v0 = _finite(voltage_v, "voltage_v", nonnegative=True)
+    eps0 = 8.8541878128e-12
+    c_x = ((eps0 * w_p) / d_p) * (l_p + (kappa - 1.0) * x)
+    u_x = 0.5 * c_x * v0 * v0
+    f_pull = 0.5 * ((eps0 * w_p) / d_p) * (kappa - 1.0) * v0 * v0
+    return {
+        "capacitance_f": c_x,
+        "stored_energy_j": u_x,
+        "pull_force_n": f_pull,
+    }
+
+
+def beer_lambert_photochemistry(
+    *,
+    molar_absorptivity_l_mol_cm: float = 1500.0,
+    conc_mol_l: float = 0.001,
+    path_length_cm: float = 1.0,
+    incident_flux_w_m2: float = 100.0,
+) -> dict[str, float]:
+    """Beer-Lambert optical absorbance, transmittance, and absorbed irradiance."""
+    eps = _finite(molar_absorptivity_l_mol_cm, "molar_absorptivity_l_mol_cm", nonnegative=True)
+    conc = _finite(conc_mol_l, "conc_mol_l", nonnegative=True)
+    path = _finite(path_length_cm, "path_length_cm", nonnegative=True)
+    i0 = _finite(incident_flux_w_m2, "incident_flux_w_m2", nonnegative=True)
+    absorbance = eps * conc * path
+    transmittance = 10.0 ** (-absorbance)
+    return {
+        "absorbance": absorbance,
+        "transmittance": transmittance,
+        "absorbed_flux_w_m2": i0 * (1.0 - transmittance),
+    }
+
+
+def bergman_glucose_insulin(
+    *,
+    basal_glucose_mg_dl: float = 90.0,
+    glucose_effectiveness_per_min: float = 0.02,
+    p2_per_min: float = 0.025,
+    p3_per_min2_mu_ml: float = 1.3e-5,
+    insulin_excess_mu_ml: float = 30.0,
+) -> dict[str, float]:
+    """Bergman minimal model insulin sensitivity Si and steady-state plasma glucose."""
+    g_b = _finite(basal_glucose_mg_dl, "basal_glucose_mg_dl", positive=True)
+    s_g = _finite(glucose_effectiveness_per_min, "glucose_effectiveness_per_min", positive=True)
+    p2 = _finite(p2_per_min, "p2_per_min", positive=True)
+    p3 = _finite(p3_per_min2_mu_ml, "p3_per_min2_mu_ml", nonnegative=True)
+    i_ex = _finite(insulin_excess_mu_ml, "insulin_excess_mu_ml", nonnegative=True)
+    s_i = p3 / p2
+    x_ss = s_i * i_ex
+    g_ss = (s_g * g_b) / (s_g + x_ss)
+    return {
+        "insulin_sensitivity_si": s_i,
+        "remote_insulin_action_per_min": x_ss,
+        "steady_glucose_mg_dl": g_ss,
+    }
+
+
+def seir_epidemic_threshold(
+    *,
+    beta_per_day: float = 0.5,
+    sigma_per_day: float = 0.2,
+    gamma_per_day: float = 0.1,
+) -> dict[str, float]:
+    """SEIR epidemic basic reproduction number R0, herd immunity threshold, and initial growth rate."""
+    beta = _finite(beta_per_day, "beta_per_day", nonnegative=True)
+    sigma = _finite(sigma_per_day, "sigma_per_day", positive=True)
+    gamma = _finite(gamma_per_day, "gamma_per_day", positive=True)
+    r0 = beta / gamma
+    herd = max(0.0, 1.0 - 1.0 / r0) if r0 > 0.0 else 0.0
+    disc = (sigma - gamma) ** 2 + 4.0 * beta * sigma
+    lambda_plus = 0.5 * (-(sigma + gamma) + math.sqrt(disc))
+    return {
+        "r0": r0,
+        "herd_immunity_threshold": herd,
+        "initial_growth_rate_per_day": lambda_plus,
+    }
+
+
+def eddington_luminosity_limit(
+    *,
+    stellar_mass_kg: float = 1.98847e30,
+    luminosity_w: float = 3.828e26,
+    opacity_m2_kg: float = 0.0398,
+) -> dict[str, float]:
+    """Eddington radiative luminosity limit and Eddington ratio for an accreting star."""
+    mass = _finite(stellar_mass_kg, "stellar_mass_kg", positive=True)
+    lum = _finite(luminosity_w, "luminosity_w", nonnegative=True)
+    kappa = _finite(opacity_m2_kg, "opacity_m2_kg", positive=True)
+    l_edd = (4.0 * math.pi * G_GRAV * mass * C_LIGHT) / kappa
+    gamma_edd = lum / l_edd
+    return {
+        "eddington_luminosity_w": l_edd,
+        "eddington_ratio": gamma_edd,
+        "effective_gravity_factor": 1.0 - gamma_edd,
+    }
+
+
 EXAM_REFERENCE_CATALOG = {
     "atwood_machine": atwood_machine,
     "conical_pendulum": conical_pendulum,
@@ -2136,6 +2277,12 @@ EXAM_REFERENCE_CATALOG = {
     "luria_delbruck_poisson": luria_delbruck_poisson,
     "windkessel_arterial_pressure": windkessel_arterial_pressure,
     "water_wave_dispersion": water_wave_dispersion,
+    "viscoelastic_maxwell_relaxation": viscoelastic_maxwell_relaxation,
+    "dielectric_capacitor_energy": dielectric_capacitor_energy,
+    "beer_lambert_photochemistry": beer_lambert_photochemistry,
+    "bergman_glucose_insulin": bergman_glucose_insulin,
+    "seir_epidemic_threshold": seir_epidemic_threshold,
+    "eddington_luminosity_limit": eddington_luminosity_limit,
 }
 
 

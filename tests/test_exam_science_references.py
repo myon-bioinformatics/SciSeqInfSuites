@@ -794,7 +794,7 @@ class TestExamScienceReferences(unittest.TestCase):
         )
 
     def test_generalized_exam_reference_catalog(self) -> None:
-        self.assertEqual(len(EXAM_REFERENCE_CATALOG), 86)
+        self.assertEqual(len(EXAM_REFERENCE_CATALOG), 92)
         for sys_id in EXAM_REFERENCE_CATALOG:
             with self.subTest(system_id=sys_id):
                 out = solve_exam_reference(sys_id)
@@ -1011,6 +1011,25 @@ class TestExamScienceReferences(unittest.TestCase):
         self.assertAlmostEqual(float(wind["mean_arterial_pressure_mmhg"]), 85.0, places=9)
         wave = solve_exam_reference("water_wave_dispersion")
         self.assertGreater(float(wave["phase_velocity_mps"]), float(wave["group_velocity_mps"]))
+        visc = solve_exam_reference("viscoelastic_maxwell_relaxation")
+        self.assertAlmostEqual(float(visc["elastic_energy_j_m3"]) + float(visc["dissipated_energy_j_m3"]), 50.0, places=9)
+        self.assertLess(float(visc["stress_pa"]), 1.0e4)
+        diel = solve_exam_reference("dielectric_capacitor_energy")
+        self.assertGreater(float(diel["pull_force_n"]), 0.0)
+        self.assertGreater(float(diel["stored_energy_j"]), 0.0)
+        beer = solve_exam_reference("beer_lambert_photochemistry")
+        self.assertAlmostEqual(float(beer["absorbance"]), 1.5, places=9)
+        self.assertAlmostEqual(float(beer["transmittance"]) + float(beer["absorbed_flux_w_m2"]) / 100.0, 1.0, places=12)
+        berg = solve_exam_reference("bergman_glucose_insulin")
+        self.assertLess(float(berg["steady_glucose_mg_dl"]), 90.0)
+        self.assertGreater(float(berg["insulin_sensitivity_si"]), 0.0)
+        seir = solve_exam_reference("seir_epidemic_threshold")
+        self.assertAlmostEqual(float(seir["r0"]), 5.0, places=9)
+        self.assertAlmostEqual(float(seir["herd_immunity_threshold"]), 0.8, places=9)
+        self.assertGreater(float(seir["initial_growth_rate_per_day"]), 0.0)
+        edd = solve_exam_reference("eddington_luminosity_limit")
+        self.assertGreater(float(edd["eddington_luminosity_w"]), 1.0e30)
+        self.assertLess(float(edd["eddington_ratio"]), 1.0e-4)
         with self.assertRaises(ValueError):
             solve_exam_reference("unknown_system")
         with self.assertRaises(ValueError):
@@ -1053,6 +1072,8 @@ class TestExamScienceReferences(unittest.TestCase):
             solve_exam_reference("foucault_coriolis_precession", latitude_deg=95.0)
         with self.assertRaises(ValueError):
             solve_exam_reference("luria_delbruck_poisson", n_final_cells=100.0, n0_cells=1000.0)
+        with self.assertRaises(ValueError):
+            solve_exam_reference("dielectric_capacitor_energy", insertion_x_m=0.2)
 
 
 if __name__ == "__main__":
