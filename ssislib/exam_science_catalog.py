@@ -1067,6 +1067,169 @@ def roche_limit_tidal(
     }
 
 
+def radioactive_decay_chain(
+    time_s: float = 100.0,
+    *,
+    parent_n0: float = 1000.0,
+    lambda1_per_s: float = 0.02,
+    lambda2_per_s: float = 0.01,
+) -> dict[str, float]:
+    """Bateman two-step radioactive decay chain (parent -> daughter -> stable)."""
+    t = _finite(time_s, "time_s", nonnegative=True)
+    n0 = _finite(parent_n0, "parent_n0", nonnegative=True)
+    l1 = _finite(lambda1_per_s, "lambda1_per_s", positive=True)
+    l2 = _finite(lambda2_per_s, "lambda2_per_s", positive=True)
+    n1 = n0 * math.exp(-l1 * t)
+    if abs(l1 - l2) <= 1e-12 * max(l1, l2):
+        n2 = n0 * l1 * t * math.exp(-l1 * t)
+        t_peak = 1.0 / l1
+    else:
+        n2 = n0 * (l1 / (l2 - l1)) * (math.exp(-l1 * t) - math.exp(-l2 * t))
+        t_peak = math.log(l2 / l1) / (l2 - l1)
+    n3 = n0 - n1 - n2
+    return {
+        "parent_n": n1,
+        "daughter_n": n2,
+        "stable_n": n3,
+        "total_n": n1 + n2 + n3,
+        "daughter_peak_time_s": t_peak,
+    }
+
+
+def bragg_xray_diffraction(
+    *,
+    plane_spacing_m: float = 2.82e-10,
+    wavelength_m: float = 1.54e-10,
+    order_n: int = 1,
+) -> dict[str, float]:
+    """Bragg X-ray diffraction angle, max order, and Duane-Hunt minimum tube voltage."""
+    d = _finite(plane_spacing_m, "plane_spacing_m", positive=True)
+    lam = _finite(wavelength_m, "wavelength_m", positive=True)
+    n = _positive_int(order_n, "order_n")
+    sin_theta = (n * lam) / (2.0 * d)
+    if sin_theta > 1.0:
+        raise ValueError("order_n * wavelength_m must be <= 2 * plane_spacing_m")
+    min_tube_voltage_v = (H_PLANCK * C_LIGHT) / (E_CHARGE * lam)
+    return {
+        "bragg_angle_rad": math.asin(sin_theta),
+        "max_order": float(int((2.0 * d) / lam)),
+        "min_tube_voltage_v": min_tube_voltage_v,
+    }
+
+
+def donnan_membrane_equilibrium(
+    *,
+    macromolecule_charge_z: float = -10.0,
+    macromolecule_conc_m: float = 0.005,
+    salt_conc_side2_m: float = 0.1,
+    temperature_k: float = 310.0,
+) -> dict[str, float]:
+    """Gibbs-Donnan membrane equilibrium, Nernst potential, and colloid osmotic excess."""
+    z = _finite(macromolecule_charge_z, "macromolecule_charge_z")
+    p = _finite(macromolecule_conc_m, "macromolecule_conc_m", nonnegative=True)
+    c2 = _finite(salt_conc_side2_m, "salt_conc_side2_m", positive=True)
+    temp = _finite(temperature_k, "temperature_k", positive=True)
+    zp = z * p
+    na1 = 0.5 * (-zp + math.sqrt(zp * zp + 4.0 * c2 * c2))
+    cl1 = na1 + zp
+    r_donnan = na1 / c2
+    faraday = 96485.33212
+    membrane_potential_v = -(R_GAS * temp / faraday) * math.log(r_donnan)
+    osmotic_excess_pa = (na1 + cl1 + p - 2.0 * c2) * R_GAS * temp * 1000.0
+    return {
+        "na_side1_m": na1,
+        "cl_side1_m": cl1,
+        "donnan_ratio": r_donnan,
+        "membrane_potential_v": membrane_potential_v,
+        "osmotic_excess_pa": osmotic_excess_pa,
+    }
+
+
+def lotka_volterra_competition(
+    *,
+    r1: float = 0.5,
+    k1: float = 100.0,
+    alpha12: float = 0.6,
+    r2: float = 0.4,
+    k2: float = 120.0,
+    alpha21: float = 0.5,
+) -> dict[str, float]:
+    """Two-species Lotka-Volterra competition interior equilibrium and coexistence margins."""
+    _finite(r1, "r1", positive=True)
+    k1_v = _finite(k1, "k1", positive=True)
+    a12 = _finite(alpha12, "alpha12", positive=True)
+    _finite(r2, "r2", positive=True)
+    k2_v = _finite(k2, "k2", positive=True)
+    a21 = _finite(alpha21, "alpha21", positive=True)
+    denom = 1.0 - a12 * a21
+    if abs(denom) <= 1e-12:
+        n1_star = 0.0
+        n2_star = 0.0
+    else:
+        n1_star = (k1_v - a12 * k2_v) / denom
+        n2_star = (k2_v - a21 * k1_v) / denom
+    coexist = 1.0 if (denom > 0.0 and n1_star > 0.0 and n2_star > 0.0) else 0.0
+    return {
+        "eq_n1": n1_star,
+        "eq_n2": n2_star,
+        "coexistence_feasible": coexist,
+        "isocline_margin_1": k1_v / a12 - k2_v,
+        "isocline_margin_2": k2_v / a21 - k1_v,
+    }
+
+
+def jukes_cantor_evolution(
+    time_myr: float = 20.0,
+    *,
+    rate_per_myr: float = 0.01,
+) -> dict[str, float]:
+    """Jukes-Cantor nucleotide substitution probability and corrected genetic distance."""
+    t = _finite(time_myr, "time_myr", nonnegative=True)
+    mu = _finite(rate_per_myr, "rate_per_myr", positive=True)
+    p_diff = 0.75 * (1.0 - math.exp(-(4.0 / 3.0) * mu * t))
+    p_same = 1.0 - p_diff
+    jc_dist = -0.75 * math.log(1.0 - (4.0 / 3.0) * p_diff)
+    return {
+        "p_diff": p_diff,
+        "p_same": p_same,
+        "jukes_cantor_distance": jc_dist,
+    }
+
+
+def magnetic_rail_braking(
+    time_s: float = 2.0,
+    *,
+    mass_kg: float = 0.2,
+    length_m: float = 0.5,
+    resistance_ohm: float = 0.4,
+    magnetic_field_t: float = 0.8,
+    incline_deg: float = 30.0,
+    gravity_mps2: float = 9.80665,
+) -> dict[str, float]:
+    """Eddy-current magnetic braking on inclined frictionless conducting rails."""
+    t = _finite(time_s, "time_s", nonnegative=True)
+    m = _finite(mass_kg, "mass_kg", positive=True)
+    l_m = _finite(length_m, "length_m", positive=True)
+    r_ohm = _finite(resistance_ohm, "resistance_ohm", positive=True)
+    b = _finite(magnetic_field_t, "magnetic_field_t", positive=True)
+    ang = _finite(incline_deg, "incline_deg", positive=True)
+    if ang > 90.0:
+        raise ValueError("incline_deg must be <= 90")
+    g = _finite(gravity_mps2, "gravity_mps2", positive=True)
+    theta = math.radians(ang)
+    tau_s = (m * r_ohm) / (b * b * l_m * l_m)
+    v_term = (m * g * math.sin(theta) * r_ohm) / (b * b * l_m * l_m)
+    v_t = v_term * (1.0 - math.exp(-t / tau_s))
+    current = (b * l_m * v_t) / r_ohm
+    return {
+        "terminal_speed_mps": v_term,
+        "tau_s": tau_s,
+        "speed_mps": v_t,
+        "induced_current_a": current,
+        "joule_power_w": current * current * r_ohm,
+    }
+
+
 EXAM_REFERENCE_CATALOG = {
     "atwood_machine": atwood_machine,
     "conical_pendulum": conical_pendulum,
@@ -1118,6 +1281,12 @@ EXAM_REFERENCE_CATALOG = {
     "repeated_dosing_pk": repeated_dosing_pk,
     "wright_fisher_heterozygosity": wright_fisher_heterozygosity,
     "roche_limit_tidal": roche_limit_tidal,
+    "radioactive_decay_chain": radioactive_decay_chain,
+    "bragg_xray_diffraction": bragg_xray_diffraction,
+    "donnan_membrane_equilibrium": donnan_membrane_equilibrium,
+    "lotka_volterra_competition": lotka_volterra_competition,
+    "jukes_cantor_evolution": jukes_cantor_evolution,
+    "magnetic_rail_braking": magnetic_rail_braking,
 }
 
 

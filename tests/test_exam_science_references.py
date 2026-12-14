@@ -794,7 +794,7 @@ class TestExamScienceReferences(unittest.TestCase):
         )
 
     def test_generalized_exam_reference_catalog(self) -> None:
-        self.assertEqual(len(EXAM_REFERENCE_CATALOG), 50)
+        self.assertEqual(len(EXAM_REFERENCE_CATALOG), 56)
         for sys_id in EXAM_REFERENCE_CATALOG:
             with self.subTest(system_id=sys_id):
                 out = solve_exam_reference(sys_id)
@@ -897,6 +897,28 @@ class TestExamScienceReferences(unittest.TestCase):
         )
         roche = solve_exam_reference("roche_limit_tidal")
         self.assertGreater(float(roche["fluid_roche_limit_m"]), float(roche["rigid_roche_limit_m"]))
+        decay = solve_exam_reference("radioactive_decay_chain")
+        self.assertAlmostEqual(float(decay["total_n"]), 1000.0, places=9)
+        self.assertGreater(float(decay["daughter_peak_time_s"]), 0.0)
+        decay_eq = solve_exam_reference("radioactive_decay_chain", lambda1_per_s=0.02, lambda2_per_s=0.02)
+        self.assertAlmostEqual(float(decay_eq["total_n"]), 1000.0, places=9)
+        bragg = solve_exam_reference("bragg_xray_diffraction")
+        self.assertGreater(float(bragg["bragg_angle_rad"]), 0.0)
+        self.assertGreater(float(bragg["min_tube_voltage_v"]), 1000.0)
+        donnan = solve_exam_reference("donnan_membrane_equilibrium")
+        self.assertGreater(float(donnan["donnan_ratio"]), 1.0)
+        self.assertLess(float(donnan["membrane_potential_v"]), 0.0)
+        self.assertGreater(float(donnan["osmotic_excess_pa"]), 0.0)
+        lv = solve_exam_reference("lotka_volterra_competition")
+        self.assertEqual(float(lv["coexistence_feasible"]), 1.0)
+        self.assertGreater(float(lv["eq_n1"]), 0.0)
+        self.assertGreater(float(lv["eq_n2"]), 0.0)
+        jc = solve_exam_reference("jukes_cantor_evolution")
+        self.assertAlmostEqual(float(jc["p_same"]) + float(jc["p_diff"]), 1.0, places=12)
+        self.assertAlmostEqual(float(jc["jukes_cantor_distance"]), 0.2, places=12)
+        rail = solve_exam_reference("magnetic_rail_braking")
+        self.assertGreater(float(rail["terminal_speed_mps"]), float(rail["speed_mps"]))
+        self.assertGreater(float(rail["joule_power_w"]), 0.0)
         with self.assertRaises(ValueError):
             solve_exam_reference("unknown_system")
         with self.assertRaises(ValueError):
@@ -915,6 +937,10 @@ class TestExamScienceReferences(unittest.TestCase):
             solve_exam_reference("diffraction_grating_orders", order_m=5)
         with self.assertRaises(ValueError):
             solve_exam_reference("wright_fisher_heterozygosity", h0=1.2)
+        with self.assertRaises(ValueError):
+            solve_exam_reference("bragg_xray_diffraction", order_n=5)
+        with self.assertRaises(ValueError):
+            solve_exam_reference("magnetic_rail_braking", incline_deg=95.0)
 
 
 if __name__ == "__main__":
