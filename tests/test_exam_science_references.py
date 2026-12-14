@@ -794,7 +794,7 @@ class TestExamScienceReferences(unittest.TestCase):
         )
 
     def test_generalized_exam_reference_catalog(self) -> None:
-        self.assertEqual(len(EXAM_REFERENCE_CATALOG), 38)
+        self.assertEqual(len(EXAM_REFERENCE_CATALOG), 44)
         for sys_id in EXAM_REFERENCE_CATALOG:
             with self.subTest(system_id=sys_id):
                 out = solve_exam_reference(sys_id)
@@ -859,6 +859,23 @@ class TestExamScienceReferences(unittest.TestCase):
             float(solve_exam_reference("ekman_spiral_transport")["ekman_mass_transport_kg_m_s"]),
             0.0,
         )
+        self.assertAlmostEqual(
+            float(solve_exam_reference("planck_blackbody_radiation")["wien_peak_wavelength_m"]),
+            2.897771955e-3 / 5778.0,
+            places=12,
+        )
+        self.assertGreater(
+            float(solve_exam_reference("torricelli_tank_drain")["drain_time_s"]),
+            0.0,
+        )
+        self.assertGreater(
+            float(solve_exam_reference("morphogen_gradient_french_flag")["decay_length_um"]),
+            0.0,
+        )
+        self.assertGreater(
+            float(solve_exam_reference("crustal_geotherm_radiogenic")["temperature_k"]),
+            288.0,
+        )
         with self.assertRaises(ValueError):
             solve_exam_reference("unknown_system")
         with self.assertRaises(ValueError):
@@ -871,6 +888,8 @@ class TestExamScienceReferences(unittest.TestCase):
             solve_exam_reference("two_layer_greenhouse", emissivity=1.5)
         with self.assertRaises(ValueError):
             solve_exam_reference("ekman_spiral_transport", latitude_deg=0.0)
+        with self.assertRaises(ValueError):
+            solve_exam_reference("torricelli_tank_drain", orifice_area_m2=2.0, tank_area_m2=1.0)
 
 
 if __name__ == "__main__":

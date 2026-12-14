@@ -800,6 +800,148 @@ def ekman_spiral_transport(
     }
 
 
+def planck_blackbody_radiation(
+    *,
+    temperature_k: float = 5778.0,
+    wavelength_m: float = 5.0e-7,
+) -> dict[str, float]:
+    """Wien's peak wavelength, Stefan-Boltzmann exitance, and Planck spectral radiance."""
+    temp = _finite(temperature_k, "temperature_k", positive=True)
+    lam = _finite(wavelength_m, "wavelength_m", positive=True)
+    k_b = 1.380649e-23
+    sigma = 5.670374419e-8
+    wien_b = 2.897771955e-3
+    exponent = (H_PLANCK * C_LIGHT) / (lam * k_b * temp)
+    if exponent > 700.0:
+        b_lam = 0.0
+    else:
+        b_lam = (2.0 * H_PLANCK * C_LIGHT * C_LIGHT) / ((lam**5) * math.expm1(exponent))
+    return {
+        "wien_peak_wavelength_m": wien_b / temp,
+        "total_exitance_w_m2": sigma * (temp**4),
+        "spectral_radiance_w_m3_sr": b_lam,
+    }
+
+
+def torricelli_tank_drain(
+    *,
+    tank_area_m2: float = 1.0,
+    orifice_area_m2: float = 0.01,
+    initial_height_m: float = 2.0,
+    gravity_mps2: float = 9.80665,
+) -> dict[str, float]:
+    """Torricelli efflux speed and complete tank drain time."""
+    a_tank = _finite(tank_area_m2, "tank_area_m2", positive=True)
+    a_orif = _finite(orifice_area_m2, "orifice_area_m2", positive=True)
+    if a_orif > a_tank:
+        raise ValueError("orifice_area_m2 must be <= tank_area_m2")
+    h0 = _finite(initial_height_m, "initial_height_m", nonnegative=True)
+    g = _finite(gravity_mps2, "gravity_mps2", positive=True)
+    v_efflux = math.sqrt(2.0 * g * h0)
+    t_drain = (a_tank / a_orif) * math.sqrt((2.0 * h0) / g) if h0 > 0.0 else 0.0
+    return {
+        "initial_efflux_speed_mps": v_efflux,
+        "drain_time_s": t_drain,
+    }
+
+
+def gas_dissociation_kp(
+    *,
+    total_pressure_atm: float = 1.0,
+    kp_atm: float = 0.141,
+) -> dict[str, float]:
+    """Equilibrium dissociation degree alpha and partial pressures for A2(g) <-> 2 A(g)."""
+    p_tot = _finite(total_pressure_atm, "total_pressure_atm", positive=True)
+    kp = _finite(kp_atm, "kp_atm", nonnegative=True)
+    alpha = math.sqrt(kp / (kp + 4.0 * p_tot)) if kp > 0.0 else 0.0
+    p_a2 = ((1.0 - alpha) / (1.0 + alpha)) * p_tot
+    p_a = ((2.0 * alpha) / (1.0 + alpha)) * p_tot
+    return {
+        "dissociation_degree": alpha,
+        "p_reactant_atm": p_a2,
+        "p_product_atm": p_a,
+    }
+
+
+def generalized_enzyme_inhibition(
+    *,
+    substrate_mm: float = 5.0,
+    inhibitor_mm: float = 2.0,
+    vmax_mm_s: float = 10.0,
+    km_mm: float = 2.0,
+    ki_competitive_mm: float = 2.0,
+    ki_uncompetitive_mm: float = 4.0,
+) -> dict[str, float]:
+    """Mixed (competitive + uncompetitive) Michaelis-Menten apparent parameters and rate."""
+    s = _finite(substrate_mm, "substrate_mm", nonnegative=True)
+    inh = _finite(inhibitor_mm, "inhibitor_mm", nonnegative=True)
+    vmax = _finite(vmax_mm_s, "vmax_mm_s", positive=True)
+    km = _finite(km_mm, "km_mm", positive=True)
+    ki = _finite(ki_competitive_mm, "ki_competitive_mm", positive=True)
+    kip = _finite(ki_uncompetitive_mm, "ki_uncompetitive_mm", positive=True)
+
+    alpha = 1.0 + inh / ki
+    alpha_p = 1.0 + inh / kip
+    vmax_app = vmax / alpha_p
+    km_app = km * (alpha / alpha_p)
+    rate = (vmax * s) / (alpha * km + alpha_p * s) if s > 0.0 else 0.0
+    return {
+        "apparent_vmax_mm_s": vmax_app,
+        "apparent_km_mm": km_app,
+        "initial_rate_mm_s": rate,
+    }
+
+
+def morphogen_gradient_french_flag(
+    position_um: float = 50.0,
+    *,
+    c0_nm: float = 100.0,
+    diffusion_um2_s: float = 25.0,
+    decay_rate_per_s: float = 0.01,
+    threshold_nm: float = 20.0,
+) -> dict[str, float]:
+    """Steady-state reaction-diffusion morphogen gradient c(x) and French-flag boundary."""
+    x = _finite(position_um, "position_um", nonnegative=True)
+    c0 = _finite(c0_nm, "c0_nm", positive=True)
+    diff = _finite(diffusion_um2_s, "diffusion_um2_s", positive=True)
+    k_dec = _finite(decay_rate_per_s, "decay_rate_per_s", positive=True)
+    c_th = _finite(threshold_nm, "threshold_nm", positive=True)
+    if c_th > c0:
+        raise ValueError("threshold_nm must be <= c0_nm")
+
+    lam = math.sqrt(diff / k_dec)
+    conc = c0 * math.exp(-x / lam)
+    x_th = lam * math.log(c0 / c_th)
+    return {
+        "decay_length_um": lam,
+        "concentration_nm": conc,
+        "threshold_position_um": x_th,
+    }
+
+
+def crustal_geotherm_radiogenic(
+    depth_m: float = 20000.0,
+    *,
+    surface_temp_k: float = 288.0,
+    surface_heat_flow_w_m2: float = 0.065,
+    radiogenic_heat_w_m3: float = 1.5e-6,
+    conductivity_w_m_k: float = 2.5,
+) -> dict[str, float]:
+    """Steady-state 1D radiogenic crustal geotherm T(z) and heat flux q(z)."""
+    z = _finite(depth_m, "depth_m", nonnegative=True)
+    t0 = _finite(surface_temp_k, "surface_temp_k", positive=True)
+    q0 = _finite(surface_heat_flow_w_m2, "surface_heat_flow_w_m2", nonnegative=True)
+    h_rad = _finite(radiogenic_heat_w_m3, "radiogenic_heat_w_m3", nonnegative=True)
+    k_th = _finite(conductivity_w_m_k, "conductivity_w_m_k", positive=True)
+
+    temp_z = t0 + (q0 / k_th) * z - (h_rad / (2.0 * k_th)) * z * z
+    flux_z = q0 - h_rad * z
+    return {
+        "temperature_k": temp_z,
+        "heat_flux_w_m2": flux_z,
+    }
+
+
 EXAM_REFERENCE_CATALOG = {
     "atwood_machine": atwood_machine,
     "conical_pendulum": conical_pendulum,
@@ -839,6 +981,12 @@ EXAM_REFERENCE_CATALOG = {
     "neural_cable_attenuation": neural_cable_attenuation,
     "saturable_pk_michaelis": saturable_pk_michaelis,
     "ekman_spiral_transport": ekman_spiral_transport,
+    "planck_blackbody_radiation": planck_blackbody_radiation,
+    "torricelli_tank_drain": torricelli_tank_drain,
+    "gas_dissociation_kp": gas_dissociation_kp,
+    "generalized_enzyme_inhibition": generalized_enzyme_inhibition,
+    "morphogen_gradient_french_flag": morphogen_gradient_french_flag,
+    "crustal_geotherm_radiogenic": crustal_geotherm_radiogenic,
 }
 
 
