@@ -1775,8 +1775,14 @@ def fabry_perot_etalon(
     wavelength_m: float = 5.0e-7,
     incidence_deg: float = 0.0,
 ) -> dict[str, float]:
-    """Fabry-Perot interferometer Airy transmission, finesse, and free spectral range."""
-    refl = _finite(reflectivity, "reflectivity", positive=True)
+    """Lossless symmetric Fabry-Perot etalon at a fixed internal cavity angle.
+
+    Distinguish the high-reflectivity approximation from absolute half-peak
+    FWHM (not half the peak-to-valley contrast). Exact width/finesse keys are
+    absent when half maximum is unreachable. The threshold itself has FWHM=FSR.
+    Frequency widths assume fixed, nondispersive index and internal angle.
+    """
+    refl = _finite(reflectivity, "reflectivity", nonnegative=True)
     if refl >= 1.0:
         raise ValueError("reflectivity must be < 1.0")
     d = _finite(cavity_spacing_m, "cavity_spacing_m", positive=True)
@@ -1787,16 +1793,25 @@ def fabry_perot_etalon(
         raise ValueError("incidence_deg must be < 90.0")
     cos_th = math.cos(math.radians(ang))
     f_coef = (4.0 * refl) / ((1.0 - refl) ** 2)
-    finesse = (math.pi * math.sqrt(refl)) / (1.0 - refl)
+    finesse_approx = (math.pi * math.sqrt(refl)) / (1.0 - refl)
     delta = (4.0 * math.pi * n_idx * d * cos_th) / lam
     trans = 1.0 / (1.0 + f_coef * (math.sin(0.5 * delta) ** 2))
     fsr_hz = C_LIGHT / (2.0 * n_idx * d * cos_th)
-    return {
-        "finesse": finesse,
+    # Stable form of 3 - 2*sqrt(2), avoiding cancellation at the boundary.
+    half_maximum_defined = refl >= 1.0 / (3.0 + 2.0 * math.sqrt(2.0))
+    result = {
+        "finesse_approx": finesse_approx,
         "transmission": trans,
         "reflectance": 1.0 - trans,
         "free_spectral_range_hz": fsr_hz,
+        "half_maximum_defined": float(half_maximum_defined),
     }
+    if half_maximum_defined:
+        half_arg = min(1.0, (1.0 - refl) / (2.0 * math.sqrt(refl)))
+        finesse_exact = math.pi / (2.0 * math.asin(half_arg))
+        result["finesse_exact"] = finesse_exact
+        result["fwhm_hz"] = fsr_hz / finesse_exact
+    return result
 
 
 def vant_hoff_equilibrium(
