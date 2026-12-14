@@ -1430,6 +1430,155 @@ def hydrostatic_barometric_atmosphere(
     }
 
 
+def brewster_fresnel_optics(
+    *,
+    n1: float = 1.0,
+    n2: float = 1.5,
+    incidence_deg: float = 56.309932474020215,
+) -> dict[str, float]:
+    """Brewster angle and Fresnel s/p-polarized power reflectance at a dielectric interface."""
+    n1_v = _finite(n1, "n1", positive=True)
+    n2_v = _finite(n2, "n2", positive=True)
+    ang_deg = _finite(incidence_deg, "incidence_deg", nonnegative=True)
+    if ang_deg >= 90.0:
+        raise ValueError("incidence_deg must be < 90")
+    theta_i = math.radians(ang_deg)
+    sin_t = (n1_v / n2_v) * math.sin(theta_i)
+    if sin_t >= 1.0:
+        raise ValueError("total internal reflection exceeded")
+    theta_t = math.asin(sin_t)
+    cos_i = math.cos(theta_i)
+    cos_t = math.cos(theta_t)
+    rs = ((n1_v * cos_i - n2_v * cos_t) / (n1_v * cos_i + n2_v * cos_t)) ** 2
+    rp = ((n1_v * cos_t - n2_v * cos_i) / (n1_v * cos_t + n2_v * cos_i)) ** 2
+    return {
+        "brewster_angle_rad": math.atan(n2_v / n1_v),
+        "transmitted_angle_rad": theta_t,
+        "reflectance_s": rs,
+        "reflectance_p": rp,
+        "transmittance_p": 1.0 - rp,
+    }
+
+
+def bernoulli_venturi_flow(
+    *,
+    diameter1_m: float = 0.1,
+    diameter2_m: float = 0.05,
+    velocity1_mps: float = 1.5,
+    fluid_density_kg_m3: float = 1000.0,
+) -> dict[str, float]:
+    """Steady incompressible Venturi constriction velocity, flow rate, and pressure drop."""
+    d1 = _finite(diameter1_m, "diameter1_m", positive=True)
+    d2 = _finite(diameter2_m, "diameter2_m", positive=True)
+    v1 = _finite(velocity1_mps, "velocity1_mps", nonnegative=True)
+    rho = _finite(fluid_density_kg_m3, "fluid_density_kg_m3", positive=True)
+    a1 = math.pi * (0.5 * d1) ** 2
+    a2 = math.pi * (0.5 * d2) ** 2
+    v2 = v1 * (a1 / a2)
+    dp = 0.5 * rho * (v2 * v2 - v1 * v1)
+    return {
+        "velocity2_mps": v2,
+        "volume_flow_m3_s": a1 * v1,
+        "dynamic_pressure_drop_pa": dp,
+    }
+
+
+def relativistic_muon_decay(
+    *,
+    altitude_m: float = 10000.0,
+    beta: float = 0.995,
+    proper_lifetime_s: float = 2.19698e-6,
+) -> dict[str, float]:
+    """Relativistic time dilation and atmospheric muon survival fraction vs classical limit."""
+    alt = _finite(altitude_m, "altitude_m", nonnegative=True)
+    b = _finite(beta, "beta", positive=True)
+    if b >= 1.0:
+        raise ValueError("beta must be < 1.0")
+    tau0 = _finite(proper_lifetime_s, "proper_lifetime_s", positive=True)
+    gamma = 1.0 / math.sqrt(1.0 - b * b)
+    dilated_tau = gamma * tau0
+    t_travel = alt / (b * C_LIGHT)
+    return {
+        "lorentz_gamma": gamma,
+        "dilated_lifetime_s": dilated_tau,
+        "survival_fraction_rel": math.exp(-t_travel / dilated_tau),
+        "survival_fraction_classical": math.exp(-t_travel / tau0),
+    }
+
+
+def butler_volmer_kinetics(
+    *,
+    exchange_current_a_m2: float = 1.0,
+    alpha_transfer: float = 0.5,
+    n_electrons: int = 1,
+    overpotential_v: float = 0.1,
+    temperature_k: float = 298.15,
+) -> dict[str, float]:
+    """Butler-Volmer electrochemical electrode anodic, cathodic, and net current density."""
+    j0 = _finite(exchange_current_a_m2, "exchange_current_a_m2", positive=True)
+    alpha = _finite(alpha_transfer, "alpha_transfer", positive=True)
+    if alpha >= 1.0:
+        raise ValueError("alpha_transfer must be < 1.0")
+    n_e = _positive_int(n_electrons, "n_electrons")
+    eta = _finite(overpotential_v, "overpotential_v")
+    temp = _finite(temperature_k, "temperature_k", positive=True)
+    faraday = 96485.33212
+    f_rt = (n_e * faraday) / (R_GAS * temp)
+    j_anodic = j0 * math.exp(alpha * f_rt * eta)
+    j_cathodic = j0 * math.exp(-(1.0 - alpha) * f_rt * eta)
+    return {
+        "anodic_current_a_m2": j_anodic,
+        "cathodic_current_a_m2": j_cathodic,
+        "net_current_a_m2": j_anodic - j_cathodic,
+    }
+
+
+def central_dogma_expression(
+    *,
+    transcription_rate_per_s: float = 0.05,
+    mrna_decay_per_s: float = 0.002,
+    translation_rate_per_s: float = 0.1,
+    protein_decay_per_s: float = 0.0005,
+) -> dict[str, float]:
+    """Two-stage central dogma steady-state mRNA, protein, translational burst, and Fano factor."""
+    km = _finite(transcription_rate_per_s, "transcription_rate_per_s", nonnegative=True)
+    gm = _finite(mrna_decay_per_s, "mrna_decay_per_s", positive=True)
+    kp = _finite(translation_rate_per_s, "translation_rate_per_s", nonnegative=True)
+    gp = _finite(protein_decay_per_s, "protein_decay_per_s", positive=True)
+    mrna_ss = km / gm
+    protein_ss = (kp * mrna_ss) / gp
+    burst = kp / gm
+    fano = 1.0 + burst / (1.0 + gp / gm)
+    return {
+        "mrna_steady_state": mrna_ss,
+        "protein_steady_state": protein_ss,
+        "translational_burst_size": burst,
+        "protein_fano_factor": fano,
+    }
+
+
+def omori_seismic_epicenter(
+    *,
+    vp_mps: float = 6500.0,
+    vs_mps: float = 3700.0,
+    ps_lag_s: float = 12.0,
+) -> dict[str, float]:
+    """Omori P/S-wave epicenter distance and travel times."""
+    vp = _finite(vp_mps, "vp_mps", positive=True)
+    vs = _finite(vs_mps, "vs_mps", positive=True)
+    if vp <= vs:
+        raise ValueError("vp_mps must be > vs_mps")
+    lag = _finite(ps_lag_s, "ps_lag_s", nonnegative=True)
+    omori_k = (vp * vs) / (vp - vs)
+    dist = omori_k * lag
+    return {
+        "omori_coeff_mps": omori_k,
+        "epicenter_distance_m": dist,
+        "p_travel_time_s": dist / vp,
+        "s_travel_time_s": dist / vs,
+    }
+
+
 EXAM_REFERENCE_CATALOG = {
     "atwood_machine": atwood_machine,
     "conical_pendulum": conical_pendulum,
@@ -1493,6 +1642,12 @@ EXAM_REFERENCE_CATALOG = {
     "chemostat_monod_growth": chemostat_monod_growth,
     "pcr_amplification_kinetics": pcr_amplification_kinetics,
     "hydrostatic_barometric_atmosphere": hydrostatic_barometric_atmosphere,
+    "brewster_fresnel_optics": brewster_fresnel_optics,
+    "bernoulli_venturi_flow": bernoulli_venturi_flow,
+    "relativistic_muon_decay": relativistic_muon_decay,
+    "butler_volmer_kinetics": butler_volmer_kinetics,
+    "central_dogma_expression": central_dogma_expression,
+    "omori_seismic_epicenter": omori_seismic_epicenter,
 }
 
 
