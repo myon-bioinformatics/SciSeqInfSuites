@@ -1,6 +1,7 @@
 """Generalized closed-form reference catalog for University of Tokyo / Kyoto / Imperial Univ. science exams.
 
-The models defined in this module are the grandfathered base catalog. New
+The models defined in this module are the frozen base catalog
+(EXAM_REFERENCE_BASE_CATALOG, 80 models). New
 waves must not append here: each wave adds one
 ``ssislib/exam_science_wave_<slug>.py`` module exposing ``MODELS`` (plus its
 own test file), and the discovery below registers it automatically. Parallel
@@ -2008,6 +2009,12 @@ EXAM_REFERENCE_CATALOG = {
     "fick_cardiac_oxygen_uptake": fick_cardiac_oxygen_uptake,
     "hohmann_orbital_transfer": hohmann_orbital_transfer,
 }
+
+
+# Frozen base catalog snapshot (80 models), taken before wave registration
+# below. New models go in exam_science_wave_*.py modules, never in the
+# dict above, so parallel waves cannot conflict on it.
+EXAM_REFERENCE_BASE_CATALOG = dict(EXAM_REFERENCE_CATALOG)
 
 
 def _register_wave_models() -> None:

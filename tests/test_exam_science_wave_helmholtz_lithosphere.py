@@ -4,6 +4,7 @@ Each wave keeps its exact-count and per-model assertions in its own test
 file so parallel waves never edit the shared catalog test.
 """
 
+import math
 import unittest
 
 from ssislib.exam_science_catalog import EXAM_REFERENCE_CATALOG, solve_exam_reference
@@ -17,6 +18,8 @@ class HelmholtzLithosphereWaveTests(unittest.TestCase):
         for system_id, model in MODELS.items():
             with self.subTest(system_id=system_id):
                 self.assertIs(EXAM_REFERENCE_CATALOG[system_id], model)
+                out = solve_exam_reference(system_id)
+                self.assertTrue(all(math.isfinite(float(v)) for v in out.values()))
 
     def test_wave_models(self) -> None:
         helm = solve_exam_reference("helmholtz_coil_field")
