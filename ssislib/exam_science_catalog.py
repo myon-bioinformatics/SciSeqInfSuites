@@ -1430,6 +1430,312 @@ def hydrostatic_barometric_atmosphere(
     }
 
 
+def brewster_fresnel_optics(
+    *,
+    n1: float = 1.0,
+    n2: float = 1.5,
+    incidence_deg: float = 56.309932474020215,
+) -> dict[str, float]:
+    """Brewster angle and Fresnel s/p-polarized power reflectance at a dielectric interface."""
+    n1_v = _finite(n1, "n1", positive=True)
+    n2_v = _finite(n2, "n2", positive=True)
+    ang_deg = _finite(incidence_deg, "incidence_deg", nonnegative=True)
+    if ang_deg >= 90.0:
+        raise ValueError("incidence_deg must be < 90")
+    theta_i = math.radians(ang_deg)
+    sin_t = (n1_v / n2_v) * math.sin(theta_i)
+    if sin_t >= 1.0:
+        raise ValueError("total internal reflection exceeded")
+    theta_t = math.asin(sin_t)
+    cos_i = math.cos(theta_i)
+    cos_t = math.cos(theta_t)
+    rs = ((n1_v * cos_i - n2_v * cos_t) / (n1_v * cos_i + n2_v * cos_t)) ** 2
+    rp = ((n1_v * cos_t - n2_v * cos_i) / (n1_v * cos_t + n2_v * cos_i)) ** 2
+    return {
+        "brewster_angle_rad": math.atan(n2_v / n1_v),
+        "transmitted_angle_rad": theta_t,
+        "reflectance_s": rs,
+        "reflectance_p": rp,
+        "transmittance_p": 1.0 - rp,
+    }
+
+
+def bernoulli_venturi_flow(
+    *,
+    diameter1_m: float = 0.1,
+    diameter2_m: float = 0.05,
+    velocity1_mps: float = 1.5,
+    fluid_density_kg_m3: float = 1000.0,
+) -> dict[str, float]:
+    """Steady incompressible Venturi constriction velocity, flow rate, and pressure drop."""
+    d1 = _finite(diameter1_m, "diameter1_m", positive=True)
+    d2 = _finite(diameter2_m, "diameter2_m", positive=True)
+    v1 = _finite(velocity1_mps, "velocity1_mps", nonnegative=True)
+    rho = _finite(fluid_density_kg_m3, "fluid_density_kg_m3", positive=True)
+    a1 = math.pi * (0.5 * d1) ** 2
+    a2 = math.pi * (0.5 * d2) ** 2
+    v2 = v1 * (a1 / a2)
+    dp = 0.5 * rho * (v2 * v2 - v1 * v1)
+    return {
+        "velocity2_mps": v2,
+        "volume_flow_m3_s": a1 * v1,
+        "dynamic_pressure_drop_pa": dp,
+    }
+
+
+def relativistic_muon_decay(
+    *,
+    altitude_m: float = 10000.0,
+    beta: float = 0.995,
+    proper_lifetime_s: float = 2.19698e-6,
+) -> dict[str, float]:
+    """Relativistic time dilation and atmospheric muon survival fraction vs classical limit."""
+    alt = _finite(altitude_m, "altitude_m", nonnegative=True)
+    b = _finite(beta, "beta", positive=True)
+    if b >= 1.0:
+        raise ValueError("beta must be < 1.0")
+    tau0 = _finite(proper_lifetime_s, "proper_lifetime_s", positive=True)
+    gamma = 1.0 / math.sqrt(1.0 - b * b)
+    dilated_tau = gamma * tau0
+    t_travel = alt / (b * C_LIGHT)
+    return {
+        "lorentz_gamma": gamma,
+        "dilated_lifetime_s": dilated_tau,
+        "survival_fraction_rel": math.exp(-t_travel / dilated_tau),
+        "survival_fraction_classical": math.exp(-t_travel / tau0),
+    }
+
+
+def butler_volmer_kinetics(
+    *,
+    exchange_current_a_m2: float = 1.0,
+    alpha_transfer: float = 0.5,
+    n_electrons: int = 1,
+    overpotential_v: float = 0.1,
+    temperature_k: float = 298.15,
+) -> dict[str, float]:
+    """Butler-Volmer electrochemical electrode anodic, cathodic, and net current density."""
+    j0 = _finite(exchange_current_a_m2, "exchange_current_a_m2", positive=True)
+    alpha = _finite(alpha_transfer, "alpha_transfer", positive=True)
+    if alpha >= 1.0:
+        raise ValueError("alpha_transfer must be < 1.0")
+    n_e = _positive_int(n_electrons, "n_electrons")
+    eta = _finite(overpotential_v, "overpotential_v")
+    temp = _finite(temperature_k, "temperature_k", positive=True)
+    faraday = 96485.33212
+    f_rt = (n_e * faraday) / (R_GAS * temp)
+    j_anodic = j0 * math.exp(alpha * f_rt * eta)
+    j_cathodic = j0 * math.exp(-(1.0 - alpha) * f_rt * eta)
+    return {
+        "anodic_current_a_m2": j_anodic,
+        "cathodic_current_a_m2": j_cathodic,
+        "net_current_a_m2": j_anodic - j_cathodic,
+    }
+
+
+def central_dogma_expression(
+    *,
+    transcription_rate_per_s: float = 0.05,
+    mrna_decay_per_s: float = 0.002,
+    translation_rate_per_s: float = 0.1,
+    protein_decay_per_s: float = 0.0005,
+) -> dict[str, float]:
+    """Two-stage central dogma steady-state mRNA, protein, translational burst, and Fano factor."""
+    km = _finite(transcription_rate_per_s, "transcription_rate_per_s", nonnegative=True)
+    gm = _finite(mrna_decay_per_s, "mrna_decay_per_s", positive=True)
+    kp = _finite(translation_rate_per_s, "translation_rate_per_s", nonnegative=True)
+    gp = _finite(protein_decay_per_s, "protein_decay_per_s", positive=True)
+    mrna_ss = km / gm
+    protein_ss = (kp * mrna_ss) / gp
+    burst = kp / gm
+    fano = 1.0 + burst / (1.0 + gp / gm)
+    return {
+        "mrna_steady_state": mrna_ss,
+        "protein_steady_state": protein_ss,
+        "translational_burst_size": burst,
+        "protein_fano_factor": fano,
+    }
+
+
+def omori_seismic_epicenter(
+    *,
+    vp_mps: float = 6500.0,
+    vs_mps: float = 3700.0,
+    ps_lag_s: float = 12.0,
+) -> dict[str, float]:
+    """Omori P/S-wave epicenter distance and travel times."""
+    vp = _finite(vp_mps, "vp_mps", positive=True)
+    vs = _finite(vs_mps, "vs_mps", positive=True)
+    if vp <= vs:
+        raise ValueError("vp_mps must be > vs_mps")
+    lag = _finite(ps_lag_s, "ps_lag_s", nonnegative=True)
+    omori_k = (vp * vs) / (vp - vs)
+    dist = omori_k * lag
+    return {
+        "omori_coeff_mps": omori_k,
+        "epicenter_distance_m": dist,
+        "p_travel_time_s": dist / vp,
+        "s_travel_time_s": dist / vs,
+    }
+
+
+def acoustic_pipe_resonance(
+    *,
+    pipe_length_m: float = 0.85,
+    pipe_radius_m: float = 0.02,
+    wave_speed_mps: float = 340.0,
+    harmonic_k: int = 1,
+    closed_one_end: bool = True,
+) -> dict[str, float]:
+    """Standing acoustic wave resonance frequency and wavelength with open-end correction."""
+    length_m = _finite(pipe_length_m, "pipe_length_m", positive=True)
+    radius_m = _finite(pipe_radius_m, "pipe_radius_m", nonnegative=True)
+    c_sound = _finite(wave_speed_mps, "wave_speed_mps", positive=True)
+    k = _positive_int(harmonic_k, "harmonic_k")
+    n_open = 1.0 if closed_one_end else 2.0
+    l_eff = length_m + n_open * 0.6 * radius_m
+    if closed_one_end:
+        mode_n = float(2 * k - 1)
+        wavelength_m = (4.0 * l_eff) / mode_n
+    else:
+        mode_n = float(k)
+        wavelength_m = (2.0 * l_eff) / mode_n
+    return {
+        "effective_length_m": l_eff,
+        "wavelength_m": wavelength_m,
+        "frequency_hz": c_sound / wavelength_m,
+    }
+
+
+def em_skin_depth(
+    *,
+    frequency_hz: float = 1.0e6,
+    conductivity_s_m: float = 5.96e7,
+    relative_permeability: float = 1.0,
+) -> dict[str, float]:
+    """Electromagnetic skin depth, surface resistance, and phase velocity in a conductor."""
+    freq = _finite(frequency_hz, "frequency_hz", positive=True)
+    sigma = _finite(conductivity_s_m, "conductivity_s_m", positive=True)
+    mu_r = _finite(relative_permeability, "relative_permeability", positive=True)
+    mu = mu_r * 4.0e-7 * math.pi
+    omega = 2.0 * math.pi * freq
+    delta = math.sqrt(2.0 / (omega * mu * sigma))
+    return {
+        "skin_depth_m": delta,
+        "surface_resistance_ohm": 1.0 / (sigma * delta),
+        "phase_velocity_mps": omega * delta,
+    }
+
+
+def quantum_barrier_tunneling(
+    *,
+    particle_energy_ev: float = 2.0,
+    barrier_height_ev: float = 5.0,
+    barrier_width_m: float = 5.0e-10,
+    particle_mass_kg: float = M_ELECTRON,
+) -> dict[str, float]:
+    """Exact 1D rectangular potential barrier quantum tunneling transmission and reflection."""
+    e_ev = _finite(particle_energy_ev, "particle_energy_ev", positive=True)
+    v0_ev = _finite(barrier_height_ev, "barrier_height_ev", positive=True)
+    if e_ev >= v0_ev:
+        raise ValueError("particle_energy_ev must be < barrier_height_ev for tunneling")
+    width_m = _finite(barrier_width_m, "barrier_width_m", positive=True)
+    mass_kg = _finite(particle_mass_kg, "particle_mass_kg", positive=True)
+    hbar = H_PLANCK / (2.0 * math.pi)
+    kappa = math.sqrt(2.0 * mass_kg * (v0_ev - e_ev) * E_CHARGE) / hbar
+    sinh_ka = math.sinh(kappa * width_m)
+    denom = 1.0 + ((v0_ev * v0_ev) / (4.0 * e_ev * (v0_ev - e_ev))) * sinh_ka * sinh_ka
+    trans = 1.0 / denom
+    return {
+        "kappa_per_m": kappa,
+        "transmission_prob": trans,
+        "reflection_prob": 1.0 - trans,
+    }
+
+
+def colligative_solution_properties(
+    *,
+    molality_mol_kg: float = 0.5,
+    vant_hoff_i: float = 2.0,
+    kf_k_kg_mol: float = 1.86,
+    kb_k_kg_mol: float = 0.512,
+    solvent_molar_mass_kg_mol: float = 0.01801528,
+    pure_vapor_pressure_pa: float = 3169.0,
+    temperature_k: float = 298.15,
+) -> dict[str, float]:
+    """Colligative freezing-point depression, boiling-point elevation, Raoult vapor pressure, and osmotic pressure."""
+    m = _finite(molality_mol_kg, "molality_mol_kg", nonnegative=True)
+    i_vh = _finite(vant_hoff_i, "vant_hoff_i", positive=True)
+    kf = _finite(kf_k_kg_mol, "kf_k_kg_mol", nonnegative=True)
+    kb = _finite(kb_k_kg_mol, "kb_k_kg_mol", nonnegative=True)
+    m_solv = _finite(solvent_molar_mass_kg_mol, "solvent_molar_mass_kg_mol", positive=True)
+    p0 = _finite(pure_vapor_pressure_pa, "pure_vapor_pressure_pa", positive=True)
+    temp = _finite(temperature_k, "temperature_k", positive=True)
+    n_solv = 1.0 / m_solv
+    n_solute = i_vh * m
+    x_solv = n_solv / (n_solv + n_solute)
+    return {
+        "freezing_depression_k": i_vh * kf * m,
+        "boiling_elevation_k": i_vh * kb * m,
+        "vapor_pressure_pa": x_solv * p0,
+        "osmotic_pressure_pa": i_vh * m * R_GAS * temp * 1000.0,
+    }
+
+
+def cytokine_receptor_kinetics(
+    *,
+    ligand_nm: float = 10.0,
+    k_on_per_nm_s: float = 1.0e-3,
+    k_off_per_s: float = 0.01,
+    k_int_per_s: float = 0.002,
+    receptor_synthesis_nm_s: float = 0.01,
+    receptor_deg_per_s: float = 0.001,
+) -> dict[str, float]:
+    """Steady-state cytokine-receptor binding, internalization, and apparent Kd."""
+    lig = _finite(ligand_nm, "ligand_nm", nonnegative=True)
+    kon = _finite(k_on_per_nm_s, "k_on_per_nm_s", positive=True)
+    koff = _finite(k_off_per_s, "k_off_per_s", nonnegative=True)
+    kint = _finite(k_int_per_s, "k_int_per_s", nonnegative=True)
+    ksyn = _finite(receptor_synthesis_nm_s, "receptor_synthesis_nm_s", nonnegative=True)
+    kdeg = _finite(receptor_deg_per_s, "receptor_deg_per_s", positive=True)
+    if koff + kint <= 0.0:
+        raise ValueError("k_off_per_s + k_int_per_s must be > 0")
+    kd_app = (koff + kint) / kon
+    r_free = ksyn / (kdeg + (kon * kint * lig) / (koff + kint))
+    rl_ss = (kon * lig * r_free) / (koff + kint)
+    total_r = r_free + rl_ss
+    occ = rl_ss / total_r if total_r > 0.0 else 0.0
+    return {
+        "kd_apparent_nm": kd_app,
+        "free_receptor_nm": r_free,
+        "bound_complex_nm": rl_ss,
+        "fractional_occupancy": occ,
+    }
+
+
+def allee_population_threshold(
+    *,
+    growth_rate_per_yr: float = 0.4,
+    carrying_capacity_k: float = 1000.0,
+    allee_threshold_a: float = 150.0,
+    n0: float = 200.0,
+) -> dict[str, float]:
+    """Strong Allee-effect population growth rate, persistence indicator, and peak-growth density."""
+    r = _finite(growth_rate_per_yr, "growth_rate_per_yr", positive=True)
+    k_cap = _finite(carrying_capacity_k, "carrying_capacity_k", positive=True)
+    a_thr = _finite(allee_threshold_a, "allee_threshold_a", positive=True)
+    if a_thr >= k_cap:
+        raise ValueError("allee_threshold_a must be < carrying_capacity_k")
+    pop0 = _finite(n0, "n0", nonnegative=True)
+    dn_dt = r * pop0 * (1.0 - pop0 / k_cap) * (pop0 / a_thr - 1.0)
+    peak_n = (k_cap + a_thr + math.sqrt(k_cap * k_cap - k_cap * a_thr + a_thr * a_thr)) / 3.0
+    return {
+        "initial_rate_per_yr": dn_dt,
+        "is_persistent": 1.0 if pop0 > a_thr else 0.0,
+        "peak_growth_pop": peak_n,
+    }
+
+
 EXAM_REFERENCE_CATALOG = {
     "atwood_machine": atwood_machine,
     "conical_pendulum": conical_pendulum,
@@ -1493,6 +1799,18 @@ EXAM_REFERENCE_CATALOG = {
     "chemostat_monod_growth": chemostat_monod_growth,
     "pcr_amplification_kinetics": pcr_amplification_kinetics,
     "hydrostatic_barometric_atmosphere": hydrostatic_barometric_atmosphere,
+    "brewster_fresnel_optics": brewster_fresnel_optics,
+    "bernoulli_venturi_flow": bernoulli_venturi_flow,
+    "relativistic_muon_decay": relativistic_muon_decay,
+    "butler_volmer_kinetics": butler_volmer_kinetics,
+    "central_dogma_expression": central_dogma_expression,
+    "omori_seismic_epicenter": omori_seismic_epicenter,
+    "acoustic_pipe_resonance": acoustic_pipe_resonance,
+    "em_skin_depth": em_skin_depth,
+    "quantum_barrier_tunneling": quantum_barrier_tunneling,
+    "colligative_solution_properties": colligative_solution_properties,
+    "cytokine_receptor_kinetics": cytokine_receptor_kinetics,
+    "allee_population_threshold": allee_population_threshold,
 }
 
 
