@@ -794,7 +794,7 @@ class TestExamScienceReferences(unittest.TestCase):
         )
 
     def test_generalized_exam_reference_catalog(self) -> None:
-        self.assertEqual(len(EXAM_REFERENCE_CATALOG), 56)
+        self.assertEqual(len(EXAM_REFERENCE_CATALOG), 62)
         for sys_id in EXAM_REFERENCE_CATALOG:
             with self.subTest(system_id=sys_id):
                 out = solve_exam_reference(sys_id)
@@ -919,6 +919,27 @@ class TestExamScienceReferences(unittest.TestCase):
         rail = solve_exam_reference("magnetic_rail_braking")
         self.assertGreater(float(rail["terminal_speed_mps"]), float(rail["speed_mps"]))
         self.assertGreater(float(rail["joule_power_w"]), 0.0)
+        damped = solve_exam_reference("damped_harmonic_oscillator")
+        self.assertLess(float(damped["damping_ratio_zeta"]), 1.0)
+        self.assertLess(float(damped["mechanical_energy_j"]), 0.5 * 16.0 * 0.01)
+        damped_crit = solve_exam_reference("damped_harmonic_oscillator", damping_c_n_s_m=8.0)
+        self.assertAlmostEqual(float(damped_crit["damping_ratio_zeta"]), 1.0, places=12)
+        damped_over = solve_exam_reference("damped_harmonic_oscillator", damping_c_n_s_m=12.0)
+        self.assertGreater(float(damped_over["damping_ratio_zeta"]), 1.0)
+        sb = solve_exam_reference("stefan_boltzmann_cooling")
+        self.assertGreater(float(sb["cooling_time_s"]), 0.0)
+        self.assertGreater(float(sb["initial_power_w"]), float(sb["target_power_w"]))
+        dop = solve_exam_reference("doppler_acoustic_shift")
+        self.assertGreater(float(dop["observed_freq_hz"]), 440.0)
+        chemo = solve_exam_reference("chemostat_monod_growth")
+        self.assertGreater(float(chemo["steady_biomass_g_l"]), 0.0)
+        self.assertGreater(float(chemo["washout_dilution_per_h"]), 0.2)
+        pcr = solve_exam_reference("pcr_amplification_kinetics")
+        self.assertGreater(float(pcr["exponential_copies"]), 1.0e8)
+        self.assertGreater(float(pcr["ct_cycle"]), 0.0)
+        atm = solve_exam_reference("hydrostatic_barometric_atmosphere")
+        self.assertLess(float(atm["pressure_pa"]), 101325.0)
+        self.assertGreater(float(atm["scale_height_m"]), 8000.0)
         with self.assertRaises(ValueError):
             solve_exam_reference("unknown_system")
         with self.assertRaises(ValueError):
@@ -941,6 +962,10 @@ class TestExamScienceReferences(unittest.TestCase):
             solve_exam_reference("bragg_xray_diffraction", order_n=5)
         with self.assertRaises(ValueError):
             solve_exam_reference("magnetic_rail_braking", incline_deg=95.0)
+        with self.assertRaises(ValueError):
+            solve_exam_reference("doppler_acoustic_shift", source_speed_mps=350.0)
+        with self.assertRaises(ValueError):
+            solve_exam_reference("hydrostatic_barometric_atmosphere", altitude_m=50000.0)
 
 
 if __name__ == "__main__":

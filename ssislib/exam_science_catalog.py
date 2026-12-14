@@ -1230,6 +1230,206 @@ def magnetic_rail_braking(
     }
 
 
+def damped_harmonic_oscillator(
+    time_s: float = 2.0,
+    *,
+    mass_kg: float = 1.0,
+    spring_k_n_per_m: float = 16.0,
+    damping_c_n_s_m: float = 0.8,
+    x0_m: float = 0.1,
+    v0_mps: float = 0.0,
+) -> dict[str, float]:
+    """Damped harmonic oscillator across underdamped, critically damped, and overdamped regimes."""
+    t = _finite(time_s, "time_s", nonnegative=True)
+    m = _finite(mass_kg, "mass_kg", positive=True)
+    k = _finite(spring_k_n_per_m, "spring_k_n_per_m", positive=True)
+    c = _finite(damping_c_n_s_m, "damping_c_n_s_m", nonnegative=True)
+    x0 = _finite(x0_m, "x0_m")
+    v0 = _finite(v0_mps, "v0_mps")
+    omega0 = math.sqrt(k / m)
+    gamma = c / (2.0 * m)
+    zeta = gamma / omega0
+    if abs(zeta - 1.0) <= 1e-12:
+        exp_t = math.exp(-gamma * t)
+        b_coef = v0 + gamma * x0
+        x = (x0 + b_coef * t) * exp_t
+        v = (b_coef - gamma * (x0 + b_coef * t)) * exp_t
+    elif zeta < 1.0:
+        omega_d = omega0 * math.sqrt(1.0 - zeta * zeta)
+        exp_t = math.exp(-gamma * t)
+        a_coef = x0
+        b_coef = (v0 + gamma * x0) / omega_d
+        cos_t = math.cos(omega_d * t)
+        sin_t = math.sin(omega_d * t)
+        x = exp_t * (a_coef * cos_t + b_coef * sin_t)
+        v = exp_t * ((b_coef * omega_d - gamma * a_coef) * cos_t - (a_coef * omega_d + gamma * b_coef) * sin_t)
+    else:
+        s_term = omega0 * math.sqrt(zeta * zeta - 1.0)
+        r1 = -gamma + s_term
+        r2 = -gamma - s_term
+        c1 = (v0 - r2 * x0) / (r1 - r2)
+        c2 = x0 - c1
+        e1 = math.exp(r1 * t)
+        e2 = math.exp(r2 * t)
+        x = c1 * e1 + c2 * e2
+        v = c1 * r1 * e1 + c2 * r2 * e2
+    energy = 0.5 * m * v * v + 0.5 * k * x * x
+    return {
+        "position_m": x,
+        "velocity_mps": v,
+        "damping_ratio_zeta": zeta,
+        "mechanical_energy_j": energy,
+    }
+
+
+def stefan_boltzmann_cooling(
+    *,
+    temp_initial_k: float = 1000.0,
+    temp_target_k: float = 500.0,
+    temp_env_k: float = 300.0,
+    heat_capacity_j_k: float = 100.0,
+    area_m2: float = 0.05,
+    emissivity: float = 1.0,
+) -> dict[str, float]:
+    """Exact cooling time for nonlinear T^4 Stefan-Boltzmann radiative heat loss."""
+    t0 = _finite(temp_initial_k, "temp_initial_k", positive=True)
+    t_target = _finite(temp_target_k, "temp_target_k", positive=True)
+    t_env = _finite(temp_env_k, "temp_env_k", nonnegative=True)
+    c_th = _finite(heat_capacity_j_k, "heat_capacity_j_k", positive=True)
+    area = _finite(area_m2, "area_m2", positive=True)
+    eps = _finite(emissivity, "emissivity", positive=True)
+    if eps > 1.0:
+        raise ValueError("emissivity must be <= 1.0")
+    if t0 <= t_target or t_target <= t_env:
+        raise ValueError("must satisfy temp_initial_k > temp_target_k > temp_env_k")
+    sigma = 5.670374419e-8
+    k_rad = eps * sigma * area
+    if t_env == 0.0:
+        cooling_time = (c_th / (3.0 * k_rad)) * ((t_target ** -3) - (t0 ** -3))
+    else:
+        log_term = math.log(((t_target + t_env) * (t0 - t_env)) / ((t_target - t_env) * (t0 + t_env)))
+        atan_term = 2.0 * (math.atan(t0 / t_env) - math.atan(t_target / t_env))
+        cooling_time = (c_th / (4.0 * k_rad * (t_env ** 3))) * (log_term + atan_term)
+    return {
+        "cooling_time_s": cooling_time,
+        "initial_power_w": k_rad * (t0 ** 4 - t_env ** 4),
+        "target_power_w": k_rad * (t_target ** 4 - t_env ** 4),
+    }
+
+
+def doppler_acoustic_shift(
+    *,
+    source_freq_hz: float = 440.0,
+    wave_speed_mps: float = 340.0,
+    source_speed_mps: float = 30.0,
+    observer_speed_mps: float = 20.0,
+) -> dict[str, float]:
+    """Classical acoustic Doppler shift for moving source and observer (positive = approaching)."""
+    f0 = _finite(source_freq_hz, "source_freq_hz", positive=True)
+    c = _finite(wave_speed_mps, "wave_speed_mps", positive=True)
+    vs = _finite(source_speed_mps, "source_speed_mps")
+    vo = _finite(observer_speed_mps, "observer_speed_mps")
+    if vs >= c:
+        raise ValueError("source_speed_mps must be < wave_speed_mps")
+    if vo <= -c:
+        raise ValueError("observer_speed_mps must be > -wave_speed_mps")
+    f_obs = f0 * ((c + vo) / (c - vs))
+    lam_obs = (c - vs) / f0
+    return {
+        "observed_freq_hz": f_obs,
+        "observed_wavelength_m": lam_obs,
+        "beat_freq_hz": abs(f_obs - f0),
+    }
+
+
+def chemostat_monod_growth(
+    *,
+    dilution_rate_per_h: float = 0.2,
+    mu_max_per_h: float = 0.5,
+    ks_g_l: float = 0.1,
+    s_in_g_l: float = 2.0,
+    yield_x_s: float = 0.4,
+) -> dict[str, float]:
+    """Continuous chemostat bioreactor steady state with Monod growth and washout threshold."""
+    d_rate = _finite(dilution_rate_per_h, "dilution_rate_per_h", nonnegative=True)
+    mu_max = _finite(mu_max_per_h, "mu_max_per_h", positive=True)
+    ks = _finite(ks_g_l, "ks_g_l", positive=True)
+    s_in = _finite(s_in_g_l, "s_in_g_l", positive=True)
+    y_xs = _finite(yield_x_s, "yield_x_s", positive=True)
+    d_washout = (mu_max * s_in) / (ks + s_in)
+    if d_rate >= d_washout:
+        s_star = s_in
+        x_star = 0.0
+    else:
+        s_star = (ks * d_rate) / (mu_max - d_rate)
+        x_star = y_xs * (s_in - s_star)
+    return {
+        "steady_biomass_g_l": x_star,
+        "steady_substrate_g_l": s_star,
+        "washout_dilution_per_h": d_washout,
+        "productivity_g_l_h": d_rate * x_star,
+    }
+
+
+def pcr_amplification_kinetics(
+    cycles: int = 25,
+    *,
+    n0_copies: float = 100.0,
+    efficiency: float = 0.95,
+    threshold_copies: float = 1.0e8,
+) -> dict[str, float]:
+    """Exponential-phase PCR amplification copies and quantification cycle (Ct)."""
+    n_cyc = _positive_int(cycles, "cycles")
+    n0 = _finite(n0_copies, "n0_copies", positive=True)
+    eff = _finite(efficiency, "efficiency", positive=True)
+    if eff > 1.0:
+        raise ValueError("efficiency must be <= 1.0")
+    thresh = _finite(threshold_copies, "threshold_copies", positive=True)
+    if thresh < n0:
+        raise ValueError("threshold_copies must be >= n0_copies")
+    copies = n0 * ((1.0 + eff) ** n_cyc)
+    ct = math.log(thresh / n0) / math.log(1.0 + eff)
+    return {
+        "exponential_copies": copies,
+        "ct_cycle": ct,
+        "amplification_factor": copies / n0,
+    }
+
+
+def hydrostatic_barometric_atmosphere(
+    altitude_m: float = 5000.0,
+    *,
+    surface_pressure_pa: float = 101325.0,
+    surface_temp_k: float = 288.15,
+    lapse_rate_k_per_m: float = 0.0065,
+    molar_mass_kg_mol: float = 0.0289644,
+    gravity_mps2: float = 9.80665,
+) -> dict[str, float]:
+    """Hydrostatic polytropic/isothermal barometric atmosphere pressure, density, and scale height."""
+    z = _finite(altitude_m, "altitude_m", nonnegative=True)
+    p0 = _finite(surface_pressure_pa, "surface_pressure_pa", positive=True)
+    t0 = _finite(surface_temp_k, "surface_temp_k", positive=True)
+    gamma = _finite(lapse_rate_k_per_m, "lapse_rate_k_per_m", nonnegative=True)
+    m_air = _finite(molar_mass_kg_mol, "molar_mass_kg_mol", positive=True)
+    g = _finite(gravity_mps2, "gravity_mps2", positive=True)
+    scale_height = (R_GAS * t0) / (m_air * g)
+    temp_z = t0 - gamma * z
+    if temp_z <= 0.0:
+        raise ValueError("altitude_m exceeds polytropic atmosphere top (T <= 0 K)")
+    if gamma == 0.0:
+        p_z = p0 * math.exp(-z / scale_height)
+    else:
+        exponent = (m_air * g) / (R_GAS * gamma)
+        p_z = p0 * ((temp_z / t0) ** exponent)
+    rho_z = (p_z * m_air) / (R_GAS * temp_z)
+    return {
+        "pressure_pa": p_z,
+        "density_kg_m3": rho_z,
+        "temperature_k": temp_z,
+        "scale_height_m": scale_height,
+    }
+
+
 EXAM_REFERENCE_CATALOG = {
     "atwood_machine": atwood_machine,
     "conical_pendulum": conical_pendulum,
@@ -1287,6 +1487,12 @@ EXAM_REFERENCE_CATALOG = {
     "lotka_volterra_competition": lotka_volterra_competition,
     "jukes_cantor_evolution": jukes_cantor_evolution,
     "magnetic_rail_braking": magnetic_rail_braking,
+    "damped_harmonic_oscillator": damped_harmonic_oscillator,
+    "stefan_boltzmann_cooling": stefan_boltzmann_cooling,
+    "doppler_acoustic_shift": doppler_acoustic_shift,
+    "chemostat_monod_growth": chemostat_monod_growth,
+    "pcr_amplification_kinetics": pcr_amplification_kinetics,
+    "hydrostatic_barometric_atmosphere": hydrostatic_barometric_atmosphere,
 }
 
 
