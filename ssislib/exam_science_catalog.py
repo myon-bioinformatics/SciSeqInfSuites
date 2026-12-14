@@ -376,7 +376,11 @@ def ac_rlc_resonance(
     drive_omega_rad_s: float = 1000.0,
     v_rms_v: float = 100.0,
 ) -> dict[str, float]:
-    """Series AC RLC resonance frequency, quality factor Q, impedance Z, and I_rms."""
+    """Series AC RLC resonance, exact half-power bandwidth, Q, impedance and RMS current.
+
+    Half power is relative to resonant current squared at fixed nonzero drive;
+    it is not half current amplitude. Frequencies are angular (rad/s).
+    """
     r = _finite(resistance_ohm, "resistance_ohm", positive=True)
     l_val = _finite(inductance_h, "inductance_h", positive=True)
     c_val = _finite(capacitance_f, "capacitance_f", positive=True)
@@ -385,12 +389,18 @@ def ac_rlc_resonance(
 
     omega0 = 1.0 / math.sqrt(l_val * c_val)
     q_factor = (1.0 / r) * math.sqrt(l_val / c_val)
+    bandwidth = r / l_val
+    upper = math.hypot(omega0, bandwidth / 2) + bandwidth / 2
+    lower = omega0 * (omega0 / upper)
     reactance = omega * l_val - 1.0 / (omega * c_val)
     impedance = math.hypot(r, reactance)
     i_rms = v_rms / impedance
     return {
         "resonance_omega_rad_s": omega0,
         "quality_factor": q_factor,
+        "half_power_lower_rad_s": lower,
+        "half_power_upper_rad_s": upper,
+        "half_power_bandwidth_rad_s": bandwidth,
         "impedance_ohm": impedance,
         "current_rms_a": i_rms,
         "phase_rad": math.atan2(reactance, r),
@@ -969,7 +979,7 @@ def diffraction_grating_orders(
     num_slits: int = 1000,
     order_m: int = 2,
 ) -> dict[str, float]:
-    """Diffraction grating m-th order angle, resolving power m*N, and max order."""
+    """Grating angle, nominal resolving power m*N, and max nongrazing order."""
     d = _finite(grating_pitch_m, "grating_pitch_m", positive=True)
     lam = _finite(wavelength_m, "wavelength_m", positive=True)
     n_slits = _positive_int(num_slits, "num_slits")
@@ -977,10 +987,14 @@ def diffraction_grating_orders(
     sin_theta = (m * lam) / d
     if sin_theta >= 1.0:
         raise ValueError("order_m * wavelength_m must be < grating_pitch_m")
+    # Use the same strict nongrazing domain as the requested order.
+    max_order = int(d / lam)
+    if max_order * lam / d >= 1.0:
+        max_order -= 1
     return {
         "diffraction_angle_rad": math.asin(sin_theta),
         "resolving_power": float(m * n_slits),
-        "max_observable_order": float(int(d / lam)),
+        "max_observable_order": float(max_order),
     }
 
 

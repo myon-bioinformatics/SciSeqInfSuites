@@ -1085,5 +1085,30 @@ class FabryPerotReferenceTests(unittest.TestCase):
                 solve_exam_reference("fabry_perot_etalon", **options)
 
 
+class SpectralReferenceTests(unittest.TestCase):
+    def test_rlc_half_power_is_not_half_current(self):
+        for resistance in (1.0, 10.0, 100.0):
+            options = {"resistance_ohm": resistance}
+            ref = solve_exam_reference("ac_rlc_resonance", **options)
+            lo, hi = ref["half_power_lower_rad_s"], ref["half_power_upper_rad_s"]
+            omega = ref["resonance_omega_rad_s"]
+            self.assertLess(lo, omega)
+            self.assertLess(omega, hi)
+            self.assertAlmostEqual(hi - lo, ref["half_power_bandwidth_rad_s"], places=10)
+            self.assertAlmostEqual(lo * hi / omega**2, 1.0, places=12)
+            self.assertAlmostEqual(omega / ref["half_power_bandwidth_rad_s"], ref["quality_factor"])
+            for edge in (lo, hi):
+                at = solve_exam_reference("ac_rlc_resonance", drive_omega_rad_s=edge, **options)
+                self.assertAlmostEqual(at["current_rms_a"] / ref["current_rms_a"], 1 / math.sqrt(2), places=12)
+
+    def test_grating_max_order_excludes_grazing(self):
+        for pitch, expected in ((2e-6, 3), (2.1e-6, 4), (1.99e-6, 3)):
+            with self.subTest(pitch=pitch):
+                ref = solve_exam_reference("diffraction_grating_orders", grating_pitch_m=pitch, order_m=expected)
+                self.assertEqual(ref["max_observable_order"], expected)
+                with self.assertRaises(ValueError):
+                    solve_exam_reference("diffraction_grating_orders", grating_pitch_m=pitch, order_m=expected + 1)
+
+
 if __name__ == "__main__":
     unittest.main()
