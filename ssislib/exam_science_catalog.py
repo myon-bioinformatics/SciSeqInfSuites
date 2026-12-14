@@ -1736,6 +1736,160 @@ def allee_population_threshold(
     }
 
 
+def dc_motor_back_emf(
+    time_s: float = 0.5,
+    *,
+    applied_voltage_v: float = 12.0,
+    resistance_ohm: float = 1.2,
+    motor_constant_n_m_a: float = 0.2,
+    rotor_inertia_kg_m2: float = 0.004,
+    viscous_load_n_m_s: float = 0.01,
+) -> dict[str, float]:
+    """DC motor spin-up angular speed, back-EMF, steady-state current, and time constant."""
+    t = _finite(time_s, "time_s", nonnegative=True)
+    v_app = _finite(applied_voltage_v, "applied_voltage_v", nonnegative=True)
+    r_ohm = _finite(resistance_ohm, "resistance_ohm", positive=True)
+    k_em = _finite(motor_constant_n_m_a, "motor_constant_n_m_a", positive=True)
+    j_rot = _finite(rotor_inertia_kg_m2, "rotor_inertia_kg_m2", positive=True)
+    b_load = _finite(viscous_load_n_m_s, "viscous_load_n_m_s", nonnegative=True)
+    denom = k_em * k_em + b_load * r_ohm
+    tau_em = (j_rot * r_ohm) / denom
+    omega_ss = (k_em * v_app) / denom
+    omega_t = omega_ss * (1.0 - math.exp(-t / tau_em))
+    back_emf = k_em * omega_t
+    current = (v_app - back_emf) / r_ohm
+    return {
+        "tau_s": tau_em,
+        "steady_angular_speed_rad_s": omega_ss,
+        "angular_speed_rad_s": omega_t,
+        "back_emf_v": back_emf,
+        "armature_current_a": current,
+    }
+
+
+def fabry_perot_etalon(
+    *,
+    reflectivity: float = 0.9,
+    cavity_spacing_m: float = 1.0e-3,
+    refractive_index: float = 1.0,
+    wavelength_m: float = 5.0e-7,
+    incidence_deg: float = 0.0,
+) -> dict[str, float]:
+    """Fabry-Perot interferometer Airy transmission, finesse, and free spectral range."""
+    refl = _finite(reflectivity, "reflectivity", positive=True)
+    if refl >= 1.0:
+        raise ValueError("reflectivity must be < 1.0")
+    d = _finite(cavity_spacing_m, "cavity_spacing_m", positive=True)
+    n_idx = _finite(refractive_index, "refractive_index", positive=True)
+    lam = _finite(wavelength_m, "wavelength_m", positive=True)
+    ang = _finite(incidence_deg, "incidence_deg", nonnegative=True)
+    if ang >= 90.0:
+        raise ValueError("incidence_deg must be < 90.0")
+    cos_th = math.cos(math.radians(ang))
+    f_coef = (4.0 * refl) / ((1.0 - refl) ** 2)
+    finesse = (math.pi * math.sqrt(refl)) / (1.0 - refl)
+    delta = (4.0 * math.pi * n_idx * d * cos_th) / lam
+    trans = 1.0 / (1.0 + f_coef * (math.sin(0.5 * delta) ** 2))
+    fsr_hz = C_LIGHT / (2.0 * n_idx * d * cos_th)
+    return {
+        "finesse": finesse,
+        "transmission": trans,
+        "reflectance": 1.0 - trans,
+        "free_spectral_range_hz": fsr_hz,
+    }
+
+
+def vant_hoff_equilibrium(
+    *,
+    delta_h_j_mol: float = -45000.0,
+    delta_s_j_mol_k: float = -120.0,
+    temperature_k: float = 298.15,
+    reaction_quotient_q: float = 1.0,
+) -> dict[str, float]:
+    """Gibbs free energy, Van 't Hoff equilibrium constant K_eq, and reaction driving force."""
+    dh = _finite(delta_h_j_mol, "delta_h_j_mol")
+    ds = _finite(delta_s_j_mol_k, "delta_s_j_mol_k")
+    temp = _finite(temperature_k, "temperature_k", positive=True)
+    q_val = _finite(reaction_quotient_q, "reaction_quotient_q", positive=True)
+    dg0 = dh - temp * ds
+    k_eq = math.exp(-dg0 / (R_GAS * temp))
+    dg = dg0 + R_GAS * temp * math.log(q_val)
+    return {
+        "delta_g0_j_mol": dg0,
+        "k_eq": k_eq,
+        "delta_g_j_mol": dg,
+    }
+
+
+def genetic_map_recombination(
+    *,
+    map_distance_morgans: float = 0.25,
+) -> dict[str, float]:
+    """Haldane and Kosambi genetic map functions relating Morgan distance to recombination fraction."""
+    d = _finite(map_distance_morgans, "map_distance_morgans", nonnegative=True)
+    r_haldane = 0.5 * (1.0 - math.exp(-2.0 * d))
+    r_kosambi = 0.5 * math.tanh(2.0 * d)
+    return {
+        "haldane_recomb_fraction": r_haldane,
+        "kosambi_recomb_fraction": r_kosambi,
+        "interference_diff": r_kosambi - r_haldane,
+    }
+
+
+def fick_cardiac_oxygen_uptake(
+    *,
+    cardiac_output_l_min: float = 5.0,
+    arterial_o2_ml_l: float = 200.0,
+    venous_o2_ml_l: float = 150.0,
+    diffusing_capacity_ml_min_mmhg: float = 25.0,
+    o2_solubility_ml_l_mmhg: float = 0.03,
+) -> dict[str, float]:
+    """Fick principle systemic O2 consumption, extraction ratio, and alveolar equilibration."""
+    q_co = _finite(cardiac_output_l_min, "cardiac_output_l_min", positive=True)
+    ca = _finite(arterial_o2_ml_l, "arterial_o2_ml_l", positive=True)
+    cv = _finite(venous_o2_ml_l, "venous_o2_ml_l", nonnegative=True)
+    if cv > ca:
+        raise ValueError("venous_o2_ml_l must be <= arterial_o2_ml_l")
+    d_l = _finite(diffusing_capacity_ml_min_mmhg, "diffusing_capacity_ml_min_mmhg", nonnegative=True)
+    beta_o2 = _finite(o2_solubility_ml_l_mmhg, "o2_solubility_ml_l_mmhg", positive=True)
+    vo2 = q_co * (ca - cv)
+    eq_frac = 1.0 - math.exp(-d_l / (q_co * beta_o2))
+    return {
+        "vo2_ml_min": vo2,
+        "extraction_ratio": (ca - cv) / ca,
+        "alveolar_equilibration_fraction": eq_frac,
+    }
+
+
+def hohmann_orbital_transfer(
+    *,
+    central_mass_kg: float = 5.9722e24,
+    r1_m: float = 6.771e6,
+    r2_m: float = 4.2164e7,
+) -> dict[str, float]:
+    """Two-impulse Hohmann orbital transfer delta-v budget and transfer time."""
+    mass = _finite(central_mass_kg, "central_mass_kg", positive=True)
+    r1 = _finite(r1_m, "r1_m", positive=True)
+    r2 = _finite(r2_m, "r2_m", positive=True)
+    if r1 == r2:
+        raise ValueError("r1_m and r2_m must differ for orbital transfer")
+    mu = G_GRAV * mass
+    a_trans = 0.5 * (r1 + r2)
+    v1 = math.sqrt(mu / r1)
+    v2 = math.sqrt(mu / r2)
+    v_trans_1 = math.sqrt(mu * (2.0 / r1 - 1.0 / a_trans))
+    v_trans_2 = math.sqrt(mu * (2.0 / r2 - 1.0 / a_trans))
+    dv1 = abs(v_trans_1 - v1)
+    dv2 = abs(v2 - v_trans_2)
+    t_trans = math.pi * math.sqrt((a_trans ** 3) / mu)
+    return {
+        "delta_v1_mps": dv1,
+        "delta_v2_mps": dv2,
+        "total_delta_v_mps": dv1 + dv2,
+        "transfer_time_s": t_trans,
+    }
+
+
 EXAM_REFERENCE_CATALOG = {
     "atwood_machine": atwood_machine,
     "conical_pendulum": conical_pendulum,
@@ -1811,6 +1965,12 @@ EXAM_REFERENCE_CATALOG = {
     "colligative_solution_properties": colligative_solution_properties,
     "cytokine_receptor_kinetics": cytokine_receptor_kinetics,
     "allee_population_threshold": allee_population_threshold,
+    "dc_motor_back_emf": dc_motor_back_emf,
+    "fabry_perot_etalon": fabry_perot_etalon,
+    "vant_hoff_equilibrium": vant_hoff_equilibrium,
+    "genetic_map_recombination": genetic_map_recombination,
+    "fick_cardiac_oxygen_uptake": fick_cardiac_oxygen_uptake,
+    "hohmann_orbital_transfer": hohmann_orbital_transfer,
 }
 
 
