@@ -794,7 +794,7 @@ class TestExamScienceReferences(unittest.TestCase):
         )
 
     def test_generalized_exam_reference_catalog(self) -> None:
-        self.assertEqual(len(EXAM_REFERENCE_CATALOG), 80)
+        self.assertEqual(len(EXAM_REFERENCE_CATALOG), 86)
         for sys_id in EXAM_REFERENCE_CATALOG:
             with self.subTest(system_id=sys_id):
                 out = solve_exam_reference(sys_id)
@@ -994,6 +994,23 @@ class TestExamScienceReferences(unittest.TestCase):
         hohm = solve_exam_reference("hohmann_orbital_transfer")
         self.assertGreater(float(hohm["total_delta_v_mps"]), 3000.0)
         self.assertGreater(float(hohm["transfer_time_s"]), 10000.0)
+        helm = solve_exam_reference("helmholtz_coil_field")
+        self.assertGreater(float(helm["center_field_t"]), 1.0e-3)
+        self.assertAlmostEqual(float(helm["relative_uniformity"]), 1.0, places=12)
+        fouc = solve_exam_reference("foucault_coriolis_precession")
+        self.assertGreater(float(fouc["east_deflection_m"]), 0.0)
+        self.assertGreater(float(fouc["foucault_period_h"]), 24.0)
+        auto = solve_exam_reference("autocatalytic_reaction_kinetics")
+        self.assertAlmostEqual(float(auto["conc_a_m"]) + float(auto["conc_b_m"]), 1.0, places=12)
+        self.assertGreater(float(auto["conc_b_m"]), 0.5)
+        luria = solve_exam_reference("luria_delbruck_poisson")
+        self.assertAlmostEqual(float(luria["zero_mutant_fraction_p0"]) + float(luria["mutant_culture_fraction"]), 1.0, places=12)
+        self.assertGreater(float(luria["expected_mutation_events"]), 0.5)
+        wind = solve_exam_reference("windkessel_arterial_pressure")
+        self.assertLess(float(wind["diastolic_pressure_mmhg"]), 120.0)
+        self.assertAlmostEqual(float(wind["mean_arterial_pressure_mmhg"]), 85.0, places=9)
+        wave = solve_exam_reference("water_wave_dispersion")
+        self.assertGreater(float(wave["phase_velocity_mps"]), float(wave["group_velocity_mps"]))
         with self.assertRaises(ValueError):
             solve_exam_reference("unknown_system")
         with self.assertRaises(ValueError):
@@ -1032,6 +1049,10 @@ class TestExamScienceReferences(unittest.TestCase):
             solve_exam_reference("fabry_perot_etalon", reflectivity=1.0)
         with self.assertRaises(ValueError):
             solve_exam_reference("hohmann_orbital_transfer", r1_m=7.0e6, r2_m=7.0e6)
+        with self.assertRaises(ValueError):
+            solve_exam_reference("foucault_coriolis_precession", latitude_deg=95.0)
+        with self.assertRaises(ValueError):
+            solve_exam_reference("luria_delbruck_poisson", n_final_cells=100.0, n0_cells=1000.0)
 
 
 if __name__ == "__main__":

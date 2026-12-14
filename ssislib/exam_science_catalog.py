@@ -1890,6 +1890,165 @@ def hohmann_orbital_transfer(
     }
 
 
+def helmholtz_coil_field(
+    *,
+    coil_radius_m: float = 0.1,
+    separation_m: float = 0.1,
+    turns_n: int = 100,
+    current_a: float = 2.0,
+    axial_z_m: float = 0.0,
+) -> dict[str, float]:
+    """Axial magnetic flux density of a Helmholtz / coaxial coil pair."""
+    r = _finite(coil_radius_m, "coil_radius_m", positive=True)
+    d = _finite(separation_m, "separation_m", positive=True)
+    n_turns = _positive_int(turns_n, "turns_n")
+    i_cur = _finite(current_a, "current_a", nonnegative=True)
+    z = _finite(axial_z_m, "axial_z_m")
+    mu0 = 4.0e-7 * math.pi
+    prefactor = 0.5 * mu0 * n_turns * i_cur * r * r
+
+    def b_at(z_val: float) -> float:
+        t1 = (r * r + (z_val - 0.5 * d) ** 2) ** -1.5
+        t2 = (r * r + (z_val + 0.5 * d) ** 2) ** -1.5
+        return prefactor * (t1 + t2)
+
+    b_z = b_at(z)
+    b_0 = b_at(0.0)
+    return {
+        "magnetic_field_t": b_z,
+        "center_field_t": b_0,
+        "relative_uniformity": b_z / b_0 if b_0 > 0.0 else 1.0,
+    }
+
+
+def foucault_coriolis_precession(
+    *,
+    latitude_deg: float = 35.6762,
+    drop_height_m: float = 100.0,
+    earth_omega_rad_s: float = 7.2921159e-5,
+    gravity_mps2: float = 9.80665,
+) -> dict[str, float]:
+    """Foucault pendulum precession rate/period and Coriolis eastward deflection of a falling body."""
+    lat = _finite(latitude_deg, "latitude_deg")
+    if abs(lat) > 90.0:
+        raise ValueError("latitude_deg must be in [-90, 90]")
+    h = _finite(drop_height_m, "drop_height_m", nonnegative=True)
+    omega = _finite(earth_omega_rad_s, "earth_omega_rad_s", positive=True)
+    g = _finite(gravity_mps2, "gravity_mps2", positive=True)
+    lat_rad = math.radians(lat)
+    omega_f = omega * math.sin(lat_rad)
+    t_fall = math.sqrt((2.0 * h) / g)
+    east_defl = (1.0 / 3.0) * omega * math.cos(lat_rad) * g * (t_fall ** 3)
+    period_h = ((2.0 * math.pi) / abs(omega_f)) / 3600.0 if abs(omega_f) > 1e-15 else 0.0
+    return {
+        "foucault_omega_rad_s": omega_f,
+        "foucault_period_h": period_h,
+        "fall_time_s": t_fall,
+        "east_deflection_m": east_defl,
+    }
+
+
+def autocatalytic_reaction_kinetics(
+    time_s: float = 10.0,
+    *,
+    a0_m: float = 0.99,
+    b0_m: float = 0.01,
+    rate_const_per_m_s: float = 0.5,
+) -> dict[str, float]:
+    """Logistic autocatalytic reaction A + B -> 2B concentration and peak-rate time."""
+    t = _finite(time_s, "time_s", nonnegative=True)
+    a0 = _finite(a0_m, "a0_m", nonnegative=True)
+    b0 = _finite(b0_m, "b0_m", positive=True)
+    k = _finite(rate_const_per_m_s, "rate_const_per_m_s", positive=True)
+    c_tot = a0 + b0
+    b_t = c_tot / (1.0 + (a0 / b0) * math.exp(-k * c_tot * t))
+    a_t = c_tot - b_t
+    t_peak = math.log(a0 / b0) / (k * c_tot) if a0 > b0 else 0.0
+    return {
+        "conc_a_m": a_t,
+        "conc_b_m": b_t,
+        "peak_rate_time_s": t_peak,
+        "max_rate_m_per_s": 0.25 * k * c_tot * c_tot,
+    }
+
+
+def luria_delbruck_poisson(
+    *,
+    n_final_cells: float = 1.0e8,
+    n0_cells: float = 1.0e3,
+    mutation_rate_per_div: float = 1.0e-8,
+) -> dict[str, float]:
+    """Luria-Delbruck fluctuation Poisson zero-mutant fraction and expected mutation events."""
+    nf = _finite(n_final_cells, "n_final_cells", positive=True)
+    n0 = _finite(n0_cells, "n0_cells", positive=True)
+    if nf <= n0:
+        raise ValueError("n_final_cells must be > n0_cells")
+    mu = _finite(mutation_rate_per_div, "mutation_rate_per_div", positive=True)
+    if mu >= 1.0:
+        raise ValueError("mutation_rate_per_div must be < 1.0")
+    m_events = mu * (nf - n0)
+    p0 = math.exp(-m_events)
+    return {
+        "expected_mutation_events": m_events,
+        "zero_mutant_fraction_p0": p0,
+        "mutant_culture_fraction": 1.0 - p0,
+        "generations": math.log2(nf / n0),
+    }
+
+
+def windkessel_arterial_pressure(
+    time_s: float = 0.5,
+    *,
+    systolic_pressure_mmhg: float = 120.0,
+    peripheral_resistance_mmhg_s_ml: float = 1.0,
+    arterial_compliance_ml_mmhg: float = 1.5,
+    mean_cardiac_output_ml_s: float = 85.0,
+) -> dict[str, float]:
+    """Two-element Windkessel diastolic arterial pressure decay and mean arterial pressure."""
+    t = _finite(time_s, "time_s", nonnegative=True)
+    p_sys = _finite(systolic_pressure_mmhg, "systolic_pressure_mmhg", positive=True)
+    r_p = _finite(peripheral_resistance_mmhg_s_ml, "peripheral_resistance_mmhg_s_ml", positive=True)
+    c_art = _finite(arterial_compliance_ml_mmhg, "arterial_compliance_ml_mmhg", positive=True)
+    q_co = _finite(mean_cardiac_output_ml_s, "mean_cardiac_output_ml_s", nonnegative=True)
+    tau = r_p * c_art
+    return {
+        "tau_s": tau,
+        "diastolic_pressure_mmhg": p_sys * math.exp(-t / tau),
+        "mean_arterial_pressure_mmhg": q_co * r_p,
+    }
+
+
+def water_wave_dispersion(
+    *,
+    wavelength_m: float = 1.0,
+    depth_m: float = 10.0,
+    surface_tension_n_m: float = 0.0728,
+    density_kg_m3: float = 1000.0,
+    gravity_mps2: float = 9.80665,
+) -> dict[str, float]:
+    """Gravity-capillary water wave dispersion, phase velocity, and group velocity."""
+    lam = _finite(wavelength_m, "wavelength_m", positive=True)
+    h = _finite(depth_m, "depth_m", positive=True)
+    sigma = _finite(surface_tension_n_m, "surface_tension_n_m", nonnegative=True)
+    rho = _finite(density_kg_m3, "density_kg_m3", positive=True)
+    g = _finite(gravity_mps2, "gravity_mps2", positive=True)
+    k = (2.0 * math.pi) / lam
+    kh = k * h
+    tanh_kh = math.tanh(kh)
+    sig_rho = sigma / rho
+    omega2 = (g * k + sig_rho * (k ** 3)) * tanh_kh
+    omega = math.sqrt(omega2)
+    c_phase = omega / k
+    sech2 = 1.0 - tanh_kh * tanh_kh
+    domega2_dk = (g + 3.0 * sig_rho * k * k) * tanh_kh + (g * k + sig_rho * (k ** 3)) * h * sech2
+    c_group = domega2_dk / (2.0 * omega)
+    return {
+        "angular_freq_rad_s": omega,
+        "phase_velocity_mps": c_phase,
+        "group_velocity_mps": c_group,
+    }
+
+
 EXAM_REFERENCE_CATALOG = {
     "atwood_machine": atwood_machine,
     "conical_pendulum": conical_pendulum,
@@ -1971,6 +2130,12 @@ EXAM_REFERENCE_CATALOG = {
     "genetic_map_recombination": genetic_map_recombination,
     "fick_cardiac_oxygen_uptake": fick_cardiac_oxygen_uptake,
     "hohmann_orbital_transfer": hohmann_orbital_transfer,
+    "helmholtz_coil_field": helmholtz_coil_field,
+    "foucault_coriolis_precession": foucault_coriolis_precession,
+    "autocatalytic_reaction_kinetics": autocatalytic_reaction_kinetics,
+    "luria_delbruck_poisson": luria_delbruck_poisson,
+    "windkessel_arterial_pressure": windkessel_arterial_pressure,
+    "water_wave_dispersion": water_wave_dispersion,
 }
 
 
