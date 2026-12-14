@@ -800,6 +800,636 @@ def ekman_spiral_transport(
     }
 
 
+def planck_blackbody_radiation(
+    *,
+    temperature_k: float = 5778.0,
+    wavelength_m: float = 5.0e-7,
+) -> dict[str, float]:
+    """Wien's peak wavelength, Stefan-Boltzmann exitance, and Planck spectral radiance."""
+    temp = _finite(temperature_k, "temperature_k", positive=True)
+    lam = _finite(wavelength_m, "wavelength_m", positive=True)
+    k_b = 1.380649e-23
+    sigma = 5.670374419e-8
+    wien_b = 2.897771955e-3
+    exponent = (H_PLANCK * C_LIGHT) / (lam * k_b * temp)
+    if exponent > 700.0:
+        b_lam = 0.0
+    else:
+        b_lam = (2.0 * H_PLANCK * C_LIGHT * C_LIGHT) / ((lam**5) * math.expm1(exponent))
+    return {
+        "wien_peak_wavelength_m": wien_b / temp,
+        "total_exitance_w_m2": sigma * (temp**4),
+        "spectral_radiance_w_m3_sr": b_lam,
+    }
+
+
+def torricelli_tank_drain(
+    *,
+    tank_area_m2: float = 1.0,
+    orifice_area_m2: float = 0.01,
+    initial_height_m: float = 2.0,
+    gravity_mps2: float = 9.80665,
+) -> dict[str, float]:
+    """Torricelli efflux speed and complete tank drain time."""
+    a_tank = _finite(tank_area_m2, "tank_area_m2", positive=True)
+    a_orif = _finite(orifice_area_m2, "orifice_area_m2", positive=True)
+    if a_orif > a_tank:
+        raise ValueError("orifice_area_m2 must be <= tank_area_m2")
+    h0 = _finite(initial_height_m, "initial_height_m", nonnegative=True)
+    g = _finite(gravity_mps2, "gravity_mps2", positive=True)
+    v_efflux = math.sqrt(2.0 * g * h0)
+    t_drain = (a_tank / a_orif) * math.sqrt((2.0 * h0) / g) if h0 > 0.0 else 0.0
+    return {
+        "initial_efflux_speed_mps": v_efflux,
+        "drain_time_s": t_drain,
+    }
+
+
+def gas_dissociation_kp(
+    *,
+    total_pressure_atm: float = 1.0,
+    kp_atm: float = 0.141,
+) -> dict[str, float]:
+    """Equilibrium dissociation degree alpha and partial pressures for A2(g) <-> 2 A(g)."""
+    p_tot = _finite(total_pressure_atm, "total_pressure_atm", positive=True)
+    kp = _finite(kp_atm, "kp_atm", nonnegative=True)
+    alpha = math.sqrt(kp / (kp + 4.0 * p_tot)) if kp > 0.0 else 0.0
+    p_a2 = ((1.0 - alpha) / (1.0 + alpha)) * p_tot
+    p_a = ((2.0 * alpha) / (1.0 + alpha)) * p_tot
+    return {
+        "dissociation_degree": alpha,
+        "p_reactant_atm": p_a2,
+        "p_product_atm": p_a,
+    }
+
+
+def generalized_enzyme_inhibition(
+    *,
+    substrate_mm: float = 5.0,
+    inhibitor_mm: float = 2.0,
+    vmax_mm_s: float = 10.0,
+    km_mm: float = 2.0,
+    ki_competitive_mm: float = 2.0,
+    ki_uncompetitive_mm: float = 4.0,
+) -> dict[str, float]:
+    """Mixed (competitive + uncompetitive) Michaelis-Menten apparent parameters and rate."""
+    s = _finite(substrate_mm, "substrate_mm", nonnegative=True)
+    inh = _finite(inhibitor_mm, "inhibitor_mm", nonnegative=True)
+    vmax = _finite(vmax_mm_s, "vmax_mm_s", positive=True)
+    km = _finite(km_mm, "km_mm", positive=True)
+    ki = _finite(ki_competitive_mm, "ki_competitive_mm", positive=True)
+    kip = _finite(ki_uncompetitive_mm, "ki_uncompetitive_mm", positive=True)
+
+    alpha = 1.0 + inh / ki
+    alpha_p = 1.0 + inh / kip
+    vmax_app = vmax / alpha_p
+    km_app = km * (alpha / alpha_p)
+    rate = (vmax * s) / (alpha * km + alpha_p * s) if s > 0.0 else 0.0
+    return {
+        "apparent_vmax_mm_s": vmax_app,
+        "apparent_km_mm": km_app,
+        "initial_rate_mm_s": rate,
+    }
+
+
+def morphogen_gradient_french_flag(
+    position_um: float = 50.0,
+    *,
+    c0_nm: float = 100.0,
+    diffusion_um2_s: float = 25.0,
+    decay_rate_per_s: float = 0.01,
+    threshold_nm: float = 20.0,
+) -> dict[str, float]:
+    """Steady-state reaction-diffusion morphogen gradient c(x) and French-flag boundary."""
+    x = _finite(position_um, "position_um", nonnegative=True)
+    c0 = _finite(c0_nm, "c0_nm", positive=True)
+    diff = _finite(diffusion_um2_s, "diffusion_um2_s", positive=True)
+    k_dec = _finite(decay_rate_per_s, "decay_rate_per_s", positive=True)
+    c_th = _finite(threshold_nm, "threshold_nm", positive=True)
+    if c_th > c0:
+        raise ValueError("threshold_nm must be <= c0_nm")
+
+    lam = math.sqrt(diff / k_dec)
+    conc = c0 * math.exp(-x / lam)
+    x_th = lam * math.log(c0 / c_th)
+    return {
+        "decay_length_um": lam,
+        "concentration_nm": conc,
+        "threshold_position_um": x_th,
+    }
+
+
+def crustal_geotherm_radiogenic(
+    depth_m: float = 20000.0,
+    *,
+    surface_temp_k: float = 288.0,
+    surface_heat_flow_w_m2: float = 0.065,
+    radiogenic_heat_w_m3: float = 1.5e-6,
+    conductivity_w_m_k: float = 2.5,
+) -> dict[str, float]:
+    """Steady-state 1D radiogenic crustal geotherm T(z) and heat flux q(z)."""
+    z = _finite(depth_m, "depth_m", nonnegative=True)
+    t0 = _finite(surface_temp_k, "surface_temp_k", positive=True)
+    q0 = _finite(surface_heat_flow_w_m2, "surface_heat_flow_w_m2", nonnegative=True)
+    h_rad = _finite(radiogenic_heat_w_m3, "radiogenic_heat_w_m3", nonnegative=True)
+    k_th = _finite(conductivity_w_m_k, "conductivity_w_m_k", positive=True)
+
+    temp_z = t0 + (q0 / k_th) * z - (h_rad / (2.0 * k_th)) * z * z
+    flux_z = q0 - h_rad * z
+    return {
+        "temperature_k": temp_z,
+        "heat_flux_w_m2": flux_z,
+    }
+
+
+def couette_viscous_flow(
+    *,
+    plate_speed_mps: float = 1.0,
+    gap_height_m: float = 0.01,
+    viscosity_pa_s: float = 0.001,
+) -> dict[str, float]:
+    """Steady planar Couette shear stress, volume flux per unit width, and dissipation."""
+    u_top = _finite(plate_speed_mps, "plate_speed_mps", nonnegative=True)
+    h = _finite(gap_height_m, "gap_height_m", positive=True)
+    mu = _finite(viscosity_pa_s, "viscosity_pa_s", positive=True)
+    shear_stress = mu * (u_top / h)
+    flux = 0.5 * u_top * h
+    dissipation = shear_stress * u_top
+    return {
+        "shear_stress_pa": shear_stress,
+        "volume_flux_m2_s": flux,
+        "dissipation_w_m2": dissipation,
+    }
+
+
+def diffraction_grating_orders(
+    *,
+    grating_pitch_m: float = 2.0e-6,
+    wavelength_m: float = 5.0e-7,
+    num_slits: int = 1000,
+    order_m: int = 2,
+) -> dict[str, float]:
+    """Diffraction grating m-th order angle, resolving power m*N, and max order."""
+    d = _finite(grating_pitch_m, "grating_pitch_m", positive=True)
+    lam = _finite(wavelength_m, "wavelength_m", positive=True)
+    n_slits = _positive_int(num_slits, "num_slits")
+    m = _positive_int(order_m, "order_m")
+    sin_theta = (m * lam) / d
+    if sin_theta >= 1.0:
+        raise ValueError("order_m * wavelength_m must be < grating_pitch_m")
+    return {
+        "diffraction_angle_rad": math.asin(sin_theta),
+        "resolving_power": float(m * n_slits),
+        "max_observable_order": float(int(d / lam)),
+    }
+
+
+def diatomic_harmonic_vibrations(
+    *,
+    mass1_amu: float = 1.007825,
+    mass2_amu: float = 34.96885,
+    spring_k_n_per_m: float = 516.0,
+) -> dict[str, float]:
+    """Diatomic reduced mass, fundamental vibrational frequency, and zero-point energy."""
+    m1 = _finite(mass1_amu, "mass1_amu", positive=True)
+    m2 = _finite(mass2_amu, "mass2_amu", positive=True)
+    k = _finite(spring_k_n_per_m, "spring_k_n_per_m", positive=True)
+    amu_kg = 1.66053906660e-27
+    mu_kg = ((m1 * m2) / (m1 + m2)) * amu_kg
+    omega = math.sqrt(k / mu_kg)
+    freq_hz = omega / (2.0 * math.pi)
+    zpe_j = 0.5 * H_PLANCK * freq_hz
+    return {
+        "reduced_mass_kg": mu_kg,
+        "frequency_hz": freq_hz,
+        "zero_point_energy_ev": zpe_j / E_CHARGE,
+    }
+
+
+def repeated_dosing_pk(
+    *,
+    dose_mg: float = 100.0,
+    ke_per_h: float = 0.2,
+    interval_h: float = 6.0,
+) -> dict[str, float]:
+    """Steady-state IV bolus repeated dosing peak, trough, mean, and accumulation ratio."""
+    dose = _finite(dose_mg, "dose_mg", nonnegative=True)
+    ke = _finite(ke_per_h, "ke_per_h", positive=True)
+    tau = _finite(interval_h, "interval_h", positive=True)
+    decay = math.exp(-ke * tau)
+    r_acc = 1.0 / (1.0 - decay)
+    c_max_ss = dose * r_acc
+    c_min_ss = c_max_ss * decay
+    c_avg_ss = dose / (ke * tau)
+    return {
+        "accumulation_ratio": r_acc,
+        "steady_peak_mg": c_max_ss,
+        "steady_trough_mg": c_min_ss,
+        "steady_mean_mg": c_avg_ss,
+    }
+
+
+def wright_fisher_heterozygosity(
+    generations: float = 50.0,
+    *,
+    effective_pop_ne: float = 100.0,
+    h0: float = 0.5,
+) -> dict[str, float]:
+    """Wright-Fisher expected heterozygosity decay Ht and inbreeding coefficient Ft."""
+    t = _finite(generations, "generations", nonnegative=True)
+    ne = _finite(effective_pop_ne, "effective_pop_ne", positive=True)
+    h_init = _finite(h0, "h0", positive=True)
+    if h_init > 1.0:
+        raise ValueError("h0 must be <= 1.0")
+    if 2.0 * ne <= 1.0:
+        raise ValueError("effective_pop_ne must be > 0.5")
+    h_t = h_init * ((1.0 - 1.0 / (2.0 * ne)) ** t)
+    return {
+        "expected_heterozygosity": h_t,
+        "inbreeding_coeff": 1.0 - h_t / h_init,
+    }
+
+
+def roche_limit_tidal(
+    *,
+    primary_radius_m: float = 5.8232e7,
+    primary_density_kg_m3: float = 687.0,
+    satellite_density_kg_m3: float = 1200.0,
+) -> dict[str, float]:
+    """Rigid and fluid Roche tidal disruption limits for a satellite."""
+    r_p = _finite(primary_radius_m, "primary_radius_m", positive=True)
+    rho_p = _finite(primary_density_kg_m3, "primary_density_kg_m3", positive=True)
+    rho_s = _finite(satellite_density_kg_m3, "satellite_density_kg_m3", positive=True)
+    ratio_cbrt = (rho_p / rho_s) ** (1.0 / 3.0)
+    return {
+        "rigid_roche_limit_m": 1.26 * r_p * ratio_cbrt,
+        "fluid_roche_limit_m": 2.44 * r_p * ratio_cbrt,
+    }
+
+
+def radioactive_decay_chain(
+    time_s: float = 100.0,
+    *,
+    parent_n0: float = 1000.0,
+    lambda1_per_s: float = 0.02,
+    lambda2_per_s: float = 0.01,
+) -> dict[str, float]:
+    """Bateman two-step radioactive decay chain (parent -> daughter -> stable)."""
+    t = _finite(time_s, "time_s", nonnegative=True)
+    n0 = _finite(parent_n0, "parent_n0", nonnegative=True)
+    l1 = _finite(lambda1_per_s, "lambda1_per_s", positive=True)
+    l2 = _finite(lambda2_per_s, "lambda2_per_s", positive=True)
+    n1 = n0 * math.exp(-l1 * t)
+    if abs(l1 - l2) <= 1e-12 * max(l1, l2):
+        n2 = n0 * l1 * t * math.exp(-l1 * t)
+        t_peak = 1.0 / l1
+    else:
+        n2 = n0 * (l1 / (l2 - l1)) * (math.exp(-l1 * t) - math.exp(-l2 * t))
+        t_peak = math.log(l2 / l1) / (l2 - l1)
+    n3 = n0 - n1 - n2
+    return {
+        "parent_n": n1,
+        "daughter_n": n2,
+        "stable_n": n3,
+        "total_n": n1 + n2 + n3,
+        "daughter_peak_time_s": t_peak,
+    }
+
+
+def bragg_xray_diffraction(
+    *,
+    plane_spacing_m: float = 2.82e-10,
+    wavelength_m: float = 1.54e-10,
+    order_n: int = 1,
+) -> dict[str, float]:
+    """Bragg X-ray diffraction angle, max order, and Duane-Hunt minimum tube voltage."""
+    d = _finite(plane_spacing_m, "plane_spacing_m", positive=True)
+    lam = _finite(wavelength_m, "wavelength_m", positive=True)
+    n = _positive_int(order_n, "order_n")
+    sin_theta = (n * lam) / (2.0 * d)
+    if sin_theta > 1.0:
+        raise ValueError("order_n * wavelength_m must be <= 2 * plane_spacing_m")
+    min_tube_voltage_v = (H_PLANCK * C_LIGHT) / (E_CHARGE * lam)
+    return {
+        "bragg_angle_rad": math.asin(sin_theta),
+        "max_order": float(int((2.0 * d) / lam)),
+        "min_tube_voltage_v": min_tube_voltage_v,
+    }
+
+
+def donnan_membrane_equilibrium(
+    *,
+    macromolecule_charge_z: float = -10.0,
+    macromolecule_conc_m: float = 0.005,
+    salt_conc_side2_m: float = 0.1,
+    temperature_k: float = 310.0,
+) -> dict[str, float]:
+    """Gibbs-Donnan membrane equilibrium, Nernst potential, and colloid osmotic excess."""
+    z = _finite(macromolecule_charge_z, "macromolecule_charge_z")
+    p = _finite(macromolecule_conc_m, "macromolecule_conc_m", nonnegative=True)
+    c2 = _finite(salt_conc_side2_m, "salt_conc_side2_m", positive=True)
+    temp = _finite(temperature_k, "temperature_k", positive=True)
+    zp = z * p
+    na1 = 0.5 * (-zp + math.sqrt(zp * zp + 4.0 * c2 * c2))
+    cl1 = na1 + zp
+    r_donnan = na1 / c2
+    faraday = 96485.33212
+    membrane_potential_v = -(R_GAS * temp / faraday) * math.log(r_donnan)
+    osmotic_excess_pa = (na1 + cl1 + p - 2.0 * c2) * R_GAS * temp * 1000.0
+    return {
+        "na_side1_m": na1,
+        "cl_side1_m": cl1,
+        "donnan_ratio": r_donnan,
+        "membrane_potential_v": membrane_potential_v,
+        "osmotic_excess_pa": osmotic_excess_pa,
+    }
+
+
+def lotka_volterra_competition(
+    *,
+    r1: float = 0.5,
+    k1: float = 100.0,
+    alpha12: float = 0.6,
+    r2: float = 0.4,
+    k2: float = 120.0,
+    alpha21: float = 0.5,
+) -> dict[str, float]:
+    """Two-species Lotka-Volterra competition interior equilibrium and coexistence margins."""
+    _finite(r1, "r1", positive=True)
+    k1_v = _finite(k1, "k1", positive=True)
+    a12 = _finite(alpha12, "alpha12", positive=True)
+    _finite(r2, "r2", positive=True)
+    k2_v = _finite(k2, "k2", positive=True)
+    a21 = _finite(alpha21, "alpha21", positive=True)
+    denom = 1.0 - a12 * a21
+    if abs(denom) <= 1e-12:
+        n1_star = 0.0
+        n2_star = 0.0
+    else:
+        n1_star = (k1_v - a12 * k2_v) / denom
+        n2_star = (k2_v - a21 * k1_v) / denom
+    coexist = 1.0 if (denom > 0.0 and n1_star > 0.0 and n2_star > 0.0) else 0.0
+    return {
+        "eq_n1": n1_star,
+        "eq_n2": n2_star,
+        "coexistence_feasible": coexist,
+        "isocline_margin_1": k1_v / a12 - k2_v,
+        "isocline_margin_2": k2_v / a21 - k1_v,
+    }
+
+
+def jukes_cantor_evolution(
+    time_myr: float = 20.0,
+    *,
+    rate_per_myr: float = 0.01,
+) -> dict[str, float]:
+    """Jukes-Cantor nucleotide substitution probability and corrected genetic distance."""
+    t = _finite(time_myr, "time_myr", nonnegative=True)
+    mu = _finite(rate_per_myr, "rate_per_myr", positive=True)
+    p_diff = 0.75 * (1.0 - math.exp(-(4.0 / 3.0) * mu * t))
+    p_same = 1.0 - p_diff
+    jc_dist = -0.75 * math.log(1.0 - (4.0 / 3.0) * p_diff)
+    return {
+        "p_diff": p_diff,
+        "p_same": p_same,
+        "jukes_cantor_distance": jc_dist,
+    }
+
+
+def magnetic_rail_braking(
+    time_s: float = 2.0,
+    *,
+    mass_kg: float = 0.2,
+    length_m: float = 0.5,
+    resistance_ohm: float = 0.4,
+    magnetic_field_t: float = 0.8,
+    incline_deg: float = 30.0,
+    gravity_mps2: float = 9.80665,
+) -> dict[str, float]:
+    """Eddy-current magnetic braking on inclined frictionless conducting rails."""
+    t = _finite(time_s, "time_s", nonnegative=True)
+    m = _finite(mass_kg, "mass_kg", positive=True)
+    l_m = _finite(length_m, "length_m", positive=True)
+    r_ohm = _finite(resistance_ohm, "resistance_ohm", positive=True)
+    b = _finite(magnetic_field_t, "magnetic_field_t", positive=True)
+    ang = _finite(incline_deg, "incline_deg", positive=True)
+    if ang > 90.0:
+        raise ValueError("incline_deg must be <= 90")
+    g = _finite(gravity_mps2, "gravity_mps2", positive=True)
+    theta = math.radians(ang)
+    tau_s = (m * r_ohm) / (b * b * l_m * l_m)
+    v_term = (m * g * math.sin(theta) * r_ohm) / (b * b * l_m * l_m)
+    v_t = v_term * (1.0 - math.exp(-t / tau_s))
+    current = (b * l_m * v_t) / r_ohm
+    return {
+        "terminal_speed_mps": v_term,
+        "tau_s": tau_s,
+        "speed_mps": v_t,
+        "induced_current_a": current,
+        "joule_power_w": current * current * r_ohm,
+    }
+
+
+def damped_harmonic_oscillator(
+    time_s: float = 2.0,
+    *,
+    mass_kg: float = 1.0,
+    spring_k_n_per_m: float = 16.0,
+    damping_c_n_s_m: float = 0.8,
+    x0_m: float = 0.1,
+    v0_mps: float = 0.0,
+) -> dict[str, float]:
+    """Damped harmonic oscillator across underdamped, critically damped, and overdamped regimes."""
+    t = _finite(time_s, "time_s", nonnegative=True)
+    m = _finite(mass_kg, "mass_kg", positive=True)
+    k = _finite(spring_k_n_per_m, "spring_k_n_per_m", positive=True)
+    c = _finite(damping_c_n_s_m, "damping_c_n_s_m", nonnegative=True)
+    x0 = _finite(x0_m, "x0_m")
+    v0 = _finite(v0_mps, "v0_mps")
+    omega0 = math.sqrt(k / m)
+    gamma = c / (2.0 * m)
+    zeta = gamma / omega0
+    if abs(zeta - 1.0) <= 1e-12:
+        exp_t = math.exp(-gamma * t)
+        b_coef = v0 + gamma * x0
+        x = (x0 + b_coef * t) * exp_t
+        v = (b_coef - gamma * (x0 + b_coef * t)) * exp_t
+    elif zeta < 1.0:
+        omega_d = omega0 * math.sqrt(1.0 - zeta * zeta)
+        exp_t = math.exp(-gamma * t)
+        a_coef = x0
+        b_coef = (v0 + gamma * x0) / omega_d
+        cos_t = math.cos(omega_d * t)
+        sin_t = math.sin(omega_d * t)
+        x = exp_t * (a_coef * cos_t + b_coef * sin_t)
+        v = exp_t * ((b_coef * omega_d - gamma * a_coef) * cos_t - (a_coef * omega_d + gamma * b_coef) * sin_t)
+    else:
+        s_term = omega0 * math.sqrt(zeta * zeta - 1.0)
+        r1 = -gamma + s_term
+        r2 = -gamma - s_term
+        c1 = (v0 - r2 * x0) / (r1 - r2)
+        c2 = x0 - c1
+        e1 = math.exp(r1 * t)
+        e2 = math.exp(r2 * t)
+        x = c1 * e1 + c2 * e2
+        v = c1 * r1 * e1 + c2 * r2 * e2
+    energy = 0.5 * m * v * v + 0.5 * k * x * x
+    return {
+        "position_m": x,
+        "velocity_mps": v,
+        "damping_ratio_zeta": zeta,
+        "mechanical_energy_j": energy,
+    }
+
+
+def stefan_boltzmann_cooling(
+    *,
+    temp_initial_k: float = 1000.0,
+    temp_target_k: float = 500.0,
+    temp_env_k: float = 300.0,
+    heat_capacity_j_k: float = 100.0,
+    area_m2: float = 0.05,
+    emissivity: float = 1.0,
+) -> dict[str, float]:
+    """Exact cooling time for nonlinear T^4 Stefan-Boltzmann radiative heat loss."""
+    t0 = _finite(temp_initial_k, "temp_initial_k", positive=True)
+    t_target = _finite(temp_target_k, "temp_target_k", positive=True)
+    t_env = _finite(temp_env_k, "temp_env_k", nonnegative=True)
+    c_th = _finite(heat_capacity_j_k, "heat_capacity_j_k", positive=True)
+    area = _finite(area_m2, "area_m2", positive=True)
+    eps = _finite(emissivity, "emissivity", positive=True)
+    if eps > 1.0:
+        raise ValueError("emissivity must be <= 1.0")
+    if t0 <= t_target or t_target <= t_env:
+        raise ValueError("must satisfy temp_initial_k > temp_target_k > temp_env_k")
+    sigma = 5.670374419e-8
+    k_rad = eps * sigma * area
+    if t_env == 0.0:
+        cooling_time = (c_th / (3.0 * k_rad)) * ((t_target ** -3) - (t0 ** -3))
+    else:
+        log_term = math.log(((t_target + t_env) * (t0 - t_env)) / ((t_target - t_env) * (t0 + t_env)))
+        atan_term = 2.0 * (math.atan(t0 / t_env) - math.atan(t_target / t_env))
+        cooling_time = (c_th / (4.0 * k_rad * (t_env ** 3))) * (log_term + atan_term)
+    return {
+        "cooling_time_s": cooling_time,
+        "initial_power_w": k_rad * (t0 ** 4 - t_env ** 4),
+        "target_power_w": k_rad * (t_target ** 4 - t_env ** 4),
+    }
+
+
+def doppler_acoustic_shift(
+    *,
+    source_freq_hz: float = 440.0,
+    wave_speed_mps: float = 340.0,
+    source_speed_mps: float = 30.0,
+    observer_speed_mps: float = 20.0,
+) -> dict[str, float]:
+    """Classical acoustic Doppler shift for moving source and observer (positive = approaching)."""
+    f0 = _finite(source_freq_hz, "source_freq_hz", positive=True)
+    c = _finite(wave_speed_mps, "wave_speed_mps", positive=True)
+    vs = _finite(source_speed_mps, "source_speed_mps")
+    vo = _finite(observer_speed_mps, "observer_speed_mps")
+    if vs >= c:
+        raise ValueError("source_speed_mps must be < wave_speed_mps")
+    if vo <= -c:
+        raise ValueError("observer_speed_mps must be > -wave_speed_mps")
+    f_obs = f0 * ((c + vo) / (c - vs))
+    lam_obs = (c - vs) / f0
+    return {
+        "observed_freq_hz": f_obs,
+        "observed_wavelength_m": lam_obs,
+        "beat_freq_hz": abs(f_obs - f0),
+    }
+
+
+def chemostat_monod_growth(
+    *,
+    dilution_rate_per_h: float = 0.2,
+    mu_max_per_h: float = 0.5,
+    ks_g_l: float = 0.1,
+    s_in_g_l: float = 2.0,
+    yield_x_s: float = 0.4,
+) -> dict[str, float]:
+    """Continuous chemostat bioreactor steady state with Monod growth and washout threshold."""
+    d_rate = _finite(dilution_rate_per_h, "dilution_rate_per_h", nonnegative=True)
+    mu_max = _finite(mu_max_per_h, "mu_max_per_h", positive=True)
+    ks = _finite(ks_g_l, "ks_g_l", positive=True)
+    s_in = _finite(s_in_g_l, "s_in_g_l", positive=True)
+    y_xs = _finite(yield_x_s, "yield_x_s", positive=True)
+    d_washout = (mu_max * s_in) / (ks + s_in)
+    if d_rate >= d_washout:
+        s_star = s_in
+        x_star = 0.0
+    else:
+        s_star = (ks * d_rate) / (mu_max - d_rate)
+        x_star = y_xs * (s_in - s_star)
+    return {
+        "steady_biomass_g_l": x_star,
+        "steady_substrate_g_l": s_star,
+        "washout_dilution_per_h": d_washout,
+        "productivity_g_l_h": d_rate * x_star,
+    }
+
+
+def pcr_amplification_kinetics(
+    cycles: int = 25,
+    *,
+    n0_copies: float = 100.0,
+    efficiency: float = 0.95,
+    threshold_copies: float = 1.0e8,
+) -> dict[str, float]:
+    """Exponential-phase PCR amplification copies and quantification cycle (Ct)."""
+    n_cyc = _positive_int(cycles, "cycles")
+    n0 = _finite(n0_copies, "n0_copies", positive=True)
+    eff = _finite(efficiency, "efficiency", positive=True)
+    if eff > 1.0:
+        raise ValueError("efficiency must be <= 1.0")
+    thresh = _finite(threshold_copies, "threshold_copies", positive=True)
+    if thresh < n0:
+        raise ValueError("threshold_copies must be >= n0_copies")
+    copies = n0 * ((1.0 + eff) ** n_cyc)
+    ct = math.log(thresh / n0) / math.log(1.0 + eff)
+    return {
+        "exponential_copies": copies,
+        "ct_cycle": ct,
+        "amplification_factor": copies / n0,
+    }
+
+
+def hydrostatic_barometric_atmosphere(
+    altitude_m: float = 5000.0,
+    *,
+    surface_pressure_pa: float = 101325.0,
+    surface_temp_k: float = 288.15,
+    lapse_rate_k_per_m: float = 0.0065,
+    molar_mass_kg_mol: float = 0.0289644,
+    gravity_mps2: float = 9.80665,
+) -> dict[str, float]:
+    """Hydrostatic polytropic/isothermal barometric atmosphere pressure, density, and scale height."""
+    z = _finite(altitude_m, "altitude_m", nonnegative=True)
+    p0 = _finite(surface_pressure_pa, "surface_pressure_pa", positive=True)
+    t0 = _finite(surface_temp_k, "surface_temp_k", positive=True)
+    gamma = _finite(lapse_rate_k_per_m, "lapse_rate_k_per_m", nonnegative=True)
+    m_air = _finite(molar_mass_kg_mol, "molar_mass_kg_mol", positive=True)
+    g = _finite(gravity_mps2, "gravity_mps2", positive=True)
+    scale_height = (R_GAS * t0) / (m_air * g)
+    temp_z = t0 - gamma * z
+    if temp_z <= 0.0:
+        raise ValueError("altitude_m exceeds polytropic atmosphere top (T <= 0 K)")
+    if gamma == 0.0:
+        p_z = p0 * math.exp(-z / scale_height)
+    else:
+        exponent = (m_air * g) / (R_GAS * gamma)
+        p_z = p0 * ((temp_z / t0) ** exponent)
+    rho_z = (p_z * m_air) / (R_GAS * temp_z)
+    return {
+        "pressure_pa": p_z,
+        "density_kg_m3": rho_z,
+        "temperature_k": temp_z,
+        "scale_height_m": scale_height,
+    }
+
+
 EXAM_REFERENCE_CATALOG = {
     "atwood_machine": atwood_machine,
     "conical_pendulum": conical_pendulum,
@@ -839,6 +1469,30 @@ EXAM_REFERENCE_CATALOG = {
     "neural_cable_attenuation": neural_cable_attenuation,
     "saturable_pk_michaelis": saturable_pk_michaelis,
     "ekman_spiral_transport": ekman_spiral_transport,
+    "planck_blackbody_radiation": planck_blackbody_radiation,
+    "torricelli_tank_drain": torricelli_tank_drain,
+    "gas_dissociation_kp": gas_dissociation_kp,
+    "generalized_enzyme_inhibition": generalized_enzyme_inhibition,
+    "morphogen_gradient_french_flag": morphogen_gradient_french_flag,
+    "crustal_geotherm_radiogenic": crustal_geotherm_radiogenic,
+    "couette_viscous_flow": couette_viscous_flow,
+    "diffraction_grating_orders": diffraction_grating_orders,
+    "diatomic_harmonic_vibrations": diatomic_harmonic_vibrations,
+    "repeated_dosing_pk": repeated_dosing_pk,
+    "wright_fisher_heterozygosity": wright_fisher_heterozygosity,
+    "roche_limit_tidal": roche_limit_tidal,
+    "radioactive_decay_chain": radioactive_decay_chain,
+    "bragg_xray_diffraction": bragg_xray_diffraction,
+    "donnan_membrane_equilibrium": donnan_membrane_equilibrium,
+    "lotka_volterra_competition": lotka_volterra_competition,
+    "jukes_cantor_evolution": jukes_cantor_evolution,
+    "magnetic_rail_braking": magnetic_rail_braking,
+    "damped_harmonic_oscillator": damped_harmonic_oscillator,
+    "stefan_boltzmann_cooling": stefan_boltzmann_cooling,
+    "doppler_acoustic_shift": doppler_acoustic_shift,
+    "chemostat_monod_growth": chemostat_monod_growth,
+    "pcr_amplification_kinetics": pcr_amplification_kinetics,
+    "hydrostatic_barometric_atmosphere": hydrostatic_barometric_atmosphere,
 }
 
 

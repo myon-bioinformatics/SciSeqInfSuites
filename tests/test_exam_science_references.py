@@ -794,7 +794,7 @@ class TestExamScienceReferences(unittest.TestCase):
         )
 
     def test_generalized_exam_reference_catalog(self) -> None:
-        self.assertEqual(len(EXAM_REFERENCE_CATALOG), 38)
+        self.assertEqual(len(EXAM_REFERENCE_CATALOG), 62)
         for sys_id in EXAM_REFERENCE_CATALOG:
             with self.subTest(system_id=sys_id):
                 out = solve_exam_reference(sys_id)
@@ -859,6 +859,87 @@ class TestExamScienceReferences(unittest.TestCase):
             float(solve_exam_reference("ekman_spiral_transport")["ekman_mass_transport_kg_m_s"]),
             0.0,
         )
+        self.assertAlmostEqual(
+            float(solve_exam_reference("planck_blackbody_radiation")["wien_peak_wavelength_m"]),
+            2.897771955e-3 / 5778.0,
+            places=12,
+        )
+        self.assertGreater(
+            float(solve_exam_reference("torricelli_tank_drain")["drain_time_s"]),
+            0.0,
+        )
+        self.assertGreater(
+            float(solve_exam_reference("morphogen_gradient_french_flag")["decay_length_um"]),
+            0.0,
+        )
+        self.assertGreater(
+            float(solve_exam_reference("crustal_geotherm_radiogenic")["temperature_k"]),
+            288.0,
+        )
+        couette = solve_exam_reference("couette_viscous_flow")
+        self.assertAlmostEqual(float(couette["shear_stress_pa"]), 0.1, places=9)
+        self.assertAlmostEqual(float(couette["volume_flux_m2_s"]), 0.005, places=9)
+        grating = solve_exam_reference("diffraction_grating_orders")
+        self.assertAlmostEqual(float(grating["diffraction_angle_rad"]), math.asin(0.5), places=9)
+        self.assertAlmostEqual(float(grating["resolving_power"]), 2000.0, places=9)
+        vib = solve_exam_reference("diatomic_harmonic_vibrations")
+        self.assertGreater(float(vib["frequency_hz"]), 1.0e13)
+        self.assertGreater(float(vib["zero_point_energy_ev"]), 0.05)
+        pk = solve_exam_reference("repeated_dosing_pk")
+        self.assertGreater(float(pk["accumulation_ratio"]), 1.0)
+        self.assertGreater(float(pk["steady_peak_mg"]), float(pk["steady_trough_mg"]))
+        wf = solve_exam_reference("wright_fisher_heterozygosity")
+        self.assertLess(float(wf["expected_heterozygosity"]), 0.5)
+        self.assertAlmostEqual(
+            float(wf["expected_heterozygosity"]) / 0.5 + float(wf["inbreeding_coeff"]),
+            1.0,
+            places=12,
+        )
+        roche = solve_exam_reference("roche_limit_tidal")
+        self.assertGreater(float(roche["fluid_roche_limit_m"]), float(roche["rigid_roche_limit_m"]))
+        decay = solve_exam_reference("radioactive_decay_chain")
+        self.assertAlmostEqual(float(decay["total_n"]), 1000.0, places=9)
+        self.assertGreater(float(decay["daughter_peak_time_s"]), 0.0)
+        decay_eq = solve_exam_reference("radioactive_decay_chain", lambda1_per_s=0.02, lambda2_per_s=0.02)
+        self.assertAlmostEqual(float(decay_eq["total_n"]), 1000.0, places=9)
+        bragg = solve_exam_reference("bragg_xray_diffraction")
+        self.assertGreater(float(bragg["bragg_angle_rad"]), 0.0)
+        self.assertGreater(float(bragg["min_tube_voltage_v"]), 1000.0)
+        donnan = solve_exam_reference("donnan_membrane_equilibrium")
+        self.assertGreater(float(donnan["donnan_ratio"]), 1.0)
+        self.assertLess(float(donnan["membrane_potential_v"]), 0.0)
+        self.assertGreater(float(donnan["osmotic_excess_pa"]), 0.0)
+        lv = solve_exam_reference("lotka_volterra_competition")
+        self.assertEqual(float(lv["coexistence_feasible"]), 1.0)
+        self.assertGreater(float(lv["eq_n1"]), 0.0)
+        self.assertGreater(float(lv["eq_n2"]), 0.0)
+        jc = solve_exam_reference("jukes_cantor_evolution")
+        self.assertAlmostEqual(float(jc["p_same"]) + float(jc["p_diff"]), 1.0, places=12)
+        self.assertAlmostEqual(float(jc["jukes_cantor_distance"]), 0.2, places=12)
+        rail = solve_exam_reference("magnetic_rail_braking")
+        self.assertGreater(float(rail["terminal_speed_mps"]), float(rail["speed_mps"]))
+        self.assertGreater(float(rail["joule_power_w"]), 0.0)
+        damped = solve_exam_reference("damped_harmonic_oscillator")
+        self.assertLess(float(damped["damping_ratio_zeta"]), 1.0)
+        self.assertLess(float(damped["mechanical_energy_j"]), 0.5 * 16.0 * 0.01)
+        damped_crit = solve_exam_reference("damped_harmonic_oscillator", damping_c_n_s_m=8.0)
+        self.assertAlmostEqual(float(damped_crit["damping_ratio_zeta"]), 1.0, places=12)
+        damped_over = solve_exam_reference("damped_harmonic_oscillator", damping_c_n_s_m=12.0)
+        self.assertGreater(float(damped_over["damping_ratio_zeta"]), 1.0)
+        sb = solve_exam_reference("stefan_boltzmann_cooling")
+        self.assertGreater(float(sb["cooling_time_s"]), 0.0)
+        self.assertGreater(float(sb["initial_power_w"]), float(sb["target_power_w"]))
+        dop = solve_exam_reference("doppler_acoustic_shift")
+        self.assertGreater(float(dop["observed_freq_hz"]), 440.0)
+        chemo = solve_exam_reference("chemostat_monod_growth")
+        self.assertGreater(float(chemo["steady_biomass_g_l"]), 0.0)
+        self.assertGreater(float(chemo["washout_dilution_per_h"]), 0.2)
+        pcr = solve_exam_reference("pcr_amplification_kinetics")
+        self.assertGreater(float(pcr["exponential_copies"]), 1.0e8)
+        self.assertGreater(float(pcr["ct_cycle"]), 0.0)
+        atm = solve_exam_reference("hydrostatic_barometric_atmosphere")
+        self.assertLess(float(atm["pressure_pa"]), 101325.0)
+        self.assertGreater(float(atm["scale_height_m"]), 8000.0)
         with self.assertRaises(ValueError):
             solve_exam_reference("unknown_system")
         with self.assertRaises(ValueError):
@@ -871,6 +952,20 @@ class TestExamScienceReferences(unittest.TestCase):
             solve_exam_reference("two_layer_greenhouse", emissivity=1.5)
         with self.assertRaises(ValueError):
             solve_exam_reference("ekman_spiral_transport", latitude_deg=0.0)
+        with self.assertRaises(ValueError):
+            solve_exam_reference("torricelli_tank_drain", orifice_area_m2=2.0, tank_area_m2=1.0)
+        with self.assertRaises(ValueError):
+            solve_exam_reference("diffraction_grating_orders", order_m=5)
+        with self.assertRaises(ValueError):
+            solve_exam_reference("wright_fisher_heterozygosity", h0=1.2)
+        with self.assertRaises(ValueError):
+            solve_exam_reference("bragg_xray_diffraction", order_n=5)
+        with self.assertRaises(ValueError):
+            solve_exam_reference("magnetic_rail_braking", incline_deg=95.0)
+        with self.assertRaises(ValueError):
+            solve_exam_reference("doppler_acoustic_shift", source_speed_mps=350.0)
+        with self.assertRaises(ValueError):
+            solve_exam_reference("hydrostatic_barometric_atmosphere", altitude_m=50000.0)
 
 
 if __name__ == "__main__":
