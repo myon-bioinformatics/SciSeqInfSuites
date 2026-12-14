@@ -982,7 +982,8 @@ class TestExamScienceReferences(unittest.TestCase):
         self.assertGreater(float(motor["back_emf_v"]), 0.0)
         fp = solve_exam_reference("fabry_perot_etalon")
         self.assertAlmostEqual(float(fp["transmission"]) + float(fp["reflectance"]), 1.0, places=12)
-        self.assertGreater(float(fp["finesse"]), 10.0)
+        self.assertGreater(float(fp["finesse_exact"]), 10.0)
+        self.assertGreater(fp["finesse_approx"], fp["finesse_exact"])
         vh = solve_exam_reference("vant_hoff_equilibrium")
         self.assertLess(float(vh["delta_g0_j_mol"]), 0.0)
         self.assertGreater(float(vh["k_eq"]), 1.0)
@@ -1032,6 +1033,56 @@ class TestExamScienceReferences(unittest.TestCase):
             solve_exam_reference("fabry_perot_etalon", reflectivity=1.0)
         with self.assertRaises(ValueError):
             solve_exam_reference("hohmann_orbital_transfer", r1_m=7.0e6, r2_m=7.0e6)
+
+
+
+class FabryPerotReferenceTests(unittest.TestCase):
+    def test_absolute_half_maximum_domain_and_approximation(self):
+        boundary = 1.0 / (3.0 + 2.0 * math.sqrt(2.0))
+        for reflectivity in (0.0, 0.1, math.nextafter(boundary, 0.0)):
+            with self.subTest(reflectivity=reflectivity):
+                ref = solve_exam_reference("fabry_perot_etalon", reflectivity=reflectivity)
+                self.assertEqual(ref["half_maximum_defined"], 0.0)
+                self.assertNotIn("finesse_exact", ref)
+                self.assertNotIn("fwhm_hz", ref)
+        at = solve_exam_reference("fabry_perot_etalon", reflectivity=boundary)
+        self.assertEqual(at["half_maximum_defined"], 1.0)
+        self.assertAlmostEqual(at["finesse_exact"], 1.0, places=12)
+        self.assertEqual(at["fwhm_hz"], at["free_spectral_range_hz"])
+        above = solve_exam_reference("fabry_perot_etalon", reflectivity=math.nextafter(boundary, 1.0))
+        self.assertGreater(above["finesse_exact"], 1.0)
+        ref = solve_exam_reference("fabry_perot_etalon", reflectivity=0.2)
+        self.assertAlmostEqual(ref["finesse_approx"], 1.7562036827601815, places=12)
+        self.assertAlmostEqual(ref["finesse_exact"], 1.4187762687605225, places=12)
+        self.assertNotIn("finesse", ref)
+        errors = []
+        for reflectivity in (0.2, 0.5, 0.9, 0.99):
+            ref = solve_exam_reference("fabry_perot_etalon", reflectivity=reflectivity)
+            errors.append(ref["finesse_approx"] / ref["finesse_exact"] - 1)
+        self.assertTrue(all(a > b > 0 for a, b in zip(errors, errors[1:])))
+
+    def test_oblique_frequency_width_and_half_peak(self):
+        for angle in (0.0, 30.0, 60.0):
+            for reflectivity in (0.2, 0.9, 0.99):
+                with self.subTest(angle=angle, reflectivity=reflectivity):
+                    wavelength, index = 5e-7, 1.5
+                    period = wavelength / (2 * index * math.cos(math.radians(angle)))
+                    d = 4 * period
+                    options = dict(reflectivity=reflectivity, wavelength_m=wavelength,
+                                   refractive_index=index, incidence_deg=angle)
+                    ref = solve_exam_reference("fabry_perot_etalon", cavity_spacing_m=d, **options)
+                    self.assertAlmostEqual(ref["transmission"], 1.0, places=12)
+                    self.assertAlmostEqual(ref["free_spectral_range_hz"] / (299792458.0 / (4 * wavelength)), 1.0, places=12)
+                    half_width = period * ref["fwhm_hz"] / ref["free_spectral_range_hz"] / 2
+                    for sign in (-1, 1):
+                        half = solve_exam_reference("fabry_perot_etalon", cavity_spacing_m=d + sign * half_width, **options)
+                        self.assertAlmostEqual(half["transmission"], 0.5, places=10)
+        for options in ({"reflectivity": -0.1}, {"reflectivity": 1.0},
+                        {"reflectivity": float("nan")}, {"reflectivity": True},
+                        {"incidence_deg": -1.0}, {"incidence_deg": 90.0},
+                        {"incidence_deg": float("inf")}, {"incidence_deg": True}):
+            with self.subTest(options=options), self.assertRaises(ValueError):
+                solve_exam_reference("fabry_perot_etalon", **options)
 
 
 if __name__ == "__main__":

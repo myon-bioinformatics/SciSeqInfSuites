@@ -6,13 +6,16 @@ deliberately distinguished; self-convergence is not an analytic oracle.
 """
 import importlib
 import inspect
+import json
 import math
 import os
 import re
+import sys
 import unittest
 from pathlib import Path
 
 from ssislib import load_vendored
+from ssislib.exam_science_catalog import fabry_perot_etalon
 from ssislib.waveform_compare import compare_waveforms
 
 _cli = load_vendored("ssis_cli_args", "vendor/cli_args.py")
@@ -438,6 +441,93 @@ class ExamScienceCrossRepo(unittest.TestCase):
                 self.assertEqual(observed["bounce_count"], 1)
                 self.assertAlmostEqual(observed["dissipated_energy_j"],
                                        0.5 * reference["first_impact_speed_mps"] ** 2)
+
+
+    def test_fabry_perot_sampled_fwhm_and_fsr(self):
+        # The generalized module uses native absolute fluidlib imports. Run the
+        # existing dispatcher in its staged checkout, not through a new alias.
+        code = (
+            "import json, sys; "
+            "from fluidlib.generalized_exam_suite import simulate_exam_system; "
+            "print(json.dumps(simulate_exam_system('fabry_perot_phase_sweep', "
+            "**json.loads(sys.argv[1])), allow_nan=False))"
+        )
+        boundary = 1.0 / (3.0 + 2.0 * math.sqrt(2.0))
+        for angle in (0.0, 60.0):
+            wavelength, index = 5e-7, 1.5
+            period = wavelength / (2 * index * math.cos(math.radians(angle)))
+            d = 4 * period
+            for reflectivity in (0.0, 0.1, boundary, 0.2, 0.5, 0.9, 0.99):
+                options = dict(reflectivity=reflectivity, refractive_index=index,
+                               wavelength_m=wavelength, incidence_deg=angle)
+                ref = fabry_perot_etalon(cavity_spacing_m=d, **options)
+                previous_bound = math.inf
+                for steps in (256, 1024, 4096):
+                    with self.subTest(angle=angle, reflectivity=reflectivity, steps=steps):
+                        payload = dict(options, d0_m=3.5 * period, duration_s=2 * period,
+                                       steps=steps, sample_count=steps + 1)
+                        run = _cli.run_command(
+                            _cli.Command([sys.executable, "-E", "-S", "-B", "-c", code, json.dumps(payload)]),
+                            cwd=self.root, check=True, timeout=30, max_output_bytes=2_000_000)
+                        result = json.loads(run.stdout)
+                        rows = result["samples"]
+                        self.assertEqual(len(rows), steps + 1)
+                        spacing = [row["cavity_spacing_m"] for row in rows]
+                        trans = [row["transmission"] for row in rows]
+                        expected = [fabry_perot_etalon(cavity_spacing_m=s, **options)["transmission"] for s in spacing]
+                        check({"series_error": series_error(expected, trans),
+                               "conservation": result["max_conservation_error"]},
+                              {"series": ("series_error", "<=", 1e-10),
+                               "balance": ("conservation", "<=", 1e-12)})
+                        grid_step = 2 * period / steps
+                        for i, row in enumerate(rows):
+                            self.assertAlmostEqual(spacing[i] / period, 3.5 + 2 * i / steps, places=12)
+                            self.assertAlmostEqual(row["transmission"] + row["reflectance"], 1.0, places=12)
+                        if reflectivity == 0.0:
+                            self.assertEqual(min(trans), 1.0)
+                            self.assertEqual(ref["half_maximum_defined"], 0.0)
+                            self.assertNotIn("finesse_exact", ref)
+                            continue  # A flat trace has no measurable peak spacing.
+                        first = max(range(steps // 2 + 1), key=trans.__getitem__)
+                        second = max(range(steps // 2, steps + 1), key=trans.__getitem__)
+                        self.assertEqual((first, second), (steps // 4, 3 * steps // 4))
+                        observed_period = spacing[second] - spacing[first]
+                        observed_fsr = 299792458.0 * observed_period / (wavelength * d)
+                        check({"fsr_error": abs(observed_fsr / ref["free_spectral_range_hz"] - 1)},
+                              {"fsr": ("fsr_error", "<=", 1e-12)})
+                        if not ref["half_maximum_defined"]:
+                            self.assertGreater(min(trans), 0.5)
+                            self.assertNotIn("finesse_exact", ref)
+                            continue
+                        if reflectivity == boundary:
+                            # The two neighboring minima touch 0.5; roundoff
+                            # must not turn this tangent case into missing data.
+                            self.assertAlmostEqual(trans[0], 0.5, places=12)
+                            self.assertAlmostEqual(trans[steps // 2], 0.5, places=12)
+                            self.assertAlmostEqual(ref["finesse_exact"], 1.0, places=12)
+                            continue
+                        # Infer brackets only from observed samples; do not
+                        # evaluate the analytic inverse to locate crossings.
+                        left = next(i for i in range(first - 1, -1, -1) if trans[i] <= 0.5)
+                        right = next(i for i in range(first + 1, steps // 2 + 1) if trans[i] <= 0.5)
+                        lo = spacing[right - 1] - spacing[left + 1]
+                        hi = spacing[right] - spacing[left]
+                        exact_width = observed_period * ref["fwhm_hz"] / ref["free_spectral_range_hz"]
+                        allowance = 1e-12 * period
+                        check({"lower_gap": exact_width - lo, "upper_gap": hi - exact_width,
+                               "bracket": (hi - lo) / grid_step,
+                               "approx_error": ref["finesse_approx"] - ref["finesse_exact"]},
+                              {"lower": ("lower_gap", ">=", -allowance),
+                               "upper": ("upper_gap", ">=", -allowance),
+                               "resolution": ("bracket", "<=", 2.00000001),
+                               "approximation": ("approx_error", ">", 0)})
+                        self.assertLess(hi - lo, previous_bound)
+                        previous_bound = hi - lo
+                        if steps == 4096:
+                            measured_finesse = observed_period / ((lo + hi) / 2)
+                            self.assertLess(abs(measured_finesse / ref["finesse_exact"] - 1), 0.18)
+                            if reflectivity == 0.2:
+                                self.assertGreater(abs(measured_finesse - ref["finesse_approx"]), 0.3)
 
     def test_domain_and_sampling_boundaries(self):
         # Each of the 19 models has at least one common invalid physical input.
