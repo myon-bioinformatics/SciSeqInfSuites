@@ -782,7 +782,7 @@ class TestExamScienceReferences(unittest.TestCase):
         )
 
     def test_generalized_exam_reference_catalog(self) -> None:
-        self.assertEqual(len(EXAM_REFERENCE_CATALOG), 26)
+        self.assertEqual(len(EXAM_REFERENCE_CATALOG), 32)
         for sys_id in EXAM_REFERENCE_CATALOG:
             with self.subTest(system_id=sys_id):
                 out = solve_exam_reference(sys_id)
@@ -825,6 +825,18 @@ class TestExamScienceReferences(unittest.TestCase):
             float(solve_exam_reference("goldman_hodgkin_katz_potential")["membrane_potential_mv"]),
             -50.0,
         )
+        self.assertAlmostEqual(
+            float(solve_exam_reference("rigid_body_rolling_energy")["translational_fraction"]),
+            2.0 / 3.0,
+            places=9,
+        )
+        self.assertGreater(
+            float(solve_exam_reference("ross_macdonald_vector")["r0"]),
+            1.0,
+        )
+        gh = solve_exam_reference("two_layer_greenhouse", emissivity=1.0)
+        self.assertGreater(float(gh["surface_temp_k"]), float(gh["lower_atm_temp_k"]))
+        self.assertGreater(float(gh["lower_atm_temp_k"]), float(gh["upper_atm_temp_k"]))
         with self.assertRaises(ValueError):
             solve_exam_reference("unknown_system")
         with self.assertRaises(ValueError):
@@ -833,6 +845,8 @@ class TestExamScienceReferences(unittest.TestCase):
             solve_exam_reference("dna_melting_curve", delta_h_j_per_mol=100.0)
         with self.assertRaises(ValueError):
             solve_exam_reference("friedmann_flat_cosmos", omega_m=1.2)
+        with self.assertRaises(ValueError):
+            solve_exam_reference("two_layer_greenhouse", emissivity=1.5)
 
 
 if __name__ == "__main__":
