@@ -103,6 +103,18 @@ from ssislib.exam_science_catalog import EXAM_REFERENCE_CATALOG, solve_exam_refe
 
 
 class TestExamScienceReferences(unittest.TestCase):
+    def test_common_ion_solubility_preserves_small_positive_roots(self) -> None:
+        for ksp, concentration in ((1e-22, 1.0), (1.8e-10, 0.01), (1e200, 1e250), (1e300, 0.0)):
+            with self.subTest(ksp=ksp, concentration=concentration):
+                out = solve_exam_reference(
+                    "solubility_product_common_ion", ksp=ksp, common_ion_mol_l=concentration
+                )
+                solubility = out["solubility_mol_l"]
+                self.assertGreater(solubility, 0.0)
+                self.assertTrue(math.isclose(solubility * (solubility + concentration), ksp, rel_tol=1e-13))
+                if not concentration:
+                    self.assertEqual(solubility, out["pure_water_solubility_mol_l"])
+
     def test_two_body_spring_conservation_and_initial_state(self) -> None:
         s0 = two_body_spring_state(0.0)
         self.assertAlmostEqual(s0["x1_m"], 0.0, places=12)
@@ -782,7 +794,7 @@ class TestExamScienceReferences(unittest.TestCase):
         )
 
     def test_generalized_exam_reference_catalog(self) -> None:
-        self.assertEqual(len(EXAM_REFERENCE_CATALOG), 26)
+        self.assertEqual(len(EXAM_REFERENCE_CATALOG), 38)
         for sys_id in EXAM_REFERENCE_CATALOG:
             with self.subTest(system_id=sys_id):
                 out = solve_exam_reference(sys_id)
@@ -825,6 +837,28 @@ class TestExamScienceReferences(unittest.TestCase):
             float(solve_exam_reference("goldman_hodgkin_katz_potential")["membrane_potential_mv"]),
             -50.0,
         )
+        self.assertAlmostEqual(
+            float(solve_exam_reference("rigid_body_rolling_energy")["translational_fraction"]),
+            2.0 / 3.0,
+            places=9,
+        )
+        self.assertGreater(
+            float(solve_exam_reference("ross_macdonald_vector")["r0"]),
+            1.0,
+        )
+        gh = solve_exam_reference("two_layer_greenhouse", emissivity=1.0)
+        self.assertGreater(float(gh["surface_temp_k"]), float(gh["lower_atm_temp_k"]))
+        self.assertGreater(float(gh["lower_atm_temp_k"]), float(gh["upper_atm_temp_k"]))
+
+        self.assertAlmostEqual(
+            float(solve_exam_reference("rc_filter_frequency_response")["gain"]),
+            1.0 / math.sqrt(2.0),
+            places=12,
+        )
+        self.assertGreater(
+            float(solve_exam_reference("ekman_spiral_transport")["ekman_mass_transport_kg_m_s"]),
+            0.0,
+        )
         with self.assertRaises(ValueError):
             solve_exam_reference("unknown_system")
         with self.assertRaises(ValueError):
@@ -833,6 +867,10 @@ class TestExamScienceReferences(unittest.TestCase):
             solve_exam_reference("dna_melting_curve", delta_h_j_per_mol=100.0)
         with self.assertRaises(ValueError):
             solve_exam_reference("friedmann_flat_cosmos", omega_m=1.2)
+        with self.assertRaises(ValueError):
+            solve_exam_reference("two_layer_greenhouse", emissivity=1.5)
+        with self.assertRaises(ValueError):
+            solve_exam_reference("ekman_spiral_transport", latitude_deg=0.0)
 
 
 if __name__ == "__main__":

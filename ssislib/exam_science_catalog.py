@@ -511,6 +511,295 @@ def friedmann_flat_cosmos(
     }
 
 
+def rigid_body_rolling_energy(
+    *,
+    incline_deg: float = 30.0,
+    inertia_beta: float = 0.5,
+    height_m: float = 2.0,
+    mass_kg: float = 1.0,
+    gravity_mps2: float = 9.80665,
+) -> dict[str, float]:
+    """Rolling rigid body acceleration, bottom speed, and translational/rotational split."""
+    ang = _finite(incline_deg, "incline_deg", positive=True)
+    if ang >= 90.0:
+        raise ValueError("incline_deg must be < 90")
+    beta = _finite(inertia_beta, "inertia_beta", nonnegative=True)
+    h = _finite(height_m, "height_m", nonnegative=True)
+    mass = _finite(mass_kg, "mass_kg", positive=True)
+    g = _finite(gravity_mps2, "gravity_mps2", positive=True)
+
+    acc = (g * math.sin(math.radians(ang))) / (1.0 + beta)
+    v_bottom = math.sqrt((2.0 * g * h) / (1.0 + beta))
+    e_total = mass * g * h
+    return {
+        "acceleration_mps2": acc,
+        "bottom_speed_mps": v_bottom,
+        "translational_fraction": 1.0 / (1.0 + beta),
+        "rotational_fraction": beta / (1.0 + beta),
+        "total_energy_j": e_total,
+    }
+
+
+def thin_film_interference(
+    *,
+    refractive_index: float = 1.38,
+    thickness_m: float = 1.0e-7,
+    wavelength_m: float = 5.52e-7,
+    incidence_deg: float = 0.0,
+) -> dict[str, float]:
+    """Thin-film optical path difference 2 n d cos(theta_t) and phase-shifted reflectance proxy."""
+    n = _finite(refractive_index, "refractive_index", positive=True)
+    d = _finite(thickness_m, "thickness_m", positive=True)
+    lam = _finite(wavelength_m, "wavelength_m", positive=True)
+    inc = _finite(incidence_deg, "incidence_deg", nonnegative=True)
+    if inc >= 90.0:
+        raise ValueError("incidence_deg must be < 90")
+    sin_t = math.sin(math.radians(inc)) / n
+    cos_t = math.sqrt(max(0.0, 1.0 - sin_t * sin_t))
+    opd = 2.0 * n * d * cos_t
+    phase = (2.0 * math.pi * opd) / lam
+    reflectance = math.sin(0.5 * phase) ** 2
+    return {
+        "optical_path_diff_m": opd,
+        "interference_order": opd / lam,
+        "reflectance_proxy": reflectance,
+        "transmittance_proxy": 1.0 - reflectance,
+    }
+
+
+def solubility_product_common_ion(
+    *,
+    ksp: float = 1.8e-10,
+    common_ion_mol_l: float = 0.01,
+) -> dict[str, float]:
+    """Molar solubility s of AB salt in presence of common ion concentration C."""
+    ksp_val = _finite(ksp, "ksp", positive=True)
+    c_comm = _finite(common_ion_mol_l, "common_ion_mol_l", nonnegative=True)
+    pure_sol = math.sqrt(ksp_val)
+    # Rationalize the positive root to avoid subtracting nearly equal terms.
+    half_common = c_comm * 0.5
+    solubility = ksp_val / (half_common + math.hypot(half_common, pure_sol)) if c_comm else pure_sol
+    return {
+        "solubility_mol_l": solubility,
+        "pure_water_solubility_mol_l": pure_sol,
+        "suppression_ratio": solubility / pure_sol,
+    }
+
+
+def monod_wyman_changeux(
+    *,
+    ligand_alpha: float = 2.0,
+    allosteric_l: float = 100.0,
+    affinity_ratio_c: float = 0.01,
+    subunits_n: int = 4,
+) -> dict[str, float]:
+    """MWC concerted allosteric model fractional saturation Y and R-state fraction."""
+    alpha = _finite(ligand_alpha, "ligand_alpha", nonnegative=True)
+    l_const = _finite(allosteric_l, "allosteric_l", positive=True)
+    c = _finite(affinity_ratio_c, "affinity_ratio_c", nonnegative=True)
+    if c > 1.0:
+        raise ValueError("affinity_ratio_c must be <= 1.0")
+    n = _positive_int(subunits_n, "subunits_n")
+
+    r_term = (1.0 + alpha) ** n
+    t_term = l_const * ((1.0 + c * alpha) ** n)
+    r_frac = r_term / (r_term + t_term)
+    num = l_const * c * alpha * ((1.0 + c * alpha) ** (n - 1)) + alpha * ((1.0 + alpha) ** (n - 1))
+    den = t_term + r_term
+    return {"saturation_y": num / den, "r_state_fraction": r_frac}
+
+
+def ross_macdonald_vector(
+    *,
+    vector_host_ratio_m: float = 2.0,
+    biting_rate_a: float = 0.3,
+    b_v_to_h: float = 0.4,
+    c_h_to_v: float = 0.4,
+    recovery_r: float = 0.05,
+    vector_mortality_mu: float = 0.1,
+) -> dict[str, float]:
+    """Ross-Macdonald vector-borne disease R0 and endemic equilibrium (Ih*, Iv*)."""
+    m = _finite(vector_host_ratio_m, "vector_host_ratio_m", positive=True)
+    a = _finite(biting_rate_a, "biting_rate_a", positive=True)
+    b = _finite(b_v_to_h, "b_v_to_h", positive=True)
+    c = _finite(c_h_to_v, "c_h_to_v", positive=True)
+    r = _finite(recovery_r, "recovery_r", positive=True)
+    mu = _finite(vector_mortality_mu, "vector_mortality_mu", positive=True)
+
+    r0 = (m * a * a * b * c) / (r * mu)
+    if r0 <= 1.0:
+        ih_star, iv_star = 0.0, 0.0
+    else:
+        ih_star = (r0 - 1.0) / (r0 + (a * c) / mu)
+        iv_star = ((a * c) * ih_star) / (mu + a * c * ih_star)
+    return {
+        "r0": r0,
+        "host_infected_steady": ih_star,
+        "vector_infected_steady": iv_star,
+    }
+
+
+def two_layer_greenhouse(
+    *,
+    absorbed_solar_w_m2: float = 240.0,
+    emissivity: float = 0.85,
+) -> dict[str, float]:
+    """Two-layer radiative-equilibrium atmospheric greenhouse temperatures (Ts, T1, T2)."""
+    f_sol = _finite(absorbed_solar_w_m2, "absorbed_solar_w_m2", positive=True)
+    eps = _finite(emissivity, "emissivity", positive=True)
+    if eps > 1.0:
+        raise ValueError("emissivity must be <= 1.0")
+    sigma = 5.670374419e-8
+
+    flux_s = ((2.0 + eps) / (2.0 - eps)) * f_sol
+    flux_1 = ((1.0 + eps) / (2.0 - eps)) * f_sol
+    flux_2 = (1.0 / (2.0 - eps)) * f_sol
+    return {
+        "surface_temp_k": (flux_s / sigma) ** 0.25,
+        "lower_atm_temp_k": (flux_1 / sigma) ** 0.25,
+        "upper_atm_temp_k": (flux_2 / sigma) ** 0.25,
+    }
+
+
+def infinite_well_quantum(
+    *,
+    quantum_n: int = 1,
+    well_length_m: float = 1.0e-9,
+    mass_kg: float = M_ELECTRON,
+) -> dict[str, float]:
+    """1D infinite square well energy level En, <x> = L/2, and position variance."""
+    n = _positive_int(quantum_n, "quantum_n")
+    length = _finite(well_length_m, "well_length_m", positive=True)
+    m = _finite(mass_kg, "mass_kg", positive=True)
+    energy_j = (n * n * H_PLANCK * H_PLANCK) / (8.0 * m * length * length)
+    var_x = length * length * (1.0 / 12.0 - 1.0 / (2.0 * (n * math.pi) ** 2))
+    return {
+        "energy_j": energy_j,
+        "energy_ev": energy_j / E_CHARGE,
+        "mean_x_m": 0.5 * length,
+        "std_x_m": math.sqrt(var_x),
+    }
+
+
+def rc_filter_frequency_response(
+    *,
+    resistance_ohm: float = 1000.0,
+    capacitance_f: float = 1.0e-6,
+    omega_rad_s: float = 1000.0,
+) -> dict[str, float]:
+    """First-order RC low-pass cutoff omega_c, gain |H(w)|, and phase lag."""
+    r = _finite(resistance_ohm, "resistance_ohm", positive=True)
+    c = _finite(capacitance_f, "capacitance_f", positive=True)
+    w = _finite(omega_rad_s, "omega_rad_s", nonnegative=True)
+    tau = r * c
+    wc = 1.0 / tau
+    gain = 1.0 / math.hypot(1.0, w * tau)
+    phase = -math.atan(w * tau)
+    return {
+        "cutoff_omega_rad_s": wc,
+        "gain": gain,
+        "phase_rad": phase,
+    }
+
+
+def buffer_capacity_henderson(
+    *,
+    total_acid_mol_l: float = 0.1,
+    ka: float = 1.8e-5,
+    ph: float = 4.7447274948966935,
+) -> dict[str, float]:
+    """Van Slyke buffer capacity beta (mol/L per pH unit) at given pH."""
+    c_tot = _finite(total_acid_mol_l, "total_acid_mol_l", positive=True)
+    ka_val = _finite(ka, "ka", positive=True)
+    ph_val = _finite(ph, "ph", nonnegative=True)
+    if ph_val > 14.0:
+        raise ValueError("ph must be <= 14.0")
+    h = 10.0 ** (-ph_val)
+    oh = 1.0e-14 / h
+    beta = math.log(10.0) * ((c_tot * ka_val * h) / ((ka_val + h) ** 2) + h + oh)
+    beta_max = math.log(10.0) * (0.25 * c_tot)
+    return {
+        "buffer_capacity_mol_l": beta,
+        "max_intrinsic_beta_mol_l": beta_max,
+        "pka": -math.log10(ka_val),
+    }
+
+
+def neural_cable_attenuation(
+    distance_cm: float = 0.2,
+    *,
+    r_m_ohm_cm2: float = 10000.0,
+    r_i_ohm_cm: float = 100.0,
+    radius_cm: float = 0.005,
+    c_m_f_per_cm2: float = 1.0e-6,
+    v0_mv: float = 20.0,
+) -> dict[str, float]:
+    """Passive neural cable space constant lambda, time constant tau_m, and V(x)."""
+    x = _finite(distance_cm, "distance_cm", nonnegative=True)
+    rm = _finite(r_m_ohm_cm2, "r_m_ohm_cm2", positive=True)
+    ri = _finite(r_i_ohm_cm, "r_i_ohm_cm", positive=True)
+    rad = _finite(radius_cm, "radius_cm", positive=True)
+    cm = _finite(c_m_f_per_cm2, "c_m_f_per_cm2", positive=True)
+    v0 = _finite(v0_mv, "v0_mv")
+
+    lam_cm = math.sqrt((rm * rad) / (2.0 * ri))
+    tau_s = rm * cm
+    vx = v0 * math.exp(-x / lam_cm)
+    return {
+        "space_constant_cm": lam_cm,
+        "time_constant_s": tau_s,
+        "voltage_mv": vx,
+    }
+
+
+def saturable_pk_michaelis(
+    target_conc_mg_l: float = 5.0,
+    *,
+    c0_mg_l: float = 20.0,
+    v_max_mg_l_h: float = 4.0,
+    km_mg_l: float = 5.0,
+) -> dict[str, float]:
+    """Closed-form time t(C) for Michaelis-Menten saturable elimination."""
+    c_end = _finite(target_conc_mg_l, "target_conc_mg_l", positive=True)
+    c0 = _finite(c0_mg_l, "c0_mg_l", positive=True)
+    if c_end > c0:
+        raise ValueError("target_conc_mg_l must be <= c0_mg_l")
+    vmax = _finite(v_max_mg_l_h, "v_max_mg_l_h", positive=True)
+    km = _finite(km_mg_l, "km_mg_l", positive=True)
+    t_h = ((c0 - c_end) + km * math.log(c0 / c_end)) / vmax
+    t_half_h = (0.5 * c0 + km * math.log(2.0)) / vmax
+    return {
+        "time_to_target_h": t_h,
+        "initial_half_life_h": t_half_h,
+    }
+
+
+def ekman_spiral_transport(
+    *,
+    wind_stress_pa: float = 0.1,
+    eddy_viscosity_m2_s: float = 0.02,
+    latitude_deg: float = 35.0,
+    water_density_kg_m3: float = 1025.0,
+) -> dict[str, float]:
+    """Ekman layer depth De, surface speed V0, and cross-wind mass transport Me."""
+    tau0 = _finite(wind_stress_pa, "wind_stress_pa", nonnegative=True)
+    az = _finite(eddy_viscosity_m2_s, "eddy_viscosity_m2_s", positive=True)
+    lat = _finite(latitude_deg, "latitude_deg")
+    if abs(lat) > 90.0 or lat == 0.0:
+        raise ValueError("latitude_deg must be non-zero in [-90, 90]")
+    rho = _finite(water_density_kg_m3, "water_density_kg_m3", positive=True)
+
+    f = abs(2.0 * 7.2921159e-5 * math.sin(math.radians(lat)))
+    d_e = math.pi * math.sqrt((2.0 * az) / f)
+    v0 = tau0 / (rho * math.sqrt(az * f))
+    m_e = tau0 / f
+    return {
+        "ekman_depth_m": d_e,
+        "surface_speed_mps": v0,
+        "ekman_mass_transport_kg_m_s": m_e,
+    }
+
+
 EXAM_REFERENCE_CATALOG = {
     "atwood_machine": atwood_machine,
     "conical_pendulum": conical_pendulum,
@@ -538,6 +827,18 @@ EXAM_REFERENCE_CATALOG = {
     "repressilator_oscillator": repressilator_oscillator,
     "goldman_hodgkin_katz_potential": goldman_hodgkin_katz_potential,
     "friedmann_flat_cosmos": friedmann_flat_cosmos,
+    "rigid_body_rolling_energy": rigid_body_rolling_energy,
+    "thin_film_interference": thin_film_interference,
+    "solubility_product_common_ion": solubility_product_common_ion,
+    "monod_wyman_changeux": monod_wyman_changeux,
+    "ross_macdonald_vector": ross_macdonald_vector,
+    "two_layer_greenhouse": two_layer_greenhouse,
+    "infinite_well_quantum": infinite_well_quantum,
+    "rc_filter_frequency_response": rc_filter_frequency_response,
+    "buffer_capacity_henderson": buffer_capacity_henderson,
+    "neural_cable_attenuation": neural_cable_attenuation,
+    "saturable_pk_michaelis": saturable_pk_michaelis,
+    "ekman_spiral_transport": ekman_spiral_transport,
 }
 
 
