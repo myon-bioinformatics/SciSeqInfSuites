@@ -794,7 +794,7 @@ class TestExamScienceReferences(unittest.TestCase):
         )
 
     def test_generalized_exam_reference_catalog(self) -> None:
-        self.assertEqual(len(EXAM_REFERENCE_CATALOG), 92)
+        self.assertEqual(len(EXAM_REFERENCE_CATALOG), 98)
         for sys_id in EXAM_REFERENCE_CATALOG:
             with self.subTest(system_id=sys_id):
                 out = solve_exam_reference(sys_id)
@@ -1030,6 +1030,24 @@ class TestExamScienceReferences(unittest.TestCase):
         edd = solve_exam_reference("eddington_luminosity_limit")
         self.assertGreater(float(edd["eddington_luminosity_w"]), 1.0e30)
         self.assertLess(float(edd["eddington_ratio"]), 1.0e-4)
+        gauss = solve_exam_reference("gauss_charged_sphere")
+        self.assertGreater(float(gauss["electric_field_v_m"]), 0.0)
+        self.assertGreater(float(gauss["self_energy_j"]), 0.0)
+        beats = solve_exam_reference("coupled_pendulum_beats")
+        self.assertGreater(float(beats["omega_anti_phase_rad_s"]), float(beats["omega_in_phase_rad_s"]))
+        self.assertGreater(float(beats["energy_transfer_time_s"]), 0.0)
+        marc = solve_exam_reference("marcus_electron_transfer")
+        self.assertAlmostEqual(float(marc["activation_energy_ev"]), 0.0, places=12)
+        self.assertAlmostEqual(float(marc["rate_constant_per_s"]), 1.0e12, places=3)
+        fold = solve_exam_reference("two_state_protein_folding")
+        self.assertGreater(float(fold["midpoint_denaturant_m"]), 3.5)
+        self.assertGreater(float(fold["folded_fraction"]), 0.9)
+        renal = solve_exam_reference("renal_clearance_gfr")
+        self.assertAlmostEqual(float(renal["clearance_ml_min"]), 90.0, places=9)
+        self.assertAlmostEqual(float(renal["fractional_excretion"]), 0.75, places=9)
+        mantle = solve_exam_reference("mantle_rayleigh_convection")
+        self.assertEqual(float(mantle["is_convecting"]), 1.0)
+        self.assertGreater(float(mantle["nusselt_number"]), 10.0)
         with self.assertRaises(ValueError):
             solve_exam_reference("unknown_system")
         with self.assertRaises(ValueError):
@@ -1074,6 +1092,10 @@ class TestExamScienceReferences(unittest.TestCase):
             solve_exam_reference("luria_delbruck_poisson", n_final_cells=100.0, n0_cells=1000.0)
         with self.assertRaises(ValueError):
             solve_exam_reference("dielectric_capacitor_energy", insertion_x_m=0.2)
+        with self.assertRaises(ValueError):
+            solve_exam_reference("gauss_charged_sphere", sphere_radius_m=0.0)
+        with self.assertRaises(ValueError):
+            solve_exam_reference("renal_clearance_gfr", gfr_ml_min=0.0)
 
 
 if __name__ == "__main__":

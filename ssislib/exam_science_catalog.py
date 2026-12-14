@@ -2190,6 +2190,155 @@ def eddington_luminosity_limit(
     }
 
 
+def gauss_charged_sphere(
+    *,
+    total_charge_c: float = 1.0e-6,
+    sphere_radius_m: float = 0.1,
+    radial_r_m: float = 0.05,
+    relative_permittivity: float = 1.0,
+) -> dict[str, float]:
+    """Gauss law radial electric field, potential, and electrostatic self-energy of a uniform sphere."""
+    q = _finite(total_charge_c, "total_charge_c")
+    r_sph = _finite(sphere_radius_m, "sphere_radius_m", positive=True)
+    r = _finite(radial_r_m, "radial_r_m", nonnegative=True)
+    eps_r = _finite(relative_permittivity, "relative_permittivity", positive=True)
+    eps0 = 8.8541878128e-12
+    k_coul = 1.0 / (4.0 * math.pi * eps0)
+    if r <= r_sph:
+        e_r = (k_coul / eps_r) * (q * r) / (r_sph ** 3)
+        v_r = (k_coul * q / r_sph) * (1.0 + (1.0 / (2.0 * eps_r)) * (1.0 - (r / r_sph) ** 2))
+    else:
+        e_r = (k_coul * q) / (r * r)
+        v_r = (k_coul * q) / r
+    u_self = (3.0 * k_coul * q * q) / (5.0 * eps_r * r_sph)
+    return {
+        "electric_field_v_m": e_r,
+        "potential_v": v_r,
+        "self_energy_j": u_self,
+    }
+
+
+def coupled_pendulum_beats(
+    *,
+    mass_kg: float = 0.5,
+    length_m: float = 1.0,
+    coupling_k_n_per_m: float = 1.0,
+    gravity_mps2: float = 9.80665,
+) -> dict[str, float]:
+    """Coupled identical pendulums normal-mode frequencies, beat frequency, and energy-transfer time."""
+    m = _finite(mass_kg, "mass_kg", positive=True)
+    l_m = _finite(length_m, "length_m", positive=True)
+    k_c = _finite(coupling_k_n_per_m, "coupling_k_n_per_m", positive=True)
+    g = _finite(gravity_mps2, "gravity_mps2", positive=True)
+    omega_in = math.sqrt(g / l_m)
+    omega_anti = math.sqrt(g / l_m + (2.0 * k_c) / m)
+    t_transfer = math.pi / (omega_anti - omega_in)
+    return {
+        "omega_in_phase_rad_s": omega_in,
+        "omega_anti_phase_rad_s": omega_anti,
+        "beat_freq_rad_s": 0.5 * (omega_anti - omega_in),
+        "energy_transfer_time_s": t_transfer,
+    }
+
+
+def marcus_electron_transfer(
+    *,
+    reorganization_ev: float = 0.8,
+    delta_g0_ev: float = -0.8,
+    prefactor_per_s: float = 1.0e12,
+    temperature_k: float = 298.15,
+) -> dict[str, float]:
+    """Marcus electron transfer activation barrier and rate constant including inverted region."""
+    lam = _finite(reorganization_ev, "reorganization_ev", positive=True)
+    dg0 = _finite(delta_g0_ev, "delta_g0_ev")
+    k0 = _finite(prefactor_per_s, "prefactor_per_s", positive=True)
+    temp = _finite(temperature_k, "temperature_k", positive=True)
+    kb = 1.380649e-23
+    dg_star = ((lam + dg0) ** 2) / (4.0 * lam)
+    rate = k0 * math.exp(-(dg_star * E_CHARGE) / (kb * temp))
+    return {
+        "activation_energy_ev": dg_star,
+        "rate_constant_per_s": rate,
+        "is_inverted_region": 1.0 if (-dg0 > lam) else 0.0,
+    }
+
+
+def two_state_protein_folding(
+    *,
+    denaturant_m: float = 2.0,
+    kf0_per_s: float = 100.0,
+    ku0_per_s: float = 0.01,
+    mf_per_m: float = 1.5,
+    mu_per_m: float = 0.8,
+) -> dict[str, float]:
+    """Two-state protein folding/unfolding chevron kinetics and equilibrium folded fraction."""
+    conc = _finite(denaturant_m, "denaturant_m", nonnegative=True)
+    kf0 = _finite(kf0_per_s, "kf0_per_s", positive=True)
+    ku0 = _finite(ku0_per_s, "ku0_per_s", positive=True)
+    mf = _finite(mf_per_m, "mf_per_m", positive=True)
+    mu = _finite(mu_per_m, "mu_per_m", positive=True)
+    kf = kf0 * math.exp(-mf * conc)
+    ku = ku0 * math.exp(mu * conc)
+    k_obs = kf + ku
+    return {
+        "folding_rate_per_s": kf,
+        "unfolding_rate_per_s": ku,
+        "observed_rate_per_s": k_obs,
+        "folded_fraction": kf / k_obs,
+        "midpoint_denaturant_m": math.log(kf0 / ku0) / (mf + mu),
+    }
+
+
+def renal_clearance_gfr(
+    *,
+    plasma_conc_mg_ml: float = 0.1,
+    urine_conc_mg_ml: float = 6.0,
+    urine_flow_ml_min: float = 1.5,
+    gfr_ml_min: float = 120.0,
+) -> dict[str, float]:
+    """Renal solute clearance, filtered load, net tubular secretion, and fractional excretion."""
+    c_p = _finite(plasma_conc_mg_ml, "plasma_conc_mg_ml", positive=True)
+    c_u = _finite(urine_conc_mg_ml, "urine_conc_mg_ml", nonnegative=True)
+    v_u = _finite(urine_flow_ml_min, "urine_flow_ml_min", nonnegative=True)
+    gfr = _finite(gfr_ml_min, "gfr_ml_min", positive=True)
+    excretion = c_u * v_u
+    clearance = excretion / c_p
+    filtered = gfr * c_p
+    return {
+        "clearance_ml_min": clearance,
+        "filtered_load_mg_min": filtered,
+        "net_secretion_mg_min": excretion - filtered,
+        "fractional_excretion": clearance / gfr,
+    }
+
+
+def mantle_rayleigh_convection(
+    *,
+    thermal_expansivity_per_k: float = 3.0e-5,
+    gravity_mps2: float = 9.80665,
+    delta_temp_k: float = 1500.0,
+    layer_depth_m: float = 2.9e6,
+    thermal_diffusivity_m2_s: float = 1.0e-6,
+    kinematic_viscosity_m2_s: float = 1.0e17,
+    critical_rayleigh: float = 657.5,
+) -> dict[str, float]:
+    """Thermal convection Rayleigh number and boundary-layer Nusselt heat-flux enhancement."""
+    alpha = _finite(thermal_expansivity_per_k, "thermal_expansivity_per_k", positive=True)
+    g = _finite(gravity_mps2, "gravity_mps2", positive=True)
+    dt = _finite(delta_temp_k, "delta_temp_k", nonnegative=True)
+    depth = _finite(layer_depth_m, "layer_depth_m", positive=True)
+    kappa = _finite(thermal_diffusivity_m2_s, "thermal_diffusivity_m2_s", positive=True)
+    nu = _finite(kinematic_viscosity_m2_s, "kinematic_viscosity_m2_s", positive=True)
+    ra_c = _finite(critical_rayleigh, "critical_rayleigh", positive=True)
+    ra = (alpha * g * dt * (depth ** 3)) / (kappa * nu)
+    nusselt = (ra / ra_c) ** (1.0 / 3.0) if ra > ra_c else 1.0
+    return {
+        "rayleigh_number": ra,
+        "nusselt_number": nusselt,
+        "is_convecting": 1.0 if ra > ra_c else 0.0,
+    }
+
+
 EXAM_REFERENCE_CATALOG = {
     "atwood_machine": atwood_machine,
     "conical_pendulum": conical_pendulum,
@@ -2283,6 +2432,12 @@ EXAM_REFERENCE_CATALOG = {
     "bergman_glucose_insulin": bergman_glucose_insulin,
     "seir_epidemic_threshold": seir_epidemic_threshold,
     "eddington_luminosity_limit": eddington_luminosity_limit,
+    "gauss_charged_sphere": gauss_charged_sphere,
+    "coupled_pendulum_beats": coupled_pendulum_beats,
+    "marcus_electron_transfer": marcus_electron_transfer,
+    "two_state_protein_folding": two_state_protein_folding,
+    "renal_clearance_gfr": renal_clearance_gfr,
+    "mantle_rayleigh_convection": mantle_rayleigh_convection,
 }
 
 
