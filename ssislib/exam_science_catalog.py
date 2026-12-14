@@ -2339,6 +2339,165 @@ def mantle_rayleigh_convection(
     }
 
 
+def crossed_eb_cycloid_drift(
+    time_s: float = 1.0e-7,
+    *,
+    e_field_v_m: float = 1000.0,
+    b_field_t: float = 0.01,
+    charge_c: float = E_CHARGE,
+    mass_kg: float = M_ELECTRON,
+) -> dict[str, float]:
+    """Charged particle cycloidal trajectory and E x B drift from rest in crossed fields."""
+    t = _finite(time_s, "time_s", nonnegative=True)
+    e_y = _finite(e_field_v_m, "e_field_v_m", nonnegative=True)
+    b_z = _finite(b_field_t, "b_field_t", positive=True)
+    q = _finite(charge_c, "charge_c", positive=True)
+    m = _finite(mass_kg, "mass_kg", positive=True)
+    omega_c = (q * b_z) / m
+    v_drift = e_y / b_z
+    phase = omega_c * t
+    x_t = v_drift * (t - math.sin(phase) / omega_c)
+    y_t = (v_drift / omega_c) * (1.0 - math.cos(phase))
+    return {
+        "drift_speed_mps": v_drift,
+        "cyclotron_omega_rad_s": omega_c,
+        "x_m": x_t,
+        "y_m": y_t,
+        "kinetic_energy_j": q * e_y * y_t,
+    }
+
+
+def relativistic_doppler_optics(
+    *,
+    rest_freq_hz: float = 5.0e14,
+    beta: float = 0.6,
+    angle_deg: float = 0.0,
+) -> dict[str, float]:
+    """Special-relativistic longitudinal and transverse optical Doppler shift."""
+    f0 = _finite(rest_freq_hz, "rest_freq_hz", positive=True)
+    b = _finite(beta, "beta", nonnegative=True)
+    if b >= 1.0:
+        raise ValueError("beta must be < 1.0")
+    ang = _finite(angle_deg, "angle_deg", nonnegative=True)
+    if ang > 180.0:
+        raise ValueError("angle_deg must be <= 180.0")
+    gamma = 1.0 / math.sqrt(1.0 - b * b)
+    f_obs = f0 / (gamma * (1.0 - b * math.cos(math.radians(ang))))
+    return {
+        "lorentz_gamma": gamma,
+        "observed_freq_hz": f_obs,
+        "redshift_z": (f0 / f_obs) - 1.0,
+    }
+
+
+def debye_huckel_activity(
+    *,
+    molality_mol_kg: float = 0.01,
+    cation_charge: int = 1,
+    anion_charge: int = 1,
+    nu_cation: int = 1,
+    nu_anion: int = 1,
+    debye_a: float = 0.509,
+) -> dict[str, float]:
+    """Debye-Huckel limiting-law ionic strength and mean ionic activity coefficient."""
+    m = _finite(molality_mol_kg, "molality_mol_kg", nonnegative=True)
+    z_p = _positive_int(cation_charge, "cation_charge")
+    z_m = _positive_int(anion_charge, "anion_charge")
+    nu_p = _positive_int(nu_cation, "nu_cation")
+    nu_m = _positive_int(nu_anion, "nu_anion")
+    a_dh = _finite(debye_a, "debye_a", positive=True)
+    ionic_strength = 0.5 * (nu_p * z_p * z_p + nu_m * z_m * z_m) * m
+    log10_gamma = -a_dh * z_p * z_m * math.sqrt(ionic_strength)
+    gamma_pm = 10.0 ** log10_gamma
+    m_pm = m * ((nu_p ** nu_p) * (nu_m ** nu_m)) ** (1.0 / (nu_p + nu_m))
+    return {
+        "ionic_strength_mol_kg": ionic_strength,
+        "mean_activity_coeff": gamma_pm,
+        "mean_ionic_activity": m_pm * gamma_pm,
+    }
+
+
+def boltzmann_ion_channel(
+    *,
+    membrane_voltage_mv: float = -20.0,
+    half_activation_mv: float = -30.0,
+    slope_factor_mv: float = 8.0,
+    max_conductance_ns: float = 20.0,
+    reversal_potential_mv: float = 60.0,
+) -> dict[str, float]:
+    """Boltzmann voltage-gated ion channel open probability, conductance, and current."""
+    v_m = _finite(membrane_voltage_mv, "membrane_voltage_mv")
+    v_half = _finite(half_activation_mv, "half_activation_mv")
+    k_slope = _finite(slope_factor_mv, "slope_factor_mv", positive=True)
+    g_max = _finite(max_conductance_ns, "max_conductance_ns", nonnegative=True)
+    e_rev = _finite(reversal_potential_mv, "reversal_potential_mv")
+    p_open = 1.0 / (1.0 + math.exp(-(v_m - v_half) / k_slope))
+    g_eff = g_max * p_open
+    return {
+        "open_probability": p_open,
+        "conductance_ns": g_eff,
+        "channel_current_pa": g_eff * (v_m - e_rev),
+    }
+
+
+def davenport_acid_base(
+    *,
+    pco2_mmhg: float = 40.0,
+    hco3_meq_l: float = 24.0,
+    co2_solubility_mm_mmhg: float = 0.0306,
+    pka: float = 6.1,
+) -> dict[str, float]:
+    """Henderson-Hasselbalch plasma acid-base pH and dissolved CO2 for Davenport analysis."""
+    pco2 = _finite(pco2_mmhg, "pco2_mmhg", positive=True)
+    hco3 = _finite(hco3_meq_l, "hco3_meq_l", positive=True)
+    alpha = _finite(co2_solubility_mm_mmhg, "co2_solubility_mm_mmhg", positive=True)
+    pk_a = _finite(pka, "pka", positive=True)
+    dissolved_co2 = alpha * pco2
+    ph = pk_a + math.log10(hco3 / dissolved_co2)
+    return {
+        "ph": ph,
+        "dissolved_co2_meq_l": dissolved_co2,
+        "hco3_to_co2_ratio": hco3 / dissolved_co2,
+    }
+
+
+def oceanic_lithosphere_cooling(
+    age_myr: float = 50.0,
+    *,
+    mantle_temp_k: float = 1600.0,
+    surface_temp_k: float = 275.0,
+    conductivity_w_m_k: float = 3.1,
+    diffusivity_m2_s: float = 1.0e-6,
+    thermal_expansivity_per_k: float = 3.0e-5,
+    mantle_density_kg_m3: float = 3300.0,
+    water_density_kg_m3: float = 1030.0,
+    ridge_depth_m: float = 2500.0,
+) -> dict[str, float]:
+    """Half-space cooling model for oceanic lithosphere surface heat flow and seafloor depth."""
+    age = _finite(age_myr, "age_myr", positive=True)
+    t_m = _finite(mantle_temp_k, "mantle_temp_k", positive=True)
+    t_0 = _finite(surface_temp_k, "surface_temp_k", positive=True)
+    if t_m <= t_0:
+        raise ValueError("mantle_temp_k must be > surface_temp_k")
+    k_th = _finite(conductivity_w_m_k, "conductivity_w_m_k", positive=True)
+    kappa = _finite(diffusivity_m2_s, "diffusivity_m2_s", positive=True)
+    alpha = _finite(thermal_expansivity_per_k, "thermal_expansivity_per_k", positive=True)
+    rho_m = _finite(mantle_density_kg_m3, "mantle_density_kg_m3", positive=True)
+    rho_w = _finite(water_density_kg_m3, "water_density_kg_m3", nonnegative=True)
+    if rho_m <= rho_w:
+        raise ValueError("mantle_density_kg_m3 must be > water_density_kg_m3")
+    d_ridge = _finite(ridge_depth_m, "ridge_depth_m", nonnegative=True)
+    t_sec = age * 1.0e6 * 365.25 * 86400.0
+    dt = t_m - t_0
+    q_surf = (k_th * dt) / math.sqrt(math.pi * kappa * t_sec)
+    subsidence = ((2.0 * rho_m * alpha * dt) / (rho_m - rho_w)) * math.sqrt((kappa * t_sec) / math.pi)
+    return {
+        "heat_flow_w_m2": q_surf,
+        "subsidence_m": subsidence,
+        "seafloor_depth_m": d_ridge + subsidence,
+    }
+
+
 EXAM_REFERENCE_CATALOG = {
     "atwood_machine": atwood_machine,
     "conical_pendulum": conical_pendulum,
@@ -2438,6 +2597,12 @@ EXAM_REFERENCE_CATALOG = {
     "two_state_protein_folding": two_state_protein_folding,
     "renal_clearance_gfr": renal_clearance_gfr,
     "mantle_rayleigh_convection": mantle_rayleigh_convection,
+    "crossed_eb_cycloid_drift": crossed_eb_cycloid_drift,
+    "relativistic_doppler_optics": relativistic_doppler_optics,
+    "debye_huckel_activity": debye_huckel_activity,
+    "boltzmann_ion_channel": boltzmann_ion_channel,
+    "davenport_acid_base": davenport_acid_base,
+    "oceanic_lithosphere_cooling": oceanic_lithosphere_cooling,
 }
 
 

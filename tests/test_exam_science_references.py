@@ -794,7 +794,7 @@ class TestExamScienceReferences(unittest.TestCase):
         )
 
     def test_generalized_exam_reference_catalog(self) -> None:
-        self.assertEqual(len(EXAM_REFERENCE_CATALOG), 98)
+        self.assertEqual(len(EXAM_REFERENCE_CATALOG), 104)
         for sys_id in EXAM_REFERENCE_CATALOG:
             with self.subTest(system_id=sys_id):
                 out = solve_exam_reference(sys_id)
@@ -1048,6 +1048,23 @@ class TestExamScienceReferences(unittest.TestCase):
         mantle = solve_exam_reference("mantle_rayleigh_convection")
         self.assertEqual(float(mantle["is_convecting"]), 1.0)
         self.assertGreater(float(mantle["nusselt_number"]), 10.0)
+        eb = solve_exam_reference("crossed_eb_cycloid_drift")
+        self.assertAlmostEqual(float(eb["drift_speed_mps"]), 1.0e5, places=6)
+        self.assertGreater(float(eb["x_m"]), 0.0)
+        rdop = solve_exam_reference("relativistic_doppler_optics")
+        self.assertGreater(float(rdop["observed_freq_hz"]), 5.0e14)
+        self.assertLess(float(rdop["redshift_z"]), 0.0)
+        dh = solve_exam_reference("debye_huckel_activity")
+        self.assertAlmostEqual(float(dh["ionic_strength_mol_kg"]), 0.01, places=12)
+        self.assertLess(float(dh["mean_activity_coeff"]), 1.0)
+        chan = solve_exam_reference("boltzmann_ion_channel")
+        self.assertGreater(float(chan["open_probability"]), 0.5)
+        self.assertLess(float(chan["channel_current_pa"]), 0.0)
+        dav = solve_exam_reference("davenport_acid_base")
+        self.assertAlmostEqual(float(dav["ph"]), 7.4, delta=0.05)
+        lith = solve_exam_reference("oceanic_lithosphere_cooling")
+        self.assertGreater(float(lith["seafloor_depth_m"]), 2500.0)
+        self.assertGreater(float(lith["heat_flow_w_m2"]), 0.0)
         with self.assertRaises(ValueError):
             solve_exam_reference("unknown_system")
         with self.assertRaises(ValueError):
@@ -1096,6 +1113,10 @@ class TestExamScienceReferences(unittest.TestCase):
             solve_exam_reference("gauss_charged_sphere", sphere_radius_m=0.0)
         with self.assertRaises(ValueError):
             solve_exam_reference("renal_clearance_gfr", gfr_ml_min=0.0)
+        with self.assertRaises(ValueError):
+            solve_exam_reference("relativistic_doppler_optics", beta=1.0)
+        with self.assertRaises(ValueError):
+            solve_exam_reference("oceanic_lithosphere_cooling", mantle_temp_k=200.0)
 
 
 if __name__ == "__main__":
