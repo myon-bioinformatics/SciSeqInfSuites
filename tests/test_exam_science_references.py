@@ -794,7 +794,7 @@ class TestExamScienceReferences(unittest.TestCase):
         )
 
     def test_generalized_exam_reference_catalog(self) -> None:
-        self.assertEqual(len(EXAM_REFERENCE_CATALOG), 62)
+        self.assertEqual(len(EXAM_REFERENCE_CATALOG), 68)
         for sys_id in EXAM_REFERENCE_CATALOG:
             with self.subTest(system_id=sys_id):
                 out = solve_exam_reference(sys_id)
@@ -940,6 +940,25 @@ class TestExamScienceReferences(unittest.TestCase):
         atm = solve_exam_reference("hydrostatic_barometric_atmosphere")
         self.assertLess(float(atm["pressure_pa"]), 101325.0)
         self.assertGreater(float(atm["scale_height_m"]), 8000.0)
+        brew = solve_exam_reference("brewster_fresnel_optics")
+        self.assertLess(float(brew["reflectance_p"]), 1e-12)
+        self.assertGreater(float(brew["reflectance_s"]), 0.1)
+        vent = solve_exam_reference("bernoulli_venturi_flow")
+        self.assertAlmostEqual(float(vent["velocity2_mps"]), 6.0, places=9)
+        self.assertGreater(float(vent["dynamic_pressure_drop_pa"]), 10000.0)
+        muon = solve_exam_reference("relativistic_muon_decay")
+        self.assertGreater(float(muon["lorentz_gamma"]), 10.0)
+        self.assertGreater(float(muon["survival_fraction_rel"]), float(muon["survival_fraction_classical"]))
+        bv = solve_exam_reference("butler_volmer_kinetics")
+        self.assertGreater(float(bv["net_current_a_m2"]), 0.0)
+        bv_eq = solve_exam_reference("butler_volmer_kinetics", overpotential_v=0.0)
+        self.assertAlmostEqual(float(bv_eq["net_current_a_m2"]), 0.0, places=12)
+        dogma = solve_exam_reference("central_dogma_expression")
+        self.assertAlmostEqual(float(dogma["mrna_steady_state"]), 25.0, places=9)
+        self.assertAlmostEqual(float(dogma["protein_steady_state"]), 5000.0, places=9)
+        omori = solve_exam_reference("omori_seismic_epicenter")
+        self.assertGreater(float(omori["epicenter_distance_m"]), 100000.0)
+        self.assertAlmostEqual(float(omori["s_travel_time_s"]) - float(omori["p_travel_time_s"]), 12.0, places=9)
         with self.assertRaises(ValueError):
             solve_exam_reference("unknown_system")
         with self.assertRaises(ValueError):
@@ -966,6 +985,10 @@ class TestExamScienceReferences(unittest.TestCase):
             solve_exam_reference("doppler_acoustic_shift", source_speed_mps=350.0)
         with self.assertRaises(ValueError):
             solve_exam_reference("hydrostatic_barometric_atmosphere", altitude_m=50000.0)
+        with self.assertRaises(ValueError):
+            solve_exam_reference("relativistic_muon_decay", beta=1.0)
+        with self.assertRaises(ValueError):
+            solve_exam_reference("omori_seismic_epicenter", vp_mps=3000.0, vs_mps=3700.0)
 
 
 if __name__ == "__main__":
