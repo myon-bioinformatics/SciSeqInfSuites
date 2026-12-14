@@ -103,6 +103,18 @@ from ssislib.exam_science_catalog import EXAM_REFERENCE_CATALOG, solve_exam_refe
 
 
 class TestExamScienceReferences(unittest.TestCase):
+    def test_common_ion_solubility_preserves_small_positive_roots(self) -> None:
+        for ksp, concentration in ((1e-22, 1.0), (1.8e-10, 0.01), (1e200, 1e250), (1e300, 0.0)):
+            with self.subTest(ksp=ksp, concentration=concentration):
+                out = solve_exam_reference(
+                    "solubility_product_common_ion", ksp=ksp, common_ion_mol_l=concentration
+                )
+                solubility = out["solubility_mol_l"]
+                self.assertGreater(solubility, 0.0)
+                self.assertTrue(math.isclose(solubility * (solubility + concentration), ksp, rel_tol=1e-13))
+                if not concentration:
+                    self.assertEqual(solubility, out["pure_water_solubility_mol_l"])
+
     def test_two_body_spring_conservation_and_initial_state(self) -> None:
         s0 = two_body_spring_state(0.0)
         self.assertAlmostEqual(s0["x1_m"], 0.0, places=12)

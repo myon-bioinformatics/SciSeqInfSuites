@@ -575,8 +575,10 @@ def solubility_product_common_ion(
     """Molar solubility s of AB salt in presence of common ion concentration C."""
     ksp_val = _finite(ksp, "ksp", positive=True)
     c_comm = _finite(common_ion_mol_l, "common_ion_mol_l", nonnegative=True)
-    solubility = 0.5 * (-c_comm + math.sqrt(c_comm * c_comm + 4.0 * ksp_val))
     pure_sol = math.sqrt(ksp_val)
+    # Rationalize the positive root to avoid subtracting nearly equal terms.
+    half_common = c_comm * 0.5
+    solubility = ksp_val / (half_common + math.hypot(half_common, pure_sol)) if c_comm else pure_sol
     return {
         "solubility_mol_l": solubility,
         "pure_water_solubility_mol_l": pure_sol,
