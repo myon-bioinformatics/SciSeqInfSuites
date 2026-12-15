@@ -11,6 +11,7 @@ import math
 import os
 import re
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -110,6 +111,58 @@ def series_error(reference, observed):
     return compare_waveforms(reference, observed)["max_abs_diff"]
 
 
+def exam_git(root, *args):
+    return _cli.run_command(
+        _cli.Command(["git", "-C", str(root), *args]), check=True,
+        timeout=10, max_output_bytes=200_000).stdout
+
+
+def verify_exam_checkout(root, expected_sha=None):
+    """Prove the staged source bytes belong to the selected FFSS revision."""
+    sha = exam_git(root, "rev-parse", "HEAD").strip()
+    if not re.fullmatch(r"[0-9a-f]{40}", sha):
+        raise ValueError("missing exam provider checkout identity")
+    if expected_sha is not None and sha != expected_sha:
+        raise ValueError(f"exam provider SHA mismatch: expected {expected_sha}, got {sha}")
+
+    # Git's committed tree, not the sparse worktree, defines the expected
+    # files. Include support modules and specialized simulations as well as
+    # every generalized exam wave.
+    core = {"__init__.py", "simulation_inputs.py", "rk4.py",
+            "generalized_exam_suite.py", "generalized_exam_engine.py"}
+    blobs = {}
+    for entry in exam_git(root, "ls-tree", "-rz", sha, "fluidlib").split("\0"):
+        if not entry:
+            continue
+        meta, path = entry.split("\t", 1)
+        name = Path(path).name
+        if Path(path).parent != Path("fluidlib"):
+            continue
+        if name in core or (name.endswith(".py") and
+                            (name.startswith("generalized_exam_") or name.endswith("_sim.py"))):
+            mode, kind, blob = meta.split()
+            if kind != "blob" or mode not in ("100644", "100755"):
+                raise ValueError(f"not a regular provider source: {path}")
+            blobs[path] = blob
+    required = {f"fluidlib/{name}" for name in core}
+    if missing := required - blobs.keys():
+        raise ValueError(f"missing from exam provider commit: {sorted(missing)}")
+    paths = sorted(blobs)
+    for path in paths:
+        if not (root / path).is_file() or (root / path).is_symlink():
+            raise ValueError(f"missing or nonregular sparse checkout source: {path}")
+    hashes = exam_git(root, "hash-object", "--no-filters", "--", *paths).splitlines()
+    for path, actual in zip(paths, hashes, strict=True):
+        if actual != blobs[path]:
+            raise ValueError(f"exam provider source differs from pinned blob: {path}")
+    names = sorted(Path(path).stem for path in paths
+                   if path.startswith("fluidlib/generalized_exam_wave_"))
+    actual_names = sorted(path.stem for path in (root / "fluidlib").glob("generalized_exam_wave_*.py"))
+    if actual_names != names:
+        raise ValueError("unexpected exam wave source outside pinned tree")
+    return sha, names
+
+
 class ExamProvider:
     @classmethod
     def setUpClass(cls):
@@ -117,14 +170,9 @@ class ExamProvider:
         if not value:
             raise unittest.SkipTest("explicit exam provider not staged")
         cls.root = Path(value).resolve(strict=True)
-        git = _cli.run_command(
-            _cli.Command(["git", "-C", str(cls.root), "rev-parse", "HEAD"]),
-            check=True, timeout=10, max_output_bytes=4096)
-        sha = git.stdout.strip()
-        if not re.fullmatch(r"[0-9a-f]{40}", sha):
-            raise ValueError("missing exam provider checkout identity")
-        print(f"FFSS exam provider {sha}")
-        cls.sha = sha
+        cls.sha, cls.wave_names = verify_exam_checkout(
+            cls.root, os.environ.get("SSIS_EXAM_PROVIDER_SHA"))
+        print(f"FFSS exam provider {cls.sha}")
         # Load the actual package so shared relative imports use this same
         # staged checkout. No process search-path changes or module aliases.
         cls.package = _cli.load_vendored(
@@ -804,6 +852,45 @@ class ExamScienceCrossRepo(ExamProvider, unittest.TestCase):
 
 
 class EvidenceTests(unittest.TestCase):
+    def test_exam_checkout_rejects_wrong_revision_missing_and_modified_source(self):
+        # Independent local commit so CI's shared sparse checkout is never
+        # mutated by negative tests (including concurrent pytest/unittest).
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            exam_git(root, "init", "-q")
+            package = root / "fluidlib"
+            package.mkdir()
+            for name in ("__init__", "simulation_inputs", "rk4",
+                         "generalized_exam_suite", "generalized_exam_engine",
+                         "generalized_exam_wave_fixture", "fixture_sim"):
+                (package / f"{name}.py").write_bytes(b"# fixture\n")
+            exam_git(root, "add", "fluidlib")
+            exam_git(root, "-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid",
+                     "commit", "-qm", "exam fixture")
+            sha = exam_git(root, "rev-parse", "HEAD").strip()
+            self.assertEqual(verify_exam_checkout(root, sha),
+                             (sha, ["generalized_exam_wave_fixture"]))
+            with self.assertRaisesRegex(ValueError, "SHA mismatch"):
+                verify_exam_checkout(root, "0" * 40)
+            for name in ("generalized_exam_wave_fixture.py", "generalized_exam_engine.py",
+                         "simulation_inputs.py", "fixture_sim.py"):
+                with self.subTest(name=name):
+                    source = package / name
+                    original = source.read_bytes()
+                    source.unlink()
+                    with self.assertRaisesRegex(ValueError, "sparse checkout source"):
+                        verify_exam_checkout(root, sha)
+                    source.write_bytes(b"# modified\n")
+                    with self.assertRaisesRegex(ValueError, "differs from pinned blob"):
+                        verify_exam_checkout(root, sha)
+                    source.write_bytes(original)
+            extra = package / "generalized_exam_wave_untracked.py"
+            extra.write_bytes(b"# unexpected\n")
+            with self.assertRaisesRegex(ValueError, "unexpected exam wave"):
+                verify_exam_checkout(root, sha)
+            extra.unlink()
+            self.assertEqual(verify_exam_checkout(root, sha)[0], sha)
+
     def test_missing_and_old_current_fail_even_if_energy_passes(self):
         # Explicitly reject incomplete and unequal observation sequences.
         with self.assertRaises(AssertionError):

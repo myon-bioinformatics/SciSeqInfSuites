@@ -160,7 +160,8 @@ class UnifiedCIProducerTests(unittest.TestCase):
         # wave modules before either consumer; reject a suite-only sparse list.
         exam_step = job.split("- name: Stage pinned FFSS exam simulation provider", 1)[1].split("\n      - name:", 1)[0]
         self.assertIn("if: matrix.os == 'ubuntu-latest'", exam_step)
-        self.assertRegex(exam_step, r"(?m)^          ref: [0-9a-f]{40}(?: |$)")
+        self.assertRegex(job, r"(?m)^      SSIS_EXAM_PROVIDER_SHA: [0-9a-f]{40}(?: |$)")
+        self.assertIn("ref: ${{ env.SSIS_EXAM_PROVIDER_SHA }}", exam_step)
         self.assertIn("path: .test-deps/exam/FluidFullSpeedSimulation", exam_step)
         self.assertIn("sparse-checkout-cone-mode: false", exam_step)
         self.assertIn("fluidlib/generalized_exam_*.py", exam_step)
