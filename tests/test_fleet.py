@@ -163,8 +163,8 @@ class UnifiedCIProducerTests(unittest.TestCase):
         report_line = next(line for line in collector.splitlines() if "expected-reports:" in line)
         pr, full = map(json.loads, re.findall(r"'(\[.*?\])'", matrix_line))
         pr_reports, full_reports = map(json.loads, re.findall(r"'(\[.*?\])'", report_line))
-        self.assertEqual([(row["os"], row["python-version"]) for row in pr],
-                         [("ubuntu-latest", "3.15")])
+        self.assertCountEqual([(row["os"], row["python-version"]) for row in pr],
+                              [("ubuntu-latest", "3.12"), ("ubuntu-latest", "3.15")])
         self.assertCountEqual([(row["os"], row["python-version"]) for row in full],
                               [("ubuntu-latest", "3.12"),
                                ("ubuntu-latest", "3.15"), ("windows-latest", "3.15"),
