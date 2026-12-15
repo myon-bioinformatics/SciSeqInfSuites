@@ -1137,6 +1137,15 @@ class SpectralReferenceTests(unittest.TestCase):
 
 
 class LapicqueCyclotronWaveTests(unittest.TestCase):
+    def test_lapicque_short_pulse_has_finite_threshold_and_charge(self):
+        system = "lapicque_strength_duration"
+        short = solve_exam_reference(system, pulse_duration_s=1e-20)
+        self.assertTrue(math.isfinite(short["threshold_current_a"]))
+        # For d/tau near zero, charge approaches rheobase_current * tau.
+        self.assertTrue(math.isclose(short["threshold_charge_c"], 5e-12, rel_tol=1e-14))
+        with self.assertRaisesRegex(ValueError, "pulse duration is too small"):
+            solve_exam_reference(system, pulse_duration_s=1e-40, membrane_tau_s=1e300)
+
     def test_wave_models_registered_and_accurate(self):
         lap = solve_exam_reference("lapicque_strength_duration", pulse_duration_s=0.005 * math.log(2.0))
         self.assertAlmostEqual(lap["chronaxie_s"], 0.005 * math.log(2.0), places=12)

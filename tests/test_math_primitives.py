@@ -190,6 +190,29 @@ class MathPrimitivesTests(unittest.TestCase):
         self.assertAlmostEqual(mir["z_turn_m"], 0.5 * math.radians(1e-7), places=14)
         self.assertGreater(rutherford_scattering_angle()["scattering_angle_rad"], 0.0)
 
+    def test_epsilon_conventions(self):
+        self.assertEqual(mp.MACHINE_EPS, math.ulp(1.0))
+        self.assertIn("EPS_ODE_REGIME", mp.TOLERANCES)
+        self.assertTrue(mp.near_zero(0.0))
+        self.assertTrue(mp.near_zero(2.0 * mp.MACHINE_EPS * 1e3, 1e3))
+        self.assertFalse(mp.near_zero(1e-6, 1.0))
+
+    def test_harmonic_state_and_oscillators(self):
+        from ssislib.coupled_modes_reference import coupled_modes_state
+        from ssislib.mutual_inductance_reference import mutual_inductance_lc_state
+        from ssislib.plasma_oscillation_reference import plasma_frequency_state
+
+        x0, v0 = mp.harmonic_state(2.0, 3.0, 0.0, 4.0)
+        self.assertEqual((x0, v0), (14.0, 3.0))
+
+        xs, vs = mp.harmonic_state(1.0, 2.0, 1e-9, 1.0)
+        self.assertAlmostEqual(xs, 3.0, places=10)
+        self.assertAlmostEqual(vs, 2.0, places=10)
+
+        self.assertAlmostEqual(coupled_modes_state(0.0)["x1_m"], 1.0, places=12)
+        self.assertAlmostEqual(mutual_inductance_lc_state(0.0)["q1_c"], 2.0, places=12)
+        self.assertAlmostEqual(plasma_frequency_state(0.0)["displacement_m"], 1e-4, places=14)
+
 
 if __name__ == "__main__":
     unittest.main()

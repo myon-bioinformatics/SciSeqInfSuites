@@ -10,6 +10,33 @@ import math
 
 from ssislib.vacuum_validation import _finite
 
+# Machine epsilon convention aligned with PythDRagoras (_EPS = math.ulp(1.0)),
+# paired with explicit named tolerances (SakAnalytics TOLERANCES pattern) rather than inline magic numbers.
+MACHINE_EPS: float = math.ulp(1.0)
+EPS_AGM_CONVERGENCE: float = 4.0 * MACHINE_EPS
+EPS_UNIT_CLAMP: float = 1e-12
+EPS_ODE_REGIME: float = 1e-12
+EPS_TAYLOR_EXP: float = 1e-6
+EPS_TAYLOR_TRIG: float = 1e-4
+EPS_RAMP_SMALL: float = 1e-2
+
+TOLERANCES: dict[str, float] = {
+    "MACHINE_EPS": MACHINE_EPS,
+    "EPS_AGM_CONVERGENCE": EPS_AGM_CONVERGENCE,
+    "EPS_UNIT_CLAMP": EPS_UNIT_CLAMP,
+    "EPS_ODE_REGIME": EPS_ODE_REGIME,
+    "EPS_TAYLOR_EXP": EPS_TAYLOR_EXP,
+    "EPS_TAYLOR_TRIG": EPS_TAYLOR_TRIG,
+    "EPS_RAMP_SMALL": EPS_RAMP_SMALL,
+}
+
+
+def near_zero(value: float, scale: float = 1.0, *, rel_tol: float = EPS_AGM_CONVERGENCE) -> bool:
+    """Return True when ``|value| <= rel_tol * max(|scale|, 0)`` (relative zero check)."""
+    value = _finite(value, "value")
+    scale = _finite(scale, "scale")
+    return abs(value) <= rel_tol * abs(scale)
+
 
 def versine(theta: float) -> float:
     """Stable ``1 - cos(theta) = 2 * sin(theta / 2)^2`` without cancellation near 0."""
@@ -35,7 +62,7 @@ def complete_elliptic_k(k: float) -> float:
     for _ in range(32):
         a_next = 0.5 * (a + b)
         b_next = math.sqrt(a * b)
-        if abs(a_next - b_next) <= 1e-15 * a_next:
+        if near_zero(a_next - b_next, a_next, rel_tol=EPS_AGM_CONVERGENCE):
             a = a_next
             break
         a, b = a_next, b_next
@@ -64,7 +91,7 @@ def exp_diff_ratio(r1: float, r2: float, t: float) -> float:
         return 0.0
     r_min = min(r1, r2)
     u = abs(r2 - r1) * t
-    if u < 1e-6:
+    if u < EPS_TAYLOR_EXP:
         factor = 1.0 - 0.5 * u + (u * u) / 6.0 - (u * u * u) / 24.0
     else:
         factor = -math.expm1(-u) / u
@@ -76,13 +103,13 @@ def log_ratio_over_diff(r1: float, r2: float) -> float:
     r1 = _finite(r1, "r1", positive=True)
     r2 = _finite(r2, "r2", positive=True)
     rel = (r1 - r2) / r2
-    if abs(rel) < 1e-6:
+    if abs(rel) < EPS_TAYLOR_EXP:
         # ln(1 + rel) / (r2 * rel) = (1 - rel/2 + rel^2/3 - rel^3/4) / r2
         return (1.0 - 0.5 * rel + (rel * rel) / 3.0 - (rel * rel * rel) / 4.0) / r2
     return math.log1p(rel) / (r1 - r2)
 
 
-def clamp_unit(value: float, *, tol: float = 1e-12) -> float:
+def clamp_unit(value: float, *, tol: float = EPS_UNIT_CLAMP) -> float:
     """Clamp ``value`` into ``[-1, 1]`` within float rounding tolerance ``tol``."""
     value = _finite(value, "value")
     if abs(value) > 1.0 + tol:
@@ -128,7 +155,7 @@ def damped_second_order_state(
     disc = g_sq - w_sq
     scale = max(g_sq, w_sq)
 
-    if disc < -1e-12 * scale:
+    if disc < -EPS_ODE_REGIME * scale:
         regime = "underdamped"
         wd = math.sqrt(-disc)
         exp_t = math.exp(-gamma * t)
@@ -137,7 +164,7 @@ def damped_second_order_state(
         b_coef = (v0 + gamma * x0) / wd
         x = exp_t * (x0 * cos_t + b_coef * sin_t)
         v = exp_t * (v0 * cos_t - (gamma * v0 + w_sq * x0) / wd * sin_t)
-    elif abs(disc) <= 1e-12 * scale:
+    elif near_zero(disc, scale, rel_tol=EPS_ODE_REGIME):
         regime = "critically_damped"
         b_coef = v0 + gamma * x0
         exp_t = math.exp(-gamma * t)
@@ -177,7 +204,7 @@ def integrate_clockwise_rotation_2d(
     vx = vx0 * cos_u + vy0 * sin_u
     vy = -vx0 * sin_u + vy0 * cos_u
 
-    if abs(u) < 1e-4:
+    if abs(u) < EPS_TAYLOR_TRIG:
         u2 = u * u
         sinc_u = 1.0 - u2 / 6.0 + (u2 * u2) / 120.0
         versinc_u = 0.5 * u - (u * u2) / 24.0 + (u * u2 * u2) / 720.0
@@ -193,7 +220,7 @@ def integrate_clockwise_rotation_2d(
 def exp1_ramp(x: float) -> float:
     """Stable ``x - (1 - exp(-x))`` for ``x >= 0``, avoiding cancellation for small ``x``."""
     x = _finite(x, "x", nonnegative=True)
-    if x < 0.01:
+    if x < EPS_RAMP_SMALL:
         return x * x * (0.5 + x * (-1.0 / 6.0 + x * (1.0 / 24.0 + x * (-1.0 / 120.0 + x / 720.0))))
     if math.isfinite(x):
         return x + math.expm1(-x)
@@ -224,6 +251,28 @@ def spherical_normal_rate(latitude_deg: float, omega: float, *, include_poles: b
     elif lat <= -90.0 or lat >= 90.0 or lat == 0.0:
         raise ValueError("latitude_deg must be in (-90, 90) and non-zero")
     return omega * math.sin(math.radians(lat))
+
+
+def harmonic_state(x0: float, v0: float, omega: float, t: float) -> tuple[float, float]:
+    """Exact state ``(x, v)`` of undamped harmonic oscillator ``x'' + omega^2 * x = 0`` at ``t >= 0``."""
+    x0 = _finite(x0, "x0")
+    v0 = _finite(v0, "v0")
+    omega = _finite(omega, "omega", nonnegative=True)
+    t = _finite(t, "t", nonnegative=True)
+
+    u = omega * t
+    c = math.cos(u)
+    s = math.sin(u)
+    if abs(u) < EPS_TAYLOR_TRIG:
+        u2 = u * u
+        sinc_u = 1.0 - u2 / 6.0 + (u2 * u2) / 120.0
+        disp_v = t * sinc_u
+    else:
+        disp_v = s / omega
+    x = x0 * c + v0 * disp_v
+    v = -x0 * omega * s + v0 * c
+    return x, v
+
 
 
 

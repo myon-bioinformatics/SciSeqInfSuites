@@ -2,6 +2,7 @@
 
 import math
 
+from ssislib.math_primitives import harmonic_state
 from ssislib.vacuum_validation import _finite
 
 
@@ -30,11 +31,8 @@ def mutual_inductance_lc_state(
     q_plus_0 = 0.5 * (q1_0 + q2_0)
     q_minus_0 = 0.5 * (q1_0 - q2_0)
 
-    q_plus = q_plus_0 * math.cos(omega_plus * t)
-    i_plus = -q_plus_0 * omega_plus * math.sin(omega_plus * t)
-
-    q_minus = q_minus_0 * math.cos(omega_minus * t)
-    i_minus = -q_minus_0 * omega_minus * math.sin(omega_minus * t)
+    q_plus, i_plus = harmonic_state(q_plus_0, 0.0, omega_plus, t)
+    q_minus, i_minus = harmonic_state(q_minus_0, 0.0, omega_minus, t)
 
     q1 = q_plus + q_minus
     q2 = q_plus - q_minus

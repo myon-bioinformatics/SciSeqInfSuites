@@ -19,14 +19,17 @@ def lapicque_strength_duration(
     i_rh = _finite(rheobase_current_a, "rheobase_current_a", positive=True)
     tau = _finite(membrane_tau_s, "membrane_tau_s", positive=True)
     chronaxie = tau * math.log(2.0)
-    factor = 1.0 - math.exp(-d / tau)
-    i_th = i_rh / factor
-    q_th = i_th * d
+    factor = -math.expm1(-d / tau)
+    if factor == 0.0:
+        raise ValueError("pulse duration is too small relative to the membrane time constant")
+    i_th = _finite(i_rh / factor, "threshold_current_a", positive=True)
+    q_th = _finite(i_th * d, "threshold_charge_c", positive=True)
+    ratio = _finite(1.0 / factor, "rheobase_ratio", positive=True)
     return {
         "chronaxie_s": chronaxie,
         "threshold_current_a": i_th,
         "threshold_charge_c": q_th,
-        "rheobase_ratio": i_th / i_rh,
+        "rheobase_ratio": ratio,
     }
 
 
