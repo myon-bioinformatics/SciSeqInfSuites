@@ -253,5 +253,27 @@ def spherical_normal_rate(latitude_deg: float, omega: float, *, include_poles: b
     return omega * math.sin(math.radians(lat))
 
 
+def harmonic_state(x0: float, v0: float, omega: float, t: float) -> tuple[float, float]:
+    """Exact state ``(x, v)`` of undamped harmonic oscillator ``x'' + omega^2 * x = 0`` at ``t >= 0``."""
+    x0 = _finite(x0, "x0")
+    v0 = _finite(v0, "v0")
+    omega = _finite(omega, "omega", nonnegative=True)
+    t = _finite(t, "t", nonnegative=True)
+
+    u = omega * t
+    c = math.cos(u)
+    s = math.sin(u)
+    if abs(u) < EPS_TAYLOR_TRIG:
+        u2 = u * u
+        sinc_u = 1.0 - u2 / 6.0 + (u2 * u2) / 120.0
+        disp_v = t * sinc_u
+    else:
+        disp_v = s / omega
+    x = x0 * c + v0 * disp_v
+    v = -x0 * omega * s + v0 * c
+    return x, v
+
+
+
 
 
