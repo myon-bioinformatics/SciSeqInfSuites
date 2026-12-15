@@ -11,6 +11,7 @@ non-inertial frame, eliminating constraint tension via the Euler-Lagrange equati
 
 import math
 
+from ssislib.math_primitives import complete_elliptic_k
 from ssislib.vacuum_validation import _finite
 
 
@@ -35,23 +36,6 @@ def small_angle_period(length, a=0.0, g=9.80665):
     length = _finite(length, "length", positive=True)
     g_eff, _ = apparent_gravity(a=a, g=g)
     return 2.0 * math.pi * math.sqrt(length / g_eff)
-
-
-def complete_elliptic_k(k):
-    """Complete elliptic integral of the first kind ``K(k)`` via arithmetic-geometric mean."""
-    k = _finite(k, "k", nonnegative=True)
-    if k >= 1.0:
-        raise ValueError("k must be in [0, 1)")
-    a = 1.0
-    b = math.sqrt(1.0 - k * k)
-    for _ in range(32):
-        a_next = 0.5 * (a + b)
-        b_next = math.sqrt(a * b)
-        if abs(a_next - b_next) <= 1e-15 * a_next:
-            a = a_next
-            break
-        a, b = a_next, b_next
-    return math.pi / (2.0 * a)
 
 
 def exact_period(length, amplitude, a=0.0, g=9.80665):

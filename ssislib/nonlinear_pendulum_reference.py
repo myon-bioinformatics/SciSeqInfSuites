@@ -2,6 +2,7 @@
 
 import math
 
+from ssislib.math_primitives import complete_elliptic_k, versine
 from ssislib.vacuum_validation import _finite
 
 
@@ -21,21 +22,13 @@ def nonlinear_pendulum_period(
         raise ValueError("theta0_rad must be < pi")
 
     t0 = 2.0 * math.pi * math.sqrt(length / g)
-    a = 1.0
-    b = math.cos(0.5 * theta0)
-    for _ in range(30):
-        a_next = 0.5 * (a + b)
-        b_next = math.sqrt(a * b)
-        a, b = a_next, b_next
-        if abs(a - b) <= 1e-15 * a:
-            break
-
-    period = t0 / a
-    energy = mass * g * length * (1.0 - math.cos(theta0))
+    ratio = (2.0 / math.pi) * complete_elliptic_k(math.sin(0.5 * theta0))
+    period = t0 * ratio
+    energy = mass * g * length * versine(theta0)
 
     return {
         "small_angle_period_s": t0,
         "exact_period_s": period,
-        "period_ratio": period / t0,
+        "period_ratio": ratio,
         "initial_energy_j": energy,
     }

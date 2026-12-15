@@ -2,6 +2,7 @@
 
 import math
 
+from ssislib.math_primitives import exp_diff_ratio
 from ssislib.vacuum_validation import _finite
 
 
@@ -24,16 +25,14 @@ def bateman_two_step_state(
 
     total0 = a0 + b0 + c0
     n_a = a0 * math.exp(-la * t)
-    if abs(lb - la) < 1e-12 * max(la, lb):
-        n_b = (b0 + la * a0 * t) * math.exp(-la * t)
-        t_peak = max(0.0, (a0 - b0) / (la * a0)) if a0 > 0.0 else 0.0
+    n_b = b0 * math.exp(-lb * t) + a0 * la * exp_diff_ratio(la, lb, t)
+    if a0 == 0.0:
+        t_peak = 0.0
+    elif abs(lb - la) < 1e-12 * max(la, lb):
+        t_peak = max(0.0, (a0 - b0) / (la * a0))
     else:
-        n_b = b0 * math.exp(-lb * t) + a0 * (la / (lb - la)) * (math.exp(-la * t) - math.exp(-lb * t))
-        if a0 > 0.0:
-            ratio = (lb / la) * (1.0 - (b0 * (lb - la)) / (la * a0))
-            t_peak = max(0.0, math.log(ratio) / (lb - la)) if ratio > 0.0 else 0.0
-        else:
-            t_peak = 0.0
+        ratio = (lb / la) * (1.0 - (b0 * (lb - la)) / (la * a0))
+        t_peak = max(0.0, math.log(ratio) / (lb - la)) if ratio > 0.0 else 0.0
     n_c = total0 - n_a - n_b
 
     return {

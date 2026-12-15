@@ -2,6 +2,7 @@
 
 import math
 
+from ssislib.math_primitives import exp_diff_ratio, log_ratio_over_diff
 from ssislib.vacuum_validation import _finite
 
 
@@ -19,14 +20,9 @@ def consecutive_reaction_state(
     rate2 = _finite(k2, "k2", positive=True)
 
     a_conc = init_a * math.exp(-rate1 * t)
-    if abs(rate1 - rate2) <= 1e-12:
-        b_conc = init_a * rate1 * t * math.exp(-rate1 * t)
-        t_b_max = 1.0 / rate1
-        b_max = init_a * math.exp(-1.0)
-    else:
-        b_conc = init_a * (rate1 / (rate2 - rate1)) * (math.exp(-rate1 * t) - math.exp(-rate2 * t))
-        t_b_max = math.log(rate1 / rate2) / (rate1 - rate2)
-        b_max = init_a * ((rate2 / rate1) ** (rate2 / (rate1 - rate2)))
+    b_conc = init_a * rate1 * exp_diff_ratio(rate1, rate2, t)
+    t_b_max = log_ratio_over_diff(rate1, rate2)
+    b_max = init_a * rate1 * exp_diff_ratio(rate1, rate2, t_b_max)
     c_conc = init_a - a_conc - b_conc
 
     return {
