@@ -2,6 +2,7 @@
 
 import math
 
+from ssislib.math_primitives import harmonic_state
 from ssislib.vacuum_validation import _finite
 
 EPSILON_0 = 8.8541878128e-12
@@ -25,8 +26,7 @@ def plasma_frequency_state(
 
     omega_p = math.sqrt((n_e * E_CHARGE * E_CHARGE) / (EPSILON_0 * M_ELECTRON))
     debye_m = math.sqrt((EPSILON_0 * K_BOLTZMANN * temp) / (n_e * E_CHARGE * E_CHARGE))
-    x_t = x0 * math.cos(omega_p * t)
-    v_t = -x0 * omega_p * math.sin(omega_p * t)
+    x_t, v_t = harmonic_state(x0, 0.0, omega_p, t)
 
     return {
         "time_s": t,

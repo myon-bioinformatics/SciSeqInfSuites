@@ -2,6 +2,7 @@
 
 import math
 
+from ssislib.math_primitives import harmonic_state
 from ssislib.vacuum_validation import _finite
 
 
@@ -35,14 +36,8 @@ def coupled_modes_state(
     q_anti_0 = 0.5 * (x1_0 - x2_0)
     dq_anti_0 = 0.5 * (v1_0 - v2_0)
 
-    c1, s1 = math.cos(omega_sym * t), math.sin(omega_sym * t)
-    c2, s2 = math.cos(omega_anti * t), math.sin(omega_anti * t)
-
-    q_sym = q_sym_0 * c1 + (dq_sym_0 / omega_sym) * s1
-    dq_sym = -q_sym_0 * omega_sym * s1 + dq_sym_0 * c1
-
-    q_anti = q_anti_0 * c2 + (dq_anti_0 / omega_anti) * s2
-    dq_anti = -q_anti_0 * omega_anti * s2 + dq_anti_0 * c2
+    q_sym, dq_sym = harmonic_state(q_sym_0, dq_sym_0, omega_sym, t)
+    q_anti, dq_anti = harmonic_state(q_anti_0, dq_anti_0, omega_anti, t)
 
     x1 = q_sym + q_anti
     x2 = q_sym - q_anti
