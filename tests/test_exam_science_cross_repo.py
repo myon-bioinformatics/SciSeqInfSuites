@@ -110,7 +110,7 @@ def series_error(reference, observed):
     return compare_waveforms(reference, observed)["max_abs_diff"]
 
 
-class ExamScienceCrossRepo(unittest.TestCase):
+class ExamProviderTestCase(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         value = os.environ.get("SSIS_EXAM_PROVIDER_ROOT")
@@ -124,6 +124,29 @@ class ExamScienceCrossRepo(unittest.TestCase):
         if not re.fullmatch(r"[0-9a-f]{40}", sha):
             raise ValueError("missing exam provider checkout identity")
         print(f"FFSS exam provider {sha}")
+        cls.sha = sha
+
+    def provider_json(self, code, *args):
+        run = _cli.run_command(
+            _cli.Command([sys.executable, "-E", "-S", "-B", "-c", code, *args]),
+            cwd=self.root, check=True, timeout=30, max_output_bytes=2_000_000)
+        return json.loads(run.stdout)
+
+    def generalized(self, system_id, **payload):
+        # The generalized module has native absolute imports. Reuse the actual
+        # staged FFSS dispatcher and the existing bounded CLI provider.
+        return self.provider_json(
+            "import json, sys; "
+            "from fluidlib.generalized_exam_suite import simulate_exam_system; "
+            "print(json.dumps(simulate_exam_system(sys.argv[1], "
+            "**json.loads(sys.argv[2])), allow_nan=False))",
+            system_id, json.dumps(payload))
+
+
+class ExamScienceCrossRepo(ExamProviderTestCase):
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
         # Load the actual package so shared relative imports use this same
         # staged checkout. No process search-path changes or module aliases.
         cls.package = _cli.load_vendored(
@@ -444,20 +467,6 @@ class ExamScienceCrossRepo(unittest.TestCase):
                 self.assertAlmostEqual(observed["dissipated_energy_j"],
                                        0.5 * reference["first_impact_speed_mps"] ** 2)
 
-
-    def generalized(self, system_id, **payload):
-        # The generalized module has native absolute imports. Reuse the actual
-        # staged FFSS dispatcher and the existing bounded CLI provider.
-        code = (
-            "import json, sys; "
-            "from fluidlib.generalized_exam_suite import simulate_exam_system; "
-            "print(json.dumps(simulate_exam_system(sys.argv[1], "
-            "**json.loads(sys.argv[2])), allow_nan=False))"
-        )
-        run = _cli.run_command(
-            _cli.Command([sys.executable, "-E", "-S", "-B", "-c", code, system_id, json.dumps(payload)]),
-            cwd=self.root, check=True, timeout=30, max_output_bytes=2_000_000)
-        return json.loads(run.stdout)
 
     def test_fabry_perot_sampled_fwhm_and_fsr(self):
         boundary = 1.0 / (3.0 + 2.0 * math.sqrt(2.0))
