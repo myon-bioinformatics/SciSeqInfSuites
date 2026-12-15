@@ -8,7 +8,6 @@ the numerical method. Equilibrium/linearized/statistical models do not
 supply an exact oracle for the full transient.
 """
 import importlib, json, math, pkgutil, unittest
-from pathlib import Path
 from unittest.mock import patch
 
 import test_exam_science_cross_repo as cross
@@ -175,23 +174,9 @@ print(json.dumps(rejected))
                     {"rejected": ("ids", "set_equals", [*PAIRS.values(), "unknown"])})
 
     def test_ffss_discovery_and_duplicate_rejection(self):
-        # pkgutil can only see the files actually acquired. Compare against
-        # the full pinned tree so even a later (unpaired) wave cannot silently
-        # disappear from a sparse checkout.
-        tree = cross._cli.run_command(
-            cross._cli.Command(["git", "-C", str(self.root), "ls-tree", "-r",
-                                "--name-only", self.sha, "fluidlib"]),
-            check=True, timeout=10, max_output_bytes=100_000)
-        paths = set(tree.stdout.splitlines())
-        required = {p for p in paths
-                    if p.startswith("fluidlib/generalized_exam_") and p.endswith(".py")}
-        self.assertIn("fluidlib/generalized_exam_engine.py", required)
-        self.assertIn("fluidlib/generalized_exam_suite.py", required)
-        names = sorted(Path(p).stem for p in required
-                       if p.startswith("fluidlib/generalized_exam_wave_"))
+        # The checkout contract is verified before any import by ExamProvider.
+        names = self.wave_names
         self.assertGreaterEqual(len(names), 4)
-        for path in sorted(required):
-            self.assertTrue((self.root / path).is_file(), f"missing from sparse checkout: {path}")
 
         # Run in the actual staged root, not the SSIS interpreter's sys.path.
         evidence = self.provider_json("""
@@ -216,8 +201,17 @@ base_duplicate = rejects(dict(suite.BASE_EXAM_SIM_CATALOG, **{first: object()}))
 # Inject the first wave's ID into a second wave; restore afterwards.
 with patch.dict(modules[1].EXAM_SIMS, {first: modules[0].EXAM_SIMS[first]}):
     wave_duplicate = rejects(suite.BASE_EXAM_SIM_CATALOG)
+# Even newly discovered, not-yet-paired waves must run from the staged tree.
+dispatched = []
+for key in ids:
+    result = suite.simulate_exam_system(key, sample_count=4)
+    json.dumps(result, allow_nan=False)
+    if len(result['samples']) != 4:
+        raise ValueError(f'incomplete default samples for {key}')
+    dispatched.append(key)
 print(json.dumps({
     'base': len(suite.BASE_EXAM_SIM_CATALOG), 'waves': ids, 'names': names,
+    'dispatched': dispatched,
     'catalog': list(suite.EXAM_SIM_CATALOG),
     'disjoint': not (set(suite.BASE_EXAM_SIM_CATALOG) & set(ids)),
     'ordered': list(suite.EXAM_SIM_CATALOG) == list(suite.BASE_EXAM_SIM_CATALOG) + ids,
@@ -230,6 +224,7 @@ print(json.dumps({
 }))
 """)
         self.assertEqual(evidence["names"], names)
+        cross.check(evidence, {"dispatched": ("dispatched", "set_equals", evidence["waves"])})
         self.assertEqual(len(evidence["catalog"]), len(set(evidence["catalog"])))
         self.assertEqual(len(evidence["catalog"]), evidence["base"] + len(evidence["waves"]))
         cross.check(evidence, {
