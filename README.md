@@ -124,6 +124,27 @@ python -S ssis.py wave --sample-rate 100 --samples 100 --component 3 0.5 0 --com
 
 The JSON `ssis-wave/1` contains explicit time coordinates, amplitudes, input components and sampling parameters. Limits: 32 components, 100,000 samples and 1,000,000 component evaluations. Floating-point results are deterministic for the same runtime; use tolerance-based numerical comparisons across runtimes.
 
+## Collision and multi-bounce reflection primitives
+
+`ssislib.collision_primitives` provides stdlib-only, arbitrary-dimension impulse-momentum reflection, two-body oblique collisions, cancellation-free continuous time-of-impact (`toi_sphere_hyperplane`, `toi_moving_spheres`, `toi_sphere_segment`, `toi_sphere_cavity`), geometry builders (`box_walls`, `polygon_segments`), and the event-driven `trace_bounces` multi-bounce trajectory solver.
+
+```python
+from ssislib.collision_primitives import box_walls, trace_bounces
+import dragowing
+
+pit = trace_bounces(
+    (2.0, 1.0), (1.5, 2.5),
+    box_walls((0.0, 0.0), (6.0, 6.0), open_faces=("+y",)),
+    radius=0.2, restitution=0.9, max_bounces=8,
+)
+spec = dragowing.spatial_figure(
+    {f"B{i}": ev["position"] for i, ev in enumerate(pit["events"])},
+    [{"type": "polyline", "points": pit["waypoints"], "name": "trajectory"}],
+)
+```
+
+Boundaries are treated as rigid, frictionless, spin-free surfaces moving along uniform-velocity piecewise-linear segments between exact impact instants without external gravity.
+
 ## Reusing analytic observations in DRAgoWing
 
 With SSIS and DRAgoWing on the import path, compute each point once and

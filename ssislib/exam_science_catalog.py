@@ -15,6 +15,7 @@ import pkgutil
 from typing import Any
 
 import ssislib
+from ssislib.collision_primitives import collide_spheres
 from ssislib.exam_science_common import (
     C_LIGHT,
     E_CHARGE,
@@ -92,15 +93,12 @@ def elastic_head_on_collision(*, m1_kg: float = 2.0, m2_kg: float = 3.0, v1_mps:
     e = _finite(restitution, "restitution", nonnegative=True)
     if e > 1.0:
         raise ValueError("restitution must be <= 1.0")
-    total_m = m1 + m2
-    v1_after = (m1 * u1 + m2 * u2 - m2 * e * (u1 - u2)) / total_m
-    v2_after = (m1 * u1 + m2 * u2 + m1 * e * (u1 - u2)) / total_m
-    ke_before = 0.5 * m1 * u1 * u1 + 0.5 * m2 * u2 * u2
-    ke_after = 0.5 * m1 * v1_after * v1_after + 0.5 * m2 * v2_after * v2_after
+    normal = (1.0,) if u1 >= u2 else (-1.0,)
+    result = collide_spheres((0.0,), (u1,), m1, (1.0,), (u2,), m2, restitution=e, normal=normal)
     return {
-        "v1_after_mps": v1_after,
-        "v2_after_mps": v2_after,
-        "ke_loss_j": ke_before - ke_after,
+        "v1_after_mps": result["vel1_after"][0],
+        "v2_after_mps": result["vel2_after"][0],
+        "ke_loss_j": result["dissipated_energy"],
     }
 
 
