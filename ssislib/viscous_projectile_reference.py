@@ -2,6 +2,7 @@
 
 import math
 
+from ssislib.math_primitives import exp1_ramp
 from ssislib.vacuum_validation import _finite
 
 
@@ -24,13 +25,14 @@ def viscous_projectile_state(
 
     tau = m / b
     v_term = m * g / b
-    exp_t = math.exp(-t / tau)
-    one_minus_exp = -math.expm1(-t / tau)
+    u = t / tau
+    exp_t = math.exp(-u)
+    one_minus_exp = -math.expm1(-u)
 
     vx = vx0 * exp_t
     x = vx0 * tau * one_minus_exp
     vy = (vy0 + v_term) * exp_t - v_term
-    y = tau * (vy0 + v_term) * one_minus_exp - v_term * t
+    y = vy0 * tau * one_minus_exp - v_term * tau * exp1_ramp(u)
 
     ke = 0.5 * m * (vx * vx + vy * vy)
     pe = m * g * y

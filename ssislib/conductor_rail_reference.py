@@ -34,7 +34,7 @@ def conductor_rail_resistor(
     v = v0 * decay
     i_curr = (bl * v) / r
     e0 = 0.5 * m * v0 * v0
-    joule_heat = e0 * (1.0 - decay * decay)
+    joule_heat = e0 * (-math.expm1(-2.0 * t / tau))
     return {
         "time_s": t,
         "tau_s": tau,
@@ -69,14 +69,16 @@ def conductor_rail_capacitor(
     v_inf = (m / (m + c_bl2)) * v0
     tau_c = (m * c * r) / (m + c_bl2)
     decay = math.exp(-t / tau_c)
+    rise = -math.expm1(-t / tau_c)
 
     v = v_inf + (v0 - v_inf) * decay
-    q = c * bl * v_inf * (1.0 - decay)
+    q = c * bl * v_inf * rise
     # Ohm's law: I=(BL*v-Q/C)/R; the capacitor is initially uncharged.
-    i_curr = (bl * v0 / r) * decay
-    e0 = 0.5 * m * v0 * v0
+    i0 = (bl * v0) / r
+    i_curr = i0 * decay
     ke = 0.5 * m * v * v
     cap_e = (q * q) / (2.0 * c)
+    joule_heat = 0.5 * r * i0 * i0 * tau_c * (-math.expm1(-2.0 * t / tau_c))
     return {
         "time_s": t,
         "tau_s": tau_c,
@@ -86,5 +88,5 @@ def conductor_rail_capacitor(
         "current_a": i_curr,
         "kinetic_energy_j": ke,
         "capacitor_energy_j": cap_e,
-        "joule_heat_j": e0 - ke - cap_e,
+        "joule_heat_j": joule_heat,
     }

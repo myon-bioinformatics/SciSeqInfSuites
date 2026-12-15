@@ -190,3 +190,14 @@ def integrate_clockwise_rotation_2d(
     return x, y, vx, vy
 
 
+def exp1_ramp(x: float) -> float:
+    """Stable ``x - (1 - exp(-x))`` for ``x >= 0``, avoiding cancellation for small ``x``."""
+    x = _finite(x, "x", nonnegative=True)
+    if x < 0.01:
+        return x * x * (0.5 + x * (-1.0 / 6.0 + x * (1.0 / 24.0 + x * (-1.0 / 120.0 + x / 720.0))))
+    if math.isfinite(x):
+        return x + math.expm1(-x)
+    return x
+
+
+

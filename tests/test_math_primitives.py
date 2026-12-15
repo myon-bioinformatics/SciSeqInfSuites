@@ -131,6 +131,28 @@ class MathPrimitivesTests(unittest.TestCase):
         don = donnan_equilibrium_state(c_out_mol_l=1e-4, z_p_conc_eq_l=1.0)
         self.assertAlmostEqual(don["a_in_mol_l"] * don["m_in_mol_l"], 1e-8, places=18)
 
+    def test_exp1_ramp_and_small_time_conservation(self):
+        from ssislib.conductor_rail_reference import conductor_rail_capacitor, conductor_rail_resistor
+        from ssislib.coupled_modes_reference import coupled_modes_state
+        from ssislib.two_body_thermal_reference import two_body_thermal_state
+        from ssislib.viscous_projectile_reference import viscous_projectile_state
+
+        x = 1e-8
+        self.assertAlmostEqual(mp.exp1_ramp(x), x * x * (0.5 - x / 6.0), places=28)
+        proj = viscous_projectile_state(1e-6, vx0_mps=0.0, vy0_mps=0.0, g_mps2=9.8)
+        self.assertAlmostEqual(proj["y_m"], -0.5 * 9.8 * 1e-12, places=18)
+
+        rail_r = conductor_rail_resistor(1e-9, v0_mps=5.0)
+        self.assertGreater(rail_r["joule_heat_j"], 0.0)
+        rail_c = conductor_rail_capacitor(1e-9, v0_mps=5.0)
+        self.assertGreater(rail_c["joule_heat_j"], 0.0)
+
+        therm = two_body_thermal_state(1e-9)
+        self.assertGreater(therm["entropy_production_j_per_k"], 0.0)
+
+        cm = coupled_modes_state(0.0, wall_k=16.0, coupling_k=1e-10, mass_kg=1.0)
+        self.assertAlmostEqual(cm["beat_period_s"], math.pi * 8.0 / 1e-10, places=-2)
+
 
 if __name__ == "__main__":
     unittest.main()

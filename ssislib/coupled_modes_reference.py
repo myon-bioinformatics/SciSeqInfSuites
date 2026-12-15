@@ -28,7 +28,7 @@ def coupled_modes_state(
 
     omega_sym = math.sqrt(kw / m)
     omega_anti = math.sqrt((kw + 2.0 * kc) / m)
-    beat_period = (2.0 * math.pi) / abs(omega_anti - omega_sym) if omega_anti != omega_sym else math.inf
+    beat_period = (math.pi * m * (omega_anti + omega_sym)) / kc if kc > 0.0 else math.inf
 
     q_sym_0 = 0.5 * (x1_0 + x2_0)
     dq_sym_0 = 0.5 * (v1_0 + v2_0)

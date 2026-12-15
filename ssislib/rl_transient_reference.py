@@ -2,6 +2,7 @@
 
 import math
 
+from ssislib.math_primitives import exp1_ramp
 from ssislib.vacuum_validation import _finite
 
 
@@ -25,12 +26,10 @@ def rl_transient_state(
     x = t / tau
     exp_t = math.exp(-x)
     rise = -math.expm1(-x)
+    ramp = exp1_ramp(x)
     if x < 0.01:
-        # Integrals of (1 - exp(-u)) and its square from 0 to x.
-        ramp = x**2 * (0.5 + x * (-1 / 6 + x * (1 / 24 + x * (-1 / 120 + x/720))))
         ramp_sq = x**3 * (1 / 3 + x * (-1 / 4 + x * (7 / 60 + x * (-1 / 24 + x * 31 / 2520))))
     else:
-        ramp = x - rise
         ramp_sq = ramp - rise**2 / 2
 
     # i(u) = i0 * exp(-u) + i_steady * (1 - exp(-u)).
