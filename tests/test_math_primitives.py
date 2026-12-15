@@ -238,6 +238,31 @@ class MathPrimitivesTests(unittest.TestCase):
         self.assertGreater(langmuir_adsorption_state(1.0)["theta"], 0.0)
         self.assertGreater(henry_partition_state(1.0)["c_liq"], 0.0)
 
+    def test_logistic_expm1_over_and_rebound_references(self) -> None:
+        from ssislib.autocatalytic_reaction_reference import autocatalytic_reaction_state
+        from ssislib.isostatic_rebound_reference import isostatic_rebound_state
+        from ssislib.logistic_growth_reference import logistic_growth_state
+        from ssislib.second_order_reaction_reference import second_order_reaction_state
+
+        self.assertAlmostEqual(mp.expm1_over(0.0), 1.0, places=15)
+        self.assertAlmostEqual(mp.expm1_over(1e-9), 1.0 + 0.5e-9, places=15)
+
+        y_t, t_inf = mp.logistic_curve(10.0, 100.0, 0.8, 0.0)
+        self.assertAlmostEqual(y_t, 10.0, places=15)
+        self.assertAlmostEqual(t_inf, math.log(9.0) / 0.8, places=15)
+        self.assertGreater(logistic_growth_state(1.0)["population"], 10.0)
+        self.assertGreater(autocatalytic_reaction_state(1.0)["b"], 0.05)
+
+        eq = second_order_reaction_state(2.0, a0=1.0, b0=1.0, k=0.5)
+        near_eq = second_order_reaction_state(2.0, a0=1.0, b0=1.0 + 1e-10, k=0.5)
+        self.assertAlmostEqual(eq["a"], 0.5, places=15)
+        self.assertAlmostEqual(near_eq["a"], 0.5, places=9)
+
+        tau = 1000.0
+        rebound = isostatic_rebound_state(1e-9 * tau, ice_thickness_m=1000.0, relaxation_tau_s=tau)
+        self.assertGreater(rebound["uplift_m"], 0.0)
+        self.assertAlmostEqual(rebound["uplift_m"], rebound["initial_depression_m"] * 1e-9, places=14)
+
 
 if __name__ == "__main__":
     unittest.main()

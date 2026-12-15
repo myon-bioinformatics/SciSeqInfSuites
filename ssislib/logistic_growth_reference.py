@@ -1,7 +1,6 @@
 """Closed-form analytic reference for logistic population growth."""
 
-import math
-
+from ssislib.math_primitives import logistic_curve
 from ssislib.vacuum_validation import _finite
 
 
@@ -18,13 +17,8 @@ def logistic_growth_state(
     rate = _finite(r, "r", positive=True)
     cap = _finite(carrying_capacity, "carrying_capacity", positive=True)
 
-    ratio = (cap - init_n) / init_n
-    n_t = cap / (1.0 + ratio * math.exp(-rate * t))
+    n_t, t_inflection = logistic_curve(init_n, cap, rate, t)
     dndt = rate * n_t * (1.0 - n_t / cap)
-    if init_n < cap:
-        t_inflection = math.log(ratio) / rate if ratio > 1.0 else 0.0
-    else:
-        t_inflection = 0.0
 
     return {
         "time_s": t,

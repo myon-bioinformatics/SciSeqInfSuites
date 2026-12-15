@@ -293,6 +293,27 @@ def first_order_relaxation(y0: float, y_eq: float, rate: float, t: float) -> flo
     return y_eq + (y0 - y_eq) * math.exp(-rate * t)
 
 
+def expm1_over(u: float) -> float:
+    """Smooth ``(exp(u) - 1) / u`` avoiding 0/0 cancellation near ``u == 0``."""
+    u = _finite(u, "u")
+    if abs(u) < EPS_TAYLOR_EXP:
+        return 1.0 + u * (0.5 + u * (1.0 / 6.0 + u / 24.0))
+    return math.expm1(u) / u
+
+
+def logistic_curve(y0: float, capacity: float, rate: float, t: float) -> tuple[float, float]:
+    """Exact logistic state ``(y_t, t_inflection)`` for positive ``y0``, ``capacity``, ``rate``."""
+    y0 = _finite(y0, "y0", positive=True)
+    capacity = _finite(capacity, "capacity", positive=True)
+    rate = _finite(rate, "rate", positive=True)
+    t = _finite(t, "t", nonnegative=True)
+    ratio = (capacity - y0) / y0
+    y_t = capacity / (1.0 + ratio * math.exp(-rate * t))
+    t_inflection = math.log(ratio) / rate if ratio > 1.0 else 0.0
+    return y_t, t_inflection
+
+
+
 
 
 

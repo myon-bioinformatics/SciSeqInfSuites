@@ -2,6 +2,7 @@
 
 import math
 
+from ssislib.math_primitives import first_order_relaxation
 from ssislib.vacuum_validation import _finite
 
 
@@ -21,13 +22,14 @@ def isostatic_rebound_state(
     tau = _finite(relaxation_tau_s, "relaxation_tau_s", positive=True)
 
     w0 = (rho_i / rho_m) * h_ice
-    w_t = w0 * math.exp(-t / tau)
+    w_t = first_order_relaxation(w0, 0.0, 1.0 / tau, t)
+    uplift_m = w0 * (-math.expm1(-t / tau))
     uplift_rate = w_t / tau
 
     return {
         "time_s": t,
         "initial_depression_m": w0,
         "depression_m": w_t,
-        "uplift_m": w0 - w_t,
+        "uplift_m": uplift_m,
         "uplift_rate_mps": uplift_rate,
     }

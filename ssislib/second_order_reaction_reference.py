@@ -2,6 +2,7 @@
 
 import math
 
+from ssislib.math_primitives import expm1_over
 from ssislib.vacuum_validation import _finite
 
 
@@ -19,13 +20,13 @@ def second_order_reaction_state(
     rate_k = _finite(k, "k", positive=True)
 
     diff = init_b - init_a
-    if abs(diff) <= 1e-12:
-        a_conc = init_a / (1.0 + init_a * rate_k * t)
-        b_conc = a_conc + diff
+    u = diff * rate_k * t
+    if u > 700.0:
+        a_conc = 0.0
+        b_conc = diff
     else:
-        exp_term = math.exp(diff * rate_k * t)
-        a_conc = (init_a * diff) / (init_b * exp_term - init_a)
-        b_conc = init_b - (init_a - a_conc)
+        a_conc = init_a / (math.exp(u) + init_a * rate_k * t * expm1_over(u))
+        b_conc = a_conc + diff
 
     c_conc = init_a - a_conc
     rate = rate_k * a_conc * b_conc

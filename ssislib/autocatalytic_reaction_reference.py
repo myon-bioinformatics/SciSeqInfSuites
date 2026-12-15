@@ -1,7 +1,6 @@
 """Closed-form analytic reference for autocatalytic reaction A + B -> 2B."""
 
-import math
-
+from ssislib.math_primitives import logistic_curve
 from ssislib.vacuum_validation import _finite
 
 
@@ -19,11 +18,9 @@ def autocatalytic_reaction_state(
     rate_k = _finite(k, "k", positive=True)
 
     total = init_a + init_b
-    ratio = init_a / init_b
-    b_conc = total / (1.0 + ratio * math.exp(-rate_k * total * t))
+    b_conc, t_peak = logistic_curve(init_b, total, rate_k * total, t)
     a_conc = total - b_conc
     rate = rate_k * a_conc * b_conc
-    t_peak = math.log(ratio) / (rate_k * total) if init_a > init_b else 0.0
 
     return {
         "time_s": t,
