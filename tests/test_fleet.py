@@ -227,6 +227,16 @@ class SharedFailureHandoffTests(unittest.TestCase):
     def test_all_ci_prerequisites_reach_parent_collector(self):
         job = fleet.workflow_job(ROOT, "failure-identity", "ci.yml")
         self.assertIn("needs: [actionlint, vendor-lock, test, python-result-parity, runtime, follow-main]", job)
+        # 🧵 The matrix reads no vendor-lock output, so it starts beside the lock check instead of
+        # behind it; the lock check itself and its place among the collector's producers stay.
+        test = fleet.workflow_job(ROOT, "test", "ci.yml")
+        lock = fleet.workflow_job(ROOT, "vendor-lock", "ci.yml")
+        self.assertNotIn("\n    needs:", "\n" + test)
+        self.assertNotIn("needs.vendor-lock", test)
+        self.assertNotIn("\n    needs:", "\n" + lock)
+        self.assertIn("python -S .vendor-sync-tools/tools/vendor_sync.py check --manifest vendor.lock.json", lock)
+        self.assertEqual([line for line in test.splitlines() if line.startswith("    if: ")],
+                         [line for line in lock.splitlines() if line.startswith("    if: ")])
         self.assertIn("if: ${{ !cancelled() && (github.event.schedule != '47 0-20,22-23 * * *' || contains(needs.*.result, 'failure')) }}", job)
         self.assertIn("producer-failed: ${{ contains(needs.*.result, 'failure') }}", job)
         self.assertIn("reusable-junit-identity.yml@main", job)
