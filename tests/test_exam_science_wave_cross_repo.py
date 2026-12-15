@@ -180,7 +180,7 @@ print(json.dumps(rejected))
 
         # Run in the actual staged root, not the SSIS interpreter's sys.path.
         evidence = self.provider_json("""
-import json, pkgutil
+import json, math, pkgutil
 from unittest.mock import patch
 import fluidlib
 from fluidlib import generalized_exam_suite as suite
@@ -206,8 +206,11 @@ dispatched = []
 for key in ids:
     result = suite.simulate_exam_system(key, sample_count=4)
     json.dumps(result, allow_nan=False)
-    if len(result['samples']) != 4:
-        raise ValueError(f'incomplete default samples for {key}')
+    rows = result['samples']
+    if len(rows) != 4 or any(not row or not all(
+            type(value) in (int, float) and math.isfinite(value)
+            for value in row.values()) for row in rows):
+        raise ValueError(f'incomplete or nonfinite default samples for {key}')
     dispatched.append(key)
 print(json.dumps({
     'base': len(suite.BASE_EXAM_SIM_CATALOG), 'waves': ids, 'names': names,
