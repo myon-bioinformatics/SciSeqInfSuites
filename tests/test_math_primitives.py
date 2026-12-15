@@ -263,6 +263,37 @@ class MathPrimitivesTests(unittest.TestCase):
         self.assertGreater(rebound["uplift_m"], 0.0)
         self.assertAlmostEqual(rebound["uplift_m"], rebound["initial_depression_m"] * 1e-9, places=14)
 
+    def test_hill_saturation_and_hardened_references(self) -> None:
+        from ssislib.competitive_inhibition_reference import competitive_inhibition_rate
+        from ssislib.cytokine_receptor_reference import cytokine_receptor_steady_state
+        from ssislib.eddy_brake_reference import eddy_brake_entry
+        from ssislib.facilitated_transport_reference import facilitated_transport_flux
+        from ssislib.hemoglobin_bohr_reference import hemoglobin_bohr_saturation
+        from ssislib.hill_kinetics_reference import hill_kinetics_rate
+        from ssislib.leaky_integrate_fire_reference import lif_firing_rate
+        from ssislib.michaelis_menten_reference import michaelis_menten_state
+        from ssislib.stokes_settling_reference import stokes_settling_state
+        from ssislib.ultracentrifuge_reference import ultracentrifuge_equilibrium
+
+        self.assertEqual(mp.hill_saturation(0.0, 2.0, 3.0), 0.0)
+        self.assertAlmostEqual(mp.hill_saturation(1e200, 1e199, 4.0), 1.0 / (1.0 + 1e-4), places=15)
+        self.assertGreater(hill_kinetics_rate(1.0)["rate"], 0.0)
+        self.assertGreater(hemoglobin_bohr_saturation(40.0)["saturation"], 0.0)
+        self.assertGreater(cytokine_receptor_steady_state()["receptor_occupancy"], 0.0)
+        self.assertAlmostEqual(competitive_inhibition_rate(0.0)["activity_ratio"], 1.0 / 3.0, places=15)
+
+        delta = 2.0**-40
+        flux = facilitated_transport_flux(c_out=1.0, c_in=1.0 - delta, j_max=0.5, k_t=0.4)
+        self.assertAlmostEqual(flux["net_flux"], 0.5 * 0.4 * delta / (1.4 * (1.4 - delta)), places=20)
+        self.assertGreater(michaelis_menten_state(1.0)["rate"], 0.0)
+
+        stokes = stokes_settling_state(1e-12)
+        self.assertGreater(stokes["distance_m"], 0.0)
+        eddy = eddy_brake_entry(v0_mps=1e6, b_tesla=1e-4)
+        self.assertGreater(eddy["joule_heat_j"], 0.0)
+        self.assertGreater(ultracentrifuge_equilibrium(1.0, r_ref_m=0.05 + 1e-12, r0_m=0.05)["equilibrium_conc_ratio"], 1.0)
+        self.assertGreater(lif_firing_rate(i_ext_a=1.0)["firing_rate_hz"], 0.0)
+
 
 if __name__ == "__main__":
     unittest.main()

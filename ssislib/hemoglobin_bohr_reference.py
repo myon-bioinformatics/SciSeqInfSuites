@@ -1,5 +1,6 @@
 """Closed-form hemoglobin-oxygen Hill dissociation curve with Bohr pH shift."""
 
+from ssislib.math_primitives import hill_saturation
 from ssislib.vacuum_validation import _finite
 
 
@@ -21,11 +22,7 @@ def hemoglobin_bohr_saturation(
     cap = _finite(o2_capacity_ml_per_dl, "o2_capacity_ml_per_dl", positive=True)
 
     p50 = p50_ref * (10.0 ** (bohr * (ph_val - 7.4)))
-    if po2 == 0.0:
-        sat = 0.0
-    else:
-        p_n = po2**n
-        sat = p_n / (p50**n + p_n)
+    sat = hill_saturation(po2, p50, n)
 
     return {
         "po2_mmhg": po2,

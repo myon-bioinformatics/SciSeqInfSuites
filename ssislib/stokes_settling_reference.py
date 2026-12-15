@@ -2,6 +2,7 @@
 
 import math
 
+from ssislib.math_primitives import exp1_ramp
 from ssislib.vacuum_validation import _finite
 
 
@@ -24,10 +25,10 @@ def stokes_settling_state(
 
     tau = (2.0 * a * a * rho_p) / (9.0 * eta)
     v_term = (2.0 * a * a * (rho_p - rho_f) * g) / (9.0 * eta)
-    one_minus_exp = -math.expm1(-t / tau)
+    u = t / tau
 
-    v = v_term * one_minus_exp
-    z = v_term * (t - tau * one_minus_exp)
+    v = v_term * (-math.expm1(-u))
+    z = v_term * tau * exp1_ramp(u)
     reynolds = (2.0 * rho_f * a * abs(v_term)) / eta
 
     return {

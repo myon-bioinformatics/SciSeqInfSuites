@@ -1,5 +1,6 @@
 """Closed-form cytokine-receptor binding, dissociation, and receptor-mediated clearance reference."""
 
+from ssislib.math_primitives import hill_saturation
 from ssislib.vacuum_validation import _finite
 
 
@@ -22,7 +23,7 @@ def cytokine_receptor_steady_state(
 
     kd = koff / kon
     c_star = prod / delta
-    occupancy = c_star / (kd + c_star)
+    occupancy = hill_saturation(c_star, kd) if kd > 0.0 else (1.0 if c_star > 0.0 else 0.0)
     cr_star = rtot * occupancy
     turnover_rate = koff * cr_star
 

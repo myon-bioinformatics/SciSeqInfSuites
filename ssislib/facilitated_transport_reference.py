@@ -1,5 +1,6 @@
 """Closed-form carrier-mediated facilitated membrane transport flux reference."""
 
+from ssislib.math_primitives import hill_saturation
 from ssislib.vacuum_validation import _finite
 
 
@@ -16,11 +17,12 @@ def facilitated_transport_flux(
     jmax = _finite(j_max, "j_max", positive=True)
     kt = _finite(k_t, "k_t", positive=True)
 
-    influx = jmax * (cout / (kt + cout)) if cout > 0.0 else 0.0
-    efflux = jmax * (cin / (kt + cin)) if cin > 0.0 else 0.0
+    influx = jmax * hill_saturation(cout, kt)
+    efflux = jmax * hill_saturation(cin, kt)
+    net_flux = jmax * kt * (cout - cin) / ((kt + cout) * (kt + cin))
 
     return {
         "influx": influx,
         "efflux": efflux,
-        "net_flux": influx - efflux,
+        "net_flux": net_flux,
     }

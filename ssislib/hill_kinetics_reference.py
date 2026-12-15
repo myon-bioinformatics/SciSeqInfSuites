@@ -1,5 +1,6 @@
 """Closed-form rate and fractional saturation reference for cooperative Hill kinetics."""
 
+from ssislib.math_primitives import hill_saturation
 from ssislib.vacuum_validation import _finite
 
 
@@ -16,12 +17,7 @@ def hill_kinetics_rate(
     kh = _finite(k_half, "k_half", positive=True)
     n = _finite(hill_n, "hill_n", positive=True)
 
-    if s == 0.0:
-        saturation = 0.0
-    else:
-        s_n = s**n
-        kh_n = kh**n
-        saturation = s_n / (kh_n + s_n)
+    saturation = hill_saturation(s, kh, n)
     rate = vmax * saturation
 
     return {

@@ -313,6 +313,24 @@ def logistic_curve(y0: float, capacity: float, rate: float, t: float) -> tuple[f
     return y_t, t_inflection
 
 
+def hill_saturation(x: float, k_half: float, n: float = 1.0) -> float:
+    """Overflow-safe Hill saturation ``x^n / (k_half^n + x^n)`` for ``x >= 0``."""
+    x = _finite(x, "x", nonnegative=True)
+    k_half = _finite(k_half, "k_half", positive=True)
+    n = _finite(n, "n", positive=True)
+    if x == 0.0:
+        return 0.0
+    if n == 1.0:
+        if x <= k_half:
+            r = x / k_half
+            return r / (1.0 + r)
+        return 1.0 / (1.0 + k_half / x)
+    if x <= k_half:
+        r_n = (x / k_half) ** n
+        return r_n / (1.0 + r_n)
+    return 1.0 / (1.0 + (k_half / x) ** n)
+
+
 
 
 

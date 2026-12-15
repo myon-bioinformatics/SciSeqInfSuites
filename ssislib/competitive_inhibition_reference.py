@@ -1,5 +1,6 @@
 """Closed-form enzyme kinetics reference with competitive inhibition."""
 
+from ssislib.math_primitives import hill_saturation
 from ssislib.vacuum_validation import _finite
 
 
@@ -19,9 +20,9 @@ def competitive_inhibition_rate(
     ki = _finite(k_i, "k_i", positive=True)
 
     km_app = km * (1.0 + inh / ki)
-    rate_inhibited = (vmax * s) / (km_app + s) if s > 0.0 else 0.0
-    rate_uninhibited = (vmax * s) / (km + s) if s > 0.0 else 0.0
-    activity_ratio = (rate_inhibited / rate_uninhibited) if rate_uninhibited > 0.0 else 1.0
+    rate_inhibited = vmax * hill_saturation(s, km_app)
+    rate_uninhibited = vmax * hill_saturation(s, km)
+    activity_ratio = (km + s) / (km_app + s)
 
     return {
         "k_m_apparent": km_app,

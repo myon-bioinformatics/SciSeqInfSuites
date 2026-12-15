@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import math
 
+from ssislib.math_primitives import hill_saturation
 from ssislib.vacuum_validation import _finite
 
 
@@ -63,5 +64,5 @@ def michaelis_menten_state(
         "time_s": t,
         "substrate": s_val,
         "product": s_init - s_val,
-        "rate": (vm * s_val) / (km + s_val),
+        "rate": vm * hill_saturation(s_val, km),
     }

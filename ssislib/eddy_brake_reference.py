@@ -28,7 +28,7 @@ def eddy_brake_entry(
     if passes:
         v_exit = v0 - v_crit
         stop_dist = length
-        joule_heat = e0 - 0.5 * m * v_exit * v_exit
+        joule_heat = 0.5 * m * v_crit * (v0 + v_exit)
     else:
         v_exit = 0.0
         stop_dist = v0 / k_drag

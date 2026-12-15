@@ -32,7 +32,7 @@ def lif_firing_rate(
         isi = math.inf
         rate = 0.0
     else:
-        isi = tau_m * math.log((v_inf - v_reset) / (v_inf - v_th))
+        isi = tau_m * math.log1p((v_th - v_reset) / (v_inf - v_th))
         rate = 1.0 / isi
 
     return {

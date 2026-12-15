@@ -28,7 +28,7 @@ def ultracentrifuge_equilibrium(
 
     r_t = r0 * math.exp(s * omega * omega * t)
     v_sed = s * omega * omega * r_t
-    conc_ratio = math.exp((m_b * omega * omega * (r_ref * r_ref - r0 * r0)) / (2.0 * R_GAS * temp))
+    conc_ratio = math.exp((m_b * omega * omega * (r_ref - r0) * (r_ref + r0)) / (2.0 * R_GAS * temp))
 
     return {
         "time_s": t,
