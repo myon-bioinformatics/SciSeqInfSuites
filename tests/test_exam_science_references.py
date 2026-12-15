@@ -755,6 +755,25 @@ class TestExamScienceReferences(unittest.TestCase):
             with self.subTest(kwargs=kwargs), self.assertRaises(ValueError):
                 vicsek_order_limits(**kwargs)
 
+    def test_vicsek_periodic_neighbour_area(self) -> None:
+        # Uniform minimum-image displacement in the unit square.
+        # At r=1/sqrt(3), four circular caps have angle pi/6.
+        for radius, fraction, global_coupling in (
+            (0.5, math.pi / 4.0, False),
+            (1.0 / math.sqrt(3.0), math.pi / 9.0 + 1.0 / math.sqrt(3.0), False),
+            (math.sqrt(0.5), 1.0, True),
+            (1.0, 1.0, True),
+        ):
+            with self.subTest(radius=radius):
+                res = vicsek_order_limits(
+                    particle_count=101, box_length_m=1.0, interaction_radius_m=radius)
+                self.assertAlmostEqual(res["mean_neighbour_count"], 1.0 + 100.0 * fraction, places=12)
+                self.assertEqual(res["is_globally_coupled"], global_coupling)
+        self.assertLess(
+            vicsek_order_limits(box_length_m=1.0, interaction_radius_m=0.6)["mean_neighbour_count"],
+            120.0,
+        )
+
     def test_geostrophic_adjustment_reference(self) -> None:
         res = geostrophic_equilibrium_state(latitude_deg=35.0)
         self.assertGreater(float(res["coriolis_f_rad_s"]), 0.0)
