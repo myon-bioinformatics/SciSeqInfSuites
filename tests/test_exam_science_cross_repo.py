@@ -110,7 +110,7 @@ def series_error(reference, observed):
     return compare_waveforms(reference, observed)["max_abs_diff"]
 
 
-class ExamProviderTestCase(unittest.TestCase):
+class ExamProvider:
     @classmethod
     def setUpClass(cls):
         value = os.environ.get("SSIS_EXAM_PROVIDER_ROOT")
@@ -125,6 +125,21 @@ class ExamProviderTestCase(unittest.TestCase):
             raise ValueError("missing exam provider checkout identity")
         print(f"FFSS exam provider {sha}")
         cls.sha = sha
+        # Load the actual package so shared relative imports use this same
+        # staged checkout. No process search-path changes or module aliases.
+        cls.package = _cli.load_vendored(
+            "ssis_exam_fluidlib", cls.root / "fluidlib/__init__.py")
+
+    def generalized(self, system_id, **payload):
+        # The generalized module has native absolute imports. Reuse the actual
+        # staged FFSS dispatcher and the existing bounded CLI provider.
+        code = (
+            "import json, sys; "
+            "from fluidlib.generalized_exam_suite import simulate_exam_system; "
+            "print(json.dumps(simulate_exam_system(sys.argv[1], "
+            "**json.loads(sys.argv[2])), allow_nan=False))"
+        )
+        return self.provider_json(code, system_id, json.dumps(payload))
 
     def provider_json(self, code, *args):
         run = _cli.run_command(
@@ -132,26 +147,8 @@ class ExamProviderTestCase(unittest.TestCase):
             cwd=self.root, check=True, timeout=30, max_output_bytes=2_000_000)
         return json.loads(run.stdout)
 
-    def generalized(self, system_id, **payload):
-        # The generalized module has native absolute imports. Reuse the actual
-        # staged FFSS dispatcher and the existing bounded CLI provider.
-        return self.provider_json(
-            "import json, sys; "
-            "from fluidlib.generalized_exam_suite import simulate_exam_system; "
-            "print(json.dumps(simulate_exam_system(sys.argv[1], "
-            "**json.loads(sys.argv[2])), allow_nan=False))",
-            system_id, json.dumps(payload))
 
-
-class ExamScienceCrossRepo(ExamProviderTestCase):
-    @classmethod
-    def setUpClass(cls):
-        super().setUpClass()
-        # Load the actual package so shared relative imports use this same
-        # staged checkout. No process search-path changes or module aliases.
-        cls.package = _cli.load_vendored(
-            "ssis_exam_fluidlib", cls.root / "fluidlib/__init__.py")
-
+class ExamScienceCrossRepo(ExamProvider, unittest.TestCase):
     def simulator(self, model, entry=None):
         path = self.root / "fluidlib" / f"{model}_sim.py"
         module = importlib.import_module(f"{self.package.__name__}.{model}_sim")

@@ -5,6 +5,7 @@ and conservation checks have distinct claims. Use native FFSS dispatch and SSIS
 references, and the existing PythDRagoras/SakAnalytics evidence helpers.
 """
 import math
+import unittest
 from pathlib import Path
 
 from ssislib.exam_science_catalog import solve_exam_reference
@@ -45,7 +46,7 @@ def reference(sim_id, **params):
     return solve_exam_reference(PAIRS[sim_id], **params)
 
 
-class HelmholtzLithosphereCrossRepo(cross.ExamProviderTestCase):
+class HelmholtzLithosphereCrossRepo(cross.ExamProvider, unittest.TestCase):
     def test_pinned_tree_wave_discovery(self):
         # pkgutil alone cannot detect a missing sparse-checkout file: compare
         # the full immutable git tree to files actually imported by dispatch.

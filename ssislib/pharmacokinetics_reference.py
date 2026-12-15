@@ -2,6 +2,7 @@
 
 import math
 
+from ssislib.math_primitives import exp_diff_ratio, quadratic_positive_roots
 from ssislib.vacuum_validation import _finite
 
 
@@ -21,19 +22,10 @@ def two_compartment_pk_state(
     ke = _finite(ke_per_h, "ke_per_h", positive=True)
 
     s = k12 + k21 + ke
-    disc = math.sqrt(max(0.0, s * s - 4.0 * k21 * ke))
-    alpha = 0.5 * (s + disc)
-    beta = 0.5 * (s - disc)
-
-    if abs(alpha - beta) < 1e-12 * max(alpha, 1.0):
-        a1 = dose * (1.0 + (k21 - alpha) * t) * math.exp(-alpha * t)
-        a2 = dose * k12 * t * math.exp(-alpha * t)
-    else:
-        a1 = dose * (
-            ((alpha - k21) / (alpha - beta)) * math.exp(-alpha * t)
-            + ((k21 - beta) / (alpha - beta)) * math.exp(-beta * t)
-        )
-        a2 = dose * (k12 / (alpha - beta)) * (math.exp(-beta * t) - math.exp(-alpha * t))
+    beta, alpha = quadratic_positive_roots(s, k21 * ke)
+    diff_exp = exp_diff_ratio(alpha, beta, t)
+    a1 = dose * (math.exp(-beta * t) - (alpha - k21) * diff_exp)
+    a2 = dose * k12 * diff_exp
 
     return {
         "time_h": t,

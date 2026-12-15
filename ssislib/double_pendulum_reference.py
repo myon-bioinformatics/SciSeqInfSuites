@@ -2,6 +2,7 @@
 
 import math
 
+from ssislib.math_primitives import quadratic_positive_roots
 from ssislib.vacuum_validation import _finite
 
 
@@ -23,10 +24,7 @@ def double_pendulum_small_modes(
     mu = 1.0 + m1 / m2
     b_term = mu * g * (1.0 / l1 + 1.0 / l2)
     c_term = (mu * g * g) / (l1 * l2)
-    disc = math.sqrt(max(0.0, b_term * b_term - 4.0 * c_term))
-
-    omega_low_sq = 0.5 * (b_term - disc)
-    omega_high_sq = 0.5 * (b_term + disc)
+    omega_low_sq, omega_high_sq = quadratic_positive_roots(b_term, c_term)
     omega_low = math.sqrt(omega_low_sq)
     omega_high = math.sqrt(omega_high_sq)
 
