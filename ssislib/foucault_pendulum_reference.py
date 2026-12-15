@@ -2,6 +2,7 @@
 
 import math
 
+from ssislib.math_primitives import spherical_normal_rate
 from ssislib.vacuum_validation import _finite
 
 
@@ -15,13 +16,9 @@ def foucault_pendulum_precession(
     """Return natural frequency, precession rate, precession period, and hourly rotation (deg)."""
     length = _finite(length_m, "length_m", positive=True)
     g = _finite(g_mps2, "g_mps2", positive=True)
-    lat = _finite(latitude_deg, "latitude_deg")
-    if lat <= -90.0 or lat >= 90.0 or lat == 0.0:
-        raise ValueError("latitude_deg must be in (-90, 90) and non-zero")
-    omega_e = _finite(omega_earth_rad_s, "omega_earth_rad_s", positive=True)
 
     omega0 = math.sqrt(g / length)
-    omega_z = omega_e * math.sin(math.radians(lat))
+    omega_z = spherical_normal_rate(latitude_deg, omega_earth_rad_s)
     precession_period = (2.0 * math.pi) / abs(omega_z)
     hourly_deg = math.degrees(abs(omega_z) * 3600.0)
 

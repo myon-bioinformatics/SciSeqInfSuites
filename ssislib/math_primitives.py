@@ -200,4 +200,31 @@ def exp1_ramp(x: float) -> float:
     return x
 
 
+def to_polar(x: float, y: float) -> tuple[float, float]:
+    """Convert Cartesian ``(x, y)`` to polar ``(r, theta)`` via ``hypot`` and ``atan2``."""
+    x = _finite(x, "x")
+    y = _finite(y, "y")
+    return math.hypot(x, y), math.atan2(y, x)
+
+
+def from_polar(r: float, theta: float) -> tuple[float, float]:
+    """Convert polar ``(r, theta)`` to Cartesian ``(x, y)``."""
+    r = _finite(r, "r")
+    theta = _finite(theta, "theta")
+    return r * math.cos(theta), r * math.sin(theta)
+
+
+def spherical_normal_rate(latitude_deg: float, omega: float, *, include_poles: bool = False) -> float:
+    """Normal angular speed ``omega * sin(latitude)`` on a rotating sphere (non-zero latitude)."""
+    lat = _finite(latitude_deg, "latitude_deg")
+    omega = _finite(omega, "omega", positive=True)
+    if include_poles:
+        if abs(lat) > 90.0 or lat == 0.0:
+            raise ValueError("latitude_deg must be non-zero in [-90, 90]")
+    elif lat <= -90.0 or lat >= 90.0 or lat == 0.0:
+        raise ValueError("latitude_deg must be in (-90, 90) and non-zero")
+    return omega * math.sin(math.radians(lat))
+
+
+
 

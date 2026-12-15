@@ -2,7 +2,7 @@
 
 import math
 
-from ssislib.math_primitives import integrate_clockwise_rotation_2d
+from ssislib.math_primitives import integrate_clockwise_rotation_2d, spherical_normal_rate
 from ssislib.vacuum_validation import _finite
 
 
@@ -16,14 +16,10 @@ def coriolis_inertial_circle(
 ) -> dict[str, float]:
     """Return Coriolis parameter f, inertial period, radius, and exact (x, y, vx, vy)."""
     t = _finite(time_s, "time_s", nonnegative=True)
-    omega = _finite(omega_earth_rad_s, "omega_earth_rad_s", positive=True)
-    lat = _finite(latitude_deg, "latitude_deg")
-    if lat <= -90.0 or lat >= 90.0 or lat == 0.0:
-        raise ValueError("latitude_deg must be in (-90, 90) and non-zero")
     vx0 = _finite(vx0_mps, "vx0_mps")
     vy0 = _finite(vy0_mps, "vy0_mps")
 
-    f = 2.0 * omega * math.sin(math.radians(lat))
+    f = 2.0 * spherical_normal_rate(latitude_deg, omega_earth_rad_s)
     speed = math.hypot(vx0, vy0)
     period = (2.0 * math.pi) / abs(f)
     radius = speed / abs(f)

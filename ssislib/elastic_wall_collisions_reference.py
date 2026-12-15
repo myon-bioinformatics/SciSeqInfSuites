@@ -16,7 +16,7 @@ def elastic_wall_collisions_count(
     m_small = _finite(small_mass_kg, "small_mass_kg", positive=True)
     v0 = _finite(v0_mps, "v0_mps", positive=True)
 
-    theta = math.atan(math.sqrt(m_small / m_big))
+    theta = math.atan2(math.sqrt(m_small), math.sqrt(m_big))
     ratio = math.pi / theta
     if abs(ratio - round(ratio)) < 1e-12:
         count = int(round(ratio)) - 1

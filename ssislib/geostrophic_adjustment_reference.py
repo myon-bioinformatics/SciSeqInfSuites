@@ -2,6 +2,7 @@
 
 import math
 
+from ssislib.math_primitives import spherical_normal_rate
 from ssislib.vacuum_validation import _finite
 
 EARTH_OMEGA_RAD_S = 7.2921159e-5
@@ -16,15 +17,11 @@ def geostrophic_equilibrium_state(
     omega_rad_s: float = EARTH_OMEGA_RAD_S,
 ) -> dict[str, float]:
     """Return Coriolis f, Rossby deformation radius Rd, and inertial period."""
-    lat = _finite(latitude_deg, "latitude_deg")
-    if abs(lat) > 90.0 or lat == 0.0:
-        raise ValueError("latitude_deg must be non-zero in [-90, 90]")
     h = _finite(depth_m, "depth_m", positive=True)
     g = _finite(gravity_mps2, "gravity_mps2", positive=True)
     ug = _finite(geostrophic_u_mps, "geostrophic_u_mps")
-    omega = _finite(omega_rad_s, "omega_rad_s", positive=True)
 
-    f = 2.0 * omega * math.sin(math.radians(lat))
+    f = 2.0 * spherical_normal_rate(latitude_deg, omega_rad_s, include_poles=True)
     c_wave = math.sqrt(g * h)
     rossby_radius = c_wave / abs(f)
     inertial_period_s = (2.0 * math.pi) / abs(f)

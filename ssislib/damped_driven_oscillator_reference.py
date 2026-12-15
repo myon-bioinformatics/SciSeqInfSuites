@@ -2,6 +2,7 @@
 
 import math
 
+from ssislib.math_primitives import to_polar
 from ssislib.vacuum_validation import _finite
 
 
@@ -21,14 +22,13 @@ def damped_driven_oscillator_steady(
     f0 = _finite(drive_force_n, "drive_force_n", nonnegative=True)
 
     omega0 = math.sqrt(k / m)
-    denom_re = k - m * wd * wd
+    denom_re = m * (omega0 - wd) * (omega0 + wd)
     denom_im = c * wd
-    impedance = math.hypot(denom_re, denom_im)
+    impedance, phase_lag = to_polar(denom_re, denom_im)
     if impedance == 0.0:
         raise ValueError("undamped exact resonance has unbounded steady-state amplitude")
 
     amplitude = f0 / impedance
-    phase_lag = math.atan2(denom_im, denom_re)
     peak_sq = omega0 * omega0 - (c * c) / (2.0 * m * m)
     omega_peak = math.sqrt(max(peak_sq, 0.0))
     q_factor = math.sqrt(m * k) / c if c > 0.0 else math.inf

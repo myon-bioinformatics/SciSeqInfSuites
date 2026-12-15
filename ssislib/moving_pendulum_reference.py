@@ -11,7 +11,7 @@ non-inertial frame, eliminating constraint tension via the Euler-Lagrange equati
 
 import math
 
-from ssislib.math_primitives import clamp_unit, complete_elliptic_k
+from ssislib.math_primitives import clamp_unit, complete_elliptic_k, to_polar
 from ssislib.vacuum_validation import _finite
 
 
@@ -19,7 +19,7 @@ def apparent_gravity(a=0.0, g=9.80665):
     """Return ``(g_eff, alpha)`` where ``g_eff = hypot(g, a)`` and ``alpha = atan2(a, g)``."""
     a = _finite(a, "a")
     g = _finite(g, "g", positive=True)
-    return math.hypot(g, a), math.atan2(a, g)
+    return to_polar(g, a)
 
 
 def sub_pendulum_length(total_length, upper_length=0.0):

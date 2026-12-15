@@ -153,6 +153,35 @@ class MathPrimitivesTests(unittest.TestCase):
         cm = coupled_modes_state(0.0, wall_k=16.0, coupling_k=1e-10, mass_kg=1.0)
         self.assertAlmostEqual(cm["beat_period_s"], math.pi * 8.0 / 1e-10, places=-2)
 
+    def test_polar_spherical_rate_and_spin_precession_stability(self):
+        from ssislib.damped_driven_oscillator_reference import damped_driven_oscillator_steady
+        from ssislib.elastic_wall_collisions_reference import elastic_wall_collisions_count
+        from ssislib.foucault_pendulum_reference import foucault_pendulum_precession
+        from ssislib.geostrophic_adjustment_reference import geostrophic_equilibrium_state
+        from ssislib.spin_precession_reference import spin_precession_state
+
+        r, th = mp.to_polar(3.0, 4.0)
+        self.assertAlmostEqual(r, 5.0, places=14)
+        x, y = mp.from_polar(r, th)
+        self.assertAlmostEqual(x, 3.0, places=14)
+        self.assertAlmostEqual(y, 4.0, places=14)
+
+        self.assertAlmostEqual(mp.spherical_normal_rate(30.0, 2.0), 1.0, places=14)
+        with self.assertRaises(ValueError):
+            mp.spherical_normal_rate(0.0, 1.0)
+        self.assertAlmostEqual(mp.spherical_normal_rate(90.0, 2.0, include_poles=True), 2.0, places=14)
+
+        # Large damping*t where tanh(eta) rounds to 1.0: sech(eta) keeps transverse spin non-zero
+        spin = spin_precession_state(100.0, gyro_ratio=1.0, bz_tesla=2.0, damping_alpha=0.1, theta0_rad=1.0)
+        self.assertGreater(math.hypot(spin["mx"], spin["my"]), 0.0)
+        self.assertAlmostEqual(spin["mx"] ** 2 + spin["my"] ** 2 + spin["mz"] ** 2, 1.0, places=14)
+
+        osc = damped_driven_oscillator_steady(4.0 + 1e-10, mass_kg=1.0, damping_c=0.4, spring_k=16.0)
+        self.assertGreater(osc["phase_lag_rad"], 0.0)
+        self.assertGreater(foucault_pendulum_precession()["precession_period_s"], 0.0)
+        self.assertGreater(geostrophic_equilibrium_state()["rossby_radius_m"], 0.0)
+        self.assertEqual(elastic_wall_collisions_count(big_mass_kg=100.0, small_mass_kg=1.0)["collision_count"], 31)
+
 
 if __name__ == "__main__":
     unittest.main()

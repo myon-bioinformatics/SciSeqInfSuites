@@ -2,6 +2,7 @@
 
 import math
 
+from ssislib.math_primitives import from_polar
 from ssislib.vacuum_validation import _finite
 
 
@@ -26,10 +27,9 @@ def spin_precession_state(
     mz0 = math.cos(theta0)
     eta = math.atanh(mz0) + alpha * omega_l * t
     mz = math.tanh(eta)
-    r_perp = math.sqrt(max(0.0, 1.0 - mz * mz))
+    r_perp = 1.0 / math.cosh(eta)
     phi = omega_l * t
-    mx = r_perp * math.cos(phi)
-    my = r_perp * math.sin(phi)
+    mx, my = from_polar(r_perp, phi)
 
     return {
         "time_s": t,
