@@ -20,8 +20,9 @@ def rutherford_scattering_angle(
 
     d_half = k / (m * v_inf * v_inf)
     theta = 2.0 * math.atan2(d_half, b)
-    eccentricity = math.hypot(1.0, b / d_half)
-    r_min = d_half + math.hypot(d_half, b)
+    r_hyp = math.hypot(d_half, b)
+    eccentricity = r_hyp / d_half
+    r_min = d_half + r_hyp
 
     return {
         "scattering_angle_rad": theta,

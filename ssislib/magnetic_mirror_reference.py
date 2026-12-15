@@ -22,12 +22,14 @@ def magnetic_mirror_turning_point(
         raise ValueError("pitch_angle_deg must be in (0, 90)")
     e_tot = _finite(energy_j, "energy_j", positive=True)
 
-    sin_th = math.sin(math.radians(pitch))
+    rad = math.radians(pitch)
+    sin_th = math.sin(rad)
+    cos_th = math.cos(rad)
     sin2 = sin_th * sin_th
     k_perp_0 = e_tot * sin2
     mu = k_perp_0 / b0
     mirror_ratio = 1.0 / sin2
-    z_turn = math.sqrt((mirror_ratio - 1.0) / alpha)
+    z_turn = (cos_th / sin_th) / math.sqrt(alpha)
     omega_bounce = math.sqrt((2.0 * mu * b0 * alpha) / m)
 
     return {

@@ -182,6 +182,14 @@ class MathPrimitivesTests(unittest.TestCase):
         self.assertGreater(geostrophic_equilibrium_state()["rossby_radius_m"], 0.0)
         self.assertEqual(elastic_wall_collisions_count(big_mass_kg=100.0, small_mass_kg=1.0)["collision_count"], 31)
 
+        from ssislib.magnetic_mirror_reference import magnetic_mirror_turning_point
+        from ssislib.rutherford_scattering_reference import rutherford_scattering_angle
+
+        # Pitch angle 90 - 1e-7 deg: 1/sin^2 - 1 cancels, whereas cot(pitch) preserves full accuracy
+        mir = magnetic_mirror_turning_point(pitch_angle_deg=90.0 - 1e-7, gradient_alpha_per_m2=4.0)
+        self.assertAlmostEqual(mir["z_turn_m"], 0.5 * math.radians(1e-7), places=14)
+        self.assertGreater(rutherford_scattering_angle()["scattering_angle_rad"], 0.0)
+
 
 if __name__ == "__main__":
     unittest.main()
