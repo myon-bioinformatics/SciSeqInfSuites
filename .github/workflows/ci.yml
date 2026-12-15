@@ -61,9 +61,6 @@ jobs:
           candidate-versions: "3.12"
           case: >-
             {"script":"ssis.py","args":["fasta","validate","tests/fixtures/P37840_bom.fasta"]}
-      - name: Verify phase-preserving signal transforms at the supported floor
-        if: github.event_name == 'pull_request'
-        run: uv run --no-project --managed-python --python 3.12 -- python -B -S -m unittest discover -s tests -p '*signal*' -v
 
   actionlint:
     if: github.event.schedule != '47 0-20,22-23 * * *'
@@ -118,7 +115,7 @@ jobs:
       fail-fast: false
       matrix:
         # One declaration for all locked pytest producers. Keep report names stable.
-        include: ${{ fromJSON(github.event_name == 'pull_request' && '[{"os":"ubuntu-latest","python-version":"3.15","artifact":"py3.15","report":"pytest-3.15.xml","name":"unittest (Python 3.15, stdlib only)"}]' || '[{"os":"ubuntu-latest","python-version":"3.15","artifact":"py3.15","report":"pytest-3.15.xml","name":"unittest (Python 3.15, stdlib only)"},{"os":"ubuntu-latest","python-version":"3.12","artifact":"py3.12","report":"pytest-3.12.xml","name":"unittest (Python 3.12, stdlib only)"},{"os":"windows-latest","python-version":"3.15","artifact":"portability-windows-latest","report":"portability-windows-latest.xml","name":"Locked development (windows-latest, Python 3.15)"},{"os":"macos-latest","python-version":"3.15","artifact":"portability-macos-latest","report":"portability-macos-latest.xml","name":"Locked development (macos-latest, Python 3.15)"}]') }}
+        include: ${{ fromJSON(github.event_name == 'pull_request' && '[{"os":"ubuntu-latest","python-version":"3.15","artifact":"py3.15","report":"pytest-3.15.xml","name":"unittest (Python 3.15, stdlib only)"},{"os":"ubuntu-latest","python-version":"3.12","artifact":"py3.12","report":"pytest-3.12.xml","name":"unittest (Python 3.12, stdlib only)"}]' || '[{"os":"ubuntu-latest","python-version":"3.15","artifact":"py3.15","report":"pytest-3.15.xml","name":"unittest (Python 3.15, stdlib only)"},{"os":"ubuntu-latest","python-version":"3.12","artifact":"py3.12","report":"pytest-3.12.xml","name":"unittest (Python 3.12, stdlib only)"},{"os":"windows-latest","python-version":"3.15","artifact":"portability-windows-latest","report":"portability-windows-latest.xml","name":"Locked development (windows-latest, Python 3.15)"},{"os":"macos-latest","python-version":"3.15","artifact":"portability-macos-latest","report":"portability-macos-latest.xml","name":"Locked development (macos-latest, Python 3.15)"}]') }}
     env:
       PYTHONDONTWRITEBYTECODE: "1"
     steps:
@@ -182,7 +179,7 @@ jobs:
             fluidlib/ion_transport.py
             fluidlib/stochastic_events.py
       - name: Stage pinned FFSS exam simulation provider
-        if: matrix.os == 'ubuntu-latest' && matrix.python-version == '3.15'
+        if: matrix.os == 'ubuntu-latest'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: myon-bioinformatics/FluidFullSpeedSimulation
@@ -276,7 +273,7 @@ jobs:
       - parallel:
           - name: Record native pytest outcomes and JUnit
             env:
-              SSIS_EXAM_PROVIDER_ROOT: ${{ matrix.os == 'ubuntu-latest' && matrix.python-version == '3.15' && format('{0}/.test-deps/exam/FluidFullSpeedSimulation', github.workspace) || '' }}
+              SSIS_EXAM_PROVIDER_ROOT: ${{ matrix.os == 'ubuntu-latest' && format('{0}/.test-deps/exam/FluidFullSpeedSimulation', github.workspace) || '' }}
               SSIS_STRUCTURE_PROVIDER_ROOT: ${{ matrix.os == 'ubuntu-latest' && matrix.python-version == '3.15' && format('{0}/.test-deps/structure', github.workspace) || '' }}
             run: uv run --locked pytest tests -p vendor.xprobe_pytest --xprobe-jsonl=reports/pytest-events.jsonl --xprobe-repository="${{ github.repository }}" --junitxml=reports/${{ matrix.report }}
           - name: Verify pinned exam references and simulations at the supported floor
@@ -395,7 +392,7 @@ jobs:
     with:
       producer-failed: ${{ contains(needs.*.result, 'failure') }}
       commit-sha: ${{ github.event.pull_request.head.sha || github.sha }}
-      expected-reports: ${{ github.event_name == 'pull_request' && '["junit-py3.15/pytest-3.15.xml"]' || '["junit-py3.12/pytest-3.12.xml","junit-py3.15/pytest-3.15.xml","junit-portability-windows-latest/portability-windows-latest.xml","junit-portability-macos-latest/portability-macos-latest.xml"]' }}
+      expected-reports: ${{ github.event_name == 'pull_request' && '["junit-py3.12/pytest-3.12.xml","junit-py3.15/pytest-3.15.xml"]' || '["junit-py3.12/pytest-3.12.xml","junit-py3.15/pytest-3.15.xml","junit-portability-windows-latest/portability-windows-latest.xml","junit-portability-macos-latest/portability-macos-latest.xml"]' }}
       artifact-pattern: "junit-*"
       output-artifact: "failure-identity"
 

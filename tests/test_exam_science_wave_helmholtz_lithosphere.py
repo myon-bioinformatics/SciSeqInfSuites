@@ -6,7 +6,10 @@ file so parallel waves never edit the shared catalog test.
 
 import math
 import unittest
+from types import SimpleNamespace
+from unittest.mock import patch
 
+from ssislib import exam_science_catalog as catalog
 from ssislib.exam_science_catalog import EXAM_REFERENCE_CATALOG, solve_exam_reference
 from ssislib.exam_science_wave_helmholtz_lithosphere import MODELS
 
@@ -20,6 +23,25 @@ class HelmholtzLithosphereWaveTests(unittest.TestCase):
                 self.assertIs(EXAM_REFERENCE_CATALOG[system_id], model)
                 out = solve_exam_reference(system_id)
                 self.assertTrue(all(math.isfinite(float(v)) for v in out.values()))
+
+    def test_duplicate_reference_id_fails_loudly(self) -> None:
+        system_id = next(iter(MODELS))
+        with patch.dict(catalog.EXAM_REFERENCE_CATALOG,
+                        {**catalog.EXAM_REFERENCE_BASE_CATALOG,
+                         system_id: MODELS[system_id]}, clear=True):
+            with self.assertRaisesRegex(ValueError, "duplicate exam reference system_id"):
+                catalog._register_wave_models()
+        with patch.dict(catalog.EXAM_REFERENCE_CATALOG,
+                        catalog.EXAM_REFERENCE_BASE_CATALOG, clear=True):
+            fake_names = [SimpleNamespace(name=f"exam_science_wave_{slug}")
+                          for slug in ("a", "b")]
+            with patch.object(catalog.pkgutil, "iter_modules", return_value=fake_names), \
+                 patch.object(catalog.importlib, "import_module",
+                              return_value=SimpleNamespace(MODELS={system_id: MODELS[system_id]})):
+                with self.assertRaisesRegex(ValueError, "duplicate exam reference system_id"):
+                    catalog._register_wave_models()
+        # Discovery is not allowed to shadow the base or leave a stray mapping.
+        self.assertIs(EXAM_REFERENCE_CATALOG[system_id], MODELS[system_id])
 
     def test_wave_models(self) -> None:
         helm = solve_exam_reference("helmholtz_coil_field")

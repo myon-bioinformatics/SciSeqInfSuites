@@ -124,6 +124,7 @@ class ExamProvider:
         if not re.fullmatch(r"[0-9a-f]{40}", sha):
             raise ValueError("missing exam provider checkout identity")
         print(f"FFSS exam provider {sha}")
+        cls.sha = sha
         # Load the actual package so shared relative imports use this same
         # staged checkout. No process search-path changes or module aliases.
         cls.package = _cli.load_vendored(
