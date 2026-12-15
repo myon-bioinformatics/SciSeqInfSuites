@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import math
 
+from ssislib.math_primitives import quadratic_largest_nonneg_root
 from ssislib.vacuum_validation import _finite
 
 
@@ -67,7 +68,7 @@ def analytic_launch(
     t_acceleration = 2.0 * math.asin(math.sqrt(min(1.0, d / (2.0 * amplitude)))) / omega
     vx = v0 * cos_t
     vy = v0 * sin_t
-    t_flight = (vy + math.sqrt(vy * vy + 2.0 * g * h0)) / g
+    t_flight = quadratic_largest_nonneg_root(0.5 * g, -vy, -h0)
     rng = vx * t_flight
     return {
         "theta_deg": angle,

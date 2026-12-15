@@ -2,6 +2,7 @@
 
 import math
 
+from ssislib.math_primitives import clamp_unit
 from ssislib.vacuum_validation import _finite
 
 
@@ -22,7 +23,7 @@ def bragg_diffraction_angles(
     two_theta_deg: list[float] = []
     for n in range(1, min(max_order, max_observable) + 1):
         sin_th = (n * wl) / (2.0 * d)
-        th_deg = math.degrees(math.asin(sin_th))
+        th_deg = math.degrees(math.asin(clamp_unit(sin_th)))
         angles_deg.append(th_deg)
         two_theta_deg.append(2.0 * th_deg)
 

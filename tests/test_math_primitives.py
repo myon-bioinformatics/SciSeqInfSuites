@@ -86,6 +86,23 @@ class MathPrimitivesTests(unittest.TestCase):
         rc = two_stage_rc_poles(r1_ohm=1.0, c1_f=1e-9, r2_ohm=1e6, c2_f=1e-3)
         self.assertGreater(rc["rate_slow_per_s"], 0.0)
 
+    def test_boundary_clamping_and_launch_flight_time(self):
+        from ssislib.bragg_diffraction_reference import bragg_diffraction_angles
+        from ssislib.loop_collision_reference import loop_state
+        from ssislib.rod_wall_reference import separation_state
+        from ssislib.spring_launch_reference import analytic_launch
+
+        # Exact 2*d == n*wl boundary (sin_th == 1.0 or 1.0 + 1e-16) must not raise ValueError
+        bragg = bragg_diffraction_angles(lattice_d_nm=0.25, wavelength_nm=0.1, max_order=5)
+        self.assertAlmostEqual(bragg["angles_deg"][-1], 90.0, places=10)
+
+        loop = loop_state(4.0, 2.0, mass_a_kg=1.0, mass_b_kg=1.0, restitution=1.0)
+        self.assertFalse(loop["clears_loop"])
+        rod = separation_state(m_a=1.0, m_b=1.0, length=1.0, theta0=math.pi / 4)
+        self.assertGreater(rod["omega_sep"], 0.0)
+        spring = analytic_launch(30.0)
+        self.assertGreater(spring["flight_time_s"], 0.0)
+
 
 if __name__ == "__main__":
     unittest.main()
