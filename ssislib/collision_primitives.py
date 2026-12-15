@@ -482,7 +482,7 @@ def toi_sphere_cavity(
 
     a = _dot(v, v)
     h = _dot(d, v)
-    if r_in - dist <= tol * scale and abs(h) <= EPS_NORMAL_APPROACH * r_in * v_mag:
+    if r_in - dist <= min(tol, EPS_CONTACT_GAP) * scale and abs(h) <= EPS_NORMAL_APPROACH * r_in * v_mag:
         return None
 
     proj = h / a
@@ -693,7 +693,12 @@ def trace_bounces(
     max_bounces: int = 64,
     contact_tol: float = EPS_CONTACT_GAP,
 ) -> dict[str, Any]:
-    """Exact event-driven multi-bounce trajectory solver across arbitrary N-D rigid obstacles."""
+    """Trace piecewise-linear flight between impulses from N-D rigid obstacles.
+
+    Each independent contact counts toward max_bounces. Simultaneous orthogonal
+    impacts are processed together, even at max_time. Non-orthogonal impacts
+    and sustained sliding along the inside of a cavity raise ValueError.
+    """
     pos = _vector(position, "position")
     dim = len(pos)
     vel = _vector(velocity, "velocity", dim=dim)
@@ -724,13 +729,10 @@ def trace_bounces(
     waypoints: list[tuple[float, ...]] = [pos]
     waypoint_times: list[float] = [0.0]
     events: list[dict[str, Any]] = []
-    last_zero_obs: int | None = None
+    last_contacts: set[int] = set()
+    zero_vel = (0.0,) * dim
 
     while True:
-        speed = math.hypot(*vel)
-        if speed == 0.0:
-            terminated_by = "stopped"
-            break
         if max_time is not None and t >= max_time:
             terminated_by = "max_time"
             break
@@ -738,7 +740,7 @@ def trace_bounces(
             terminated_by = "max_bounces"
             break
 
-        best: tuple[float, int, dict[str, Any], dict[str, Any]] | None = None
+        candidates: list[tuple[int, dict[str, Any]]] = []
         for obs_idx, obs in enumerate(parsed):
             kind = obs["kind"]
             if kind == "hyperplane":
@@ -775,43 +777,59 @@ def trace_bounces(
                 }
             else:
                 hit = toi_sphere_cavity(pos, vel, r, obs["center"], obs["radius"], contact_tol=tol)
+                # Zero restitution removes the entire normal velocity, even if
+                # rounding leaves a small radial component after projection.
+                if any(vel) and (hit is None or (obs_idx in last_contacts and obs["restitution"] == 0.0)):
+                    raise ValueError("tangential motion along a spherical cavity requires continuous contact")
 
-            if hit is None:
+            if hit is None or (obs_idx in last_contacts and hit["time"] == 0.0):
                 continue
-            if obs_idx == last_zero_obs and hit["time"] == 0.0:
-                continue
-            key = (hit["time"], obs_idx)
-            if best is None or key < (best[0], best[1]):
-                best = (hit["time"], obs_idx, hit, obs)
+            # Tangency to an external obstacle has a TOI but no impulse.
+            vb = obs.get("velocity", zero_vel)
+            relative = tuple(vi - vbi for vi, vbi in zip(vel, vb, strict=True))
+            if _dot(relative, hit["normal"]) < 0.0:
+                candidates.append((obs_idx, hit))
 
-        if best is None:
-            if max_time is not None:
-                rem = max_time - t
-                if rem > 0.0:
-                    new_pos = tuple(pi + rem * vi for pi, vi in zip(pos, vel, strict=True))
-                    path_length += math.hypot(*(b - a for a, b in zip(pos, new_pos, strict=True)))
-                    pos = new_pos
-                    t = max_time
-                    waypoints.append(pos)
-                    waypoint_times.append(t)
-                terminated_by = "max_time"
-            else:
-                terminated_by = "escaped"
+        # A moving obstacle can accelerate a stationary particle.
+        if not candidates and not any(vel):
+            terminated_by = "stopped"
             break
-
-        dt, obs_idx, hit, obs = best
+        if not candidates and max_time is None:
+            terminated_by = "escaped"
+            break
+        dt = min((hit["time"] for _, hit in candidates), default=math.inf)
         if max_time is not None and t + dt > max_time:
             rem = max_time - t
-            if rem > 0.0:
-                new_pos = tuple(pi + rem * vi for pi, vi in zip(pos, vel, strict=True))
-                path_length += math.hypot(*(b - a for a, b in zip(pos, new_pos, strict=True)))
-                pos = new_pos
-                t = max_time
-                waypoints.append(pos)
-                waypoint_times.append(t)
+            new_pos = tuple(pi + rem * vi for pi, vi in zip(pos, vel, strict=True))
+            path_length += math.hypot(*(b - a for a, b in zip(pos, new_pos, strict=True)))
+            pos = new_pos
+            t = max_time
+            waypoints.append(pos)
+            waypoint_times.append(t)
             terminated_by = "max_time"
             break
 
+        # Save all incident normals before reflecting. A ray starting at a
+        # segment endpoint has no incoming side to reconstruct on a second pass.
+        contacts: list[tuple[int, dict[str, Any]]] = []
+        laws: dict[tuple[float, ...], tuple[float, float]] = {}
+        for obs_idx, hit in candidates:
+            if not math.isclose(hit["time"], dt, rel_tol=EPS_CONTACT_GAP):
+                continue
+            obs = parsed[obs_idx]
+            n = hit["normal"]
+            law = (obs["restitution"], _dot(obs.get("velocity", zero_vel), n))
+            if laws.get(n) == law:
+                continue  # Adjacent capsules can share the same rounded end.
+            if any(abs(_dot(n, other)) > EPS_CONTACT_GAP for other in laws):
+                raise ValueError("simultaneous non-orthogonal impacts require a coupled contact model")
+            laws[n] = law
+            contacts.append((obs_idx, hit))
+        if len(events) + len(contacts) > max_bounces:
+            terminated_by = "max_bounces"
+            break
+
+        _, hit = min(contacts, key=lambda item: item[1]["time"])
         new_pos = hit["center"]
         if dt > 0.0:
             path_length += math.hypot(*(b - a for a, b in zip(pos, new_pos, strict=True)))
@@ -821,35 +839,40 @@ def trace_bounces(
             waypoint_times.append(t)
         else:
             pos = new_pos
-        last_zero_obs = obs_idx
+        last_contacts = {idx for idx, _ in contacts}
 
-        vb = obs.get("velocity", (0.0,) * dim)
-        outcome = collide_rigid_boundary(
-            vel,
-            hit["normal"],
-            restitution=obs["restitution"],
-            mass=m,
-            boundary_velocity=vb,
-        )
-        vel_before = vel
-        vel = outcome["velocity_after"]
-        total_dissipated += outcome["dissipated_energy"]
+        for obs_idx, hit in contacts:
+            obs = parsed[obs_idx]
+            vb = obs.get("velocity", zero_vel)
+            outcome = collide_rigid_boundary(
+                vel,
+                hit["normal"],
+                restitution=obs["restitution"],
+                mass=m,
+                boundary_velocity=vb,
+            )
+            vel_before = vel
+            vel = outcome["velocity_after"]
+            if (obs["kind"] == "spherical_cavity" and obs["restitution"] == 0.0
+                    and math.hypot(*vel) <= EPS_NORMAL_APPROACH * math.hypot(*vel_before)):
+                vel = zero_vel  # Radial impact, up to roundoff in the unit normal.
+            total_dissipated += outcome["dissipated_energy"]
 
-        events.append(
-            {
-                "time": t,
-                "obstacle_index": obs_idx,
-                "obstacle_id": obs["id"],
-                "kind": obs["kind"],
-                "position": pos,
-                "contact_point": hit["contact_point"],
-                "normal": outcome["normal"],
-                "velocity_before": vel_before,
-                "velocity_after": vel,
-                "impulse": outcome["impulse"],
-                "dissipated_energy": outcome["dissipated_energy"],
-            }
-        )
+            events.append(
+                {
+                    "time": t,
+                    "obstacle_index": obs_idx,
+                    "obstacle_id": obs["id"],
+                    "kind": obs["kind"],
+                    "position": pos,
+                    "contact_point": hit["contact_point"],
+                    "normal": outcome["normal"],
+                    "velocity_before": vel_before,
+                    "velocity_after": vel,
+                    "impulse": outcome["impulse"],
+                    "dissipated_energy": outcome["dissipated_energy"],
+                }
+            )
 
     ke_final = 0.5 * m * _dot(vel, vel)
     return {

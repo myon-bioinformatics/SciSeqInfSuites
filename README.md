@@ -145,6 +145,10 @@ spec = dragowing.spatial_figure(
 
 Boundaries are treated as rigid, frictionless, spin-free surfaces moving along uniform-velocity piecewise-linear segments between exact impact instants without external gravity.
 
+In `trace_bounces`, a moving plane or sphere can strike a stationary particle. A grazing contact with no impulse uses no bounce. Simultaneous impacts with perpendicular normals share one waypoint and count once per normal, including at `max_time`. If the remaining `max_bounces` budget cannot fit the whole group, the trace stops at the preceding waypoint.
+
+The solver raises `ValueError` for simultaneous non-orthogonal impacts and for continued tangential motion against the inside of a spherical cavity, including after an oblique impact with zero restitution. These cases require coupled impulses or sustained contact forces.
+
 ## Reusing analytic observations in DRAgoWing
 
 With SSIS and DRAgoWing on the import path, compute each point once and
