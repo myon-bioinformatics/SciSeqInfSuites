@@ -154,3 +154,39 @@ def damped_second_order_state(
         v = v0 * avg_exp - (gamma * v0 + w_sq * x0) * diff_exp
     return x, v, regime
 
+
+def integrate_clockwise_rotation_2d(
+    vx0: float,
+    vy0: float,
+    omega: float,
+    t: float,
+) -> tuple[float, float, float, float]:
+    """Return ``(x, y, vx, vy)`` for clockwise rotation ``v'(t) = omega * (vy, -vx)`` over ``[0, t]``.
+
+    Uses ``versine`` and small-angle Taylor series for ``sin(u)/u`` and ``(1 - cos(u))/u``
+    so neither ``omega == 0`` nor ``omega * t -> 0`` suffers cancellation or division by zero.
+    """
+    vx0 = _finite(vx0, "vx0")
+    vy0 = _finite(vy0, "vy0")
+    omega = _finite(omega, "omega")
+    t = _finite(t, "t", nonnegative=True)
+
+    u = omega * t
+    cos_u = math.cos(u)
+    sin_u = math.sin(u)
+    vx = vx0 * cos_u + vy0 * sin_u
+    vy = -vx0 * sin_u + vy0 * cos_u
+
+    if abs(u) < 1e-4:
+        u2 = u * u
+        sinc_u = 1.0 - u2 / 6.0 + (u2 * u2) / 120.0
+        versinc_u = 0.5 * u - (u * u2) / 24.0 + (u * u2 * u2) / 720.0
+    else:
+        sinc_u = sin_u / u
+        versinc_u = versine(u) / u
+
+    x = t * (vx0 * sinc_u + vy0 * versinc_u)
+    y = t * (-vx0 * versinc_u + vy0 * sinc_u)
+    return x, y, vx, vy
+
+

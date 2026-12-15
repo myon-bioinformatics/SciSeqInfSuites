@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import math
 
+from ssislib.math_primitives import clamp_unit
 from ssislib.vacuum_validation import _finite
 
 
@@ -64,7 +65,7 @@ def loop_state(
 
     detach_angle_deg: float | None = None
     if 2.0 < v_sq_over_gr < 5.0:
-        cos_theta = max(-1.0, min(1.0, (2.0 - v_sq_over_gr) / 3.0))
+        cos_theta = clamp_unit((2.0 - v_sq_over_gr) / 3.0)
         detach_angle_deg = math.degrees(math.acos(cos_theta))
 
     return {

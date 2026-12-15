@@ -11,7 +11,7 @@ non-inertial frame, eliminating constraint tension via the Euler-Lagrange equati
 
 import math
 
-from ssislib.math_primitives import complete_elliptic_k
+from ssislib.math_primitives import clamp_unit, complete_elliptic_k
 from ssislib.vacuum_validation import _finite
 
 
@@ -68,10 +68,7 @@ def harmonic_time_to_angle(theta, length, amplitude, a=0.0, g=9.80665):
     length = _finite(length, "length", positive=True)
     amplitude = _finite(amplitude, "amplitude", positive=True)
     g_eff, alpha = apparent_gravity(a=a, g=g)
-    ratio = (theta - alpha) / amplitude
-    if abs(ratio) > 1.0 + 1e-12:
-        raise ValueError("theta lies outside [alpha - amplitude, alpha + amplitude]")
-    ratio = max(-1.0, min(1.0, ratio))
+    ratio = clamp_unit((theta - alpha) / amplitude)
     omega_eff = math.sqrt(g_eff / length)
     return math.acos(ratio) / omega_eff
 

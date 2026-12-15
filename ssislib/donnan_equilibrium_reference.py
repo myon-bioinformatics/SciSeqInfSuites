@@ -2,6 +2,7 @@
 
 import math
 
+from ssislib.math_primitives import quadratic_largest_nonneg_root
 from ssislib.vacuum_validation import _finite
 
 R_GAS = 8.314462618
@@ -19,7 +20,7 @@ def donnan_equilibrium_state(
     zp = _finite(z_p_conc_eq_l, "z_p_conc_eq_l", nonnegative=True)
     temp = _finite(temperature_k, "temperature_k", positive=True)
 
-    a_in = 0.5 * (-zp + math.hypot(zp, 2.0 * c_out))
+    a_in = quadratic_largest_nonneg_root(1.0, zp, -(c_out * c_out))
     m_in = a_in + zp
     ratio = m_in / c_out
     v_donnan = -(R_GAS * temp / FARADAY_C_PER_MOL) * math.log(ratio)

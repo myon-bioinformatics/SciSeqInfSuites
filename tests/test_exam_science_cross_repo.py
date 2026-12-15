@@ -523,7 +523,7 @@ class ExamScienceCrossRepo(ExamProvider, unittest.TestCase):
                         right = next(i for i in range(first + 1, steps // 2 + 1) if trans[i] <= 0.5)
                         lo = spacing[right - 1] - spacing[left + 1]
                         hi = spacing[right] - spacing[left]
-                        exact_width = observed_period * ref["fwhm_hz"] / ref["free_spectral_range_hz"]
+                        exact_width = ref["fwhm_spacing_m"]
                         allowance = 1e-12 * period
                         check({"lower_gap": exact_width - lo, "upper_gap": hi - exact_width,
                                "bracket": (hi - lo) / grid_step,
@@ -539,6 +539,80 @@ class ExamScienceCrossRepo(ExamProvider, unittest.TestCase):
                             self.assertLess(abs(measured_finesse / ref["finesse_exact"] - 1), 0.18)
                             if reflectivity == 0.2:
                                 self.assertGreater(abs(measured_finesse - ref["finesse_approx"]), 0.3)
+
+
+    def test_fabry_perot_off_grid_absolute_half_maximum(self):
+        # Do not align resonances or valleys with sample indices. In
+        # particular, a missed half-peak is not an undefined analytic width.
+        boundary = 1.0 / (3.0 + 2.0 * math.sqrt(2.0))
+        for angle in (0.0, 60.0):
+            wavelength, index = 5e-7, 1.5
+            period = wavelength / (2 * index * math.cos(math.radians(angle)))
+            d = 4 * period
+            for reflectivity in (0.1, boundary, 0.2, 0.99, 0.999):
+                options = dict(reflectivity=reflectivity, refractive_index=index,
+                               wavelength_m=wavelength, incidence_deg=angle)
+                ref = fabry_perot_etalon(cavity_spacing_m=d, **options)
+                for steps in (128, 1024, 8192):
+                    with self.subTest(angle=angle, reflectivity=reflectivity, steps=steps):
+                        span = 2.03125 * period
+                        result = self.generalized("fabry_perot_phase_sweep", **options,
+                                                  d0_m=(3.5 + 1 / 700) * period,
+                                                  duration_s=span, steps=steps,
+                                                  sample_count=steps + 1)
+                        rows = result["samples"]
+                        self.assertEqual(len(rows), steps + 1)
+                        x = [row["cavity_spacing_m"] for row in rows]
+                        t = [row["transmission"] for row in rows]
+                        h = span / steps
+                        self.assertEqual(result["peak_transmission"], max(t))
+                        self.assertEqual(result["min_transmission"], min(t))
+                        expected = [fabry_perot_etalon(cavity_spacing_m=v, **options)["transmission"]
+                                    for v in x]
+                        check({"wave": series_error(expected, t),
+                               "balance": max(abs(row["transmission"] + row["reflectance"] - 1)
+                                              for row in rows)},
+                              {"agreement": ("wave", "<=", 1e-10),
+                               "conservation": ("balance", "<=", 1e-12)})
+                        # Locate the two local maxima from observations alone.
+                        peaks = [i for i in range(1, steps) if t[i-1] < t[i] > t[i+1]]
+                        self.assertEqual(len(peaks), 2)
+                        observed_period = x[peaks[1]] - x[peaks[0]]
+                        observed_fsr = 299792458.0 * observed_period / (wavelength * d)
+                        check({"fsr_error": abs(observed_fsr / ref["free_spectral_range_hz"] - 1),
+                               "period_error": abs(observed_period / ref["spacing_period_m"] - 1)},
+                              {"fsr": ("fsr_error", "<=", h / period + 1e-12),
+                               "period": ("period_error", "<=", h / period + 1e-12)})
+                        # The two positive-width crossings need two samples
+                        # surrounding a peak above the *absolute* level 0.5.
+                        # At the tangent boundary off-grid valleys do not
+                        # touch 0.5 even though the analytic width is defined.
+                        if reflectivity <= boundary:
+                            self.assertGreater(min(t), 0.5)
+                            self.assertEqual(bool(ref["half_maximum_defined"]),
+                                             reflectivity == boundary)
+                            self.assertEqual("fwhm_spacing_m" in ref, reflectivity == boundary)
+                            continue
+                        self.assertTrue(ref["half_maximum_defined"])
+                        if reflectivity == 0.999 and steps <= 1024:
+                            self.assertLess(max(t), 0.5)
+                            continue  # unresolved, not physically undefined
+                        if reflectivity == 0.99 and steps == 128:
+                            self.assertLess(max(t), 0.5)
+                            continue
+                        for peak in peaks:
+                            self.assertGreater(t[peak], 0.5)
+                            left = next(i for i in range(peak - 1, -1, -1) if t[i] <= 0.5)
+                            right = next(i for i in range(peak + 1, steps + 1) if t[i] <= 0.5)
+                            lo = x[right - 1] - x[left + 1]
+                            hi = x[right] - x[left]
+                            width = ref["fwhm_spacing_m"]
+                            eps = 1e-12 * period
+                            check({"lower_error": width - lo, "upper_error": hi - width,
+                                   "bracket_steps": (hi - lo) / h},
+                                  {"lower": ("lower_error", ">=", -eps),
+                                   "upper": ("upper_error", ">=", -eps),
+                                   "resolution": ("bracket_steps", "<=", 2.00000001)})
 
 
     def test_planck_spectrum_pointwise_units_peak_and_band(self):

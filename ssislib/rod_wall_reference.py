@@ -13,6 +13,7 @@ momentum conservation; it does not run a time-stepping simulation engine.
 
 import math
 
+from ssislib.math_primitives import clamp_unit, cos_diff
 from ssislib.vacuum_validation import _finite
 
 
@@ -60,14 +61,14 @@ def separation_state(m_a, m_b, length, g=9.80665, theta0=0.0):
     theta0 = _validate_angle(theta0)
 
     c0 = math.cos(theta0)
-    c_sep = separation_cos(m_a, m_b, theta0)
-    s_sep = math.sqrt(max(0.0, 1.0 - c_sep * c_sep))
+    c_sep = clamp_unit(separation_cos(m_a, m_b, theta0))
+    s_sep = math.sqrt(max(0.0, (1.0 - c_sep) * (1.0 + c_sep)))
     theta_sep = math.acos(c_sep)
 
     # Energy conservation:
     # 0.5 * L^2 * omega^2 * (m_a * sin^2 + m_b * cos^2) = m_a * g * L * (c0 - c_sep)
     denom = m_a * (s_sep * s_sep) + m_b * (c_sep * c_sep)
-    omega = math.sqrt(2.0 * m_a * g * (c0 - c_sep) / (length * denom))
+    omega = math.sqrt(2.0 * m_a * g * cos_diff(theta0, theta_sep) / (length * denom))
 
     v_ay = -length * s_sep * omega
     v_bx = length * c_sep * omega

@@ -2,6 +2,7 @@
 
 import math
 
+from ssislib.math_primitives import exp_diff_ratio
 from ssislib.vacuum_validation import _finite
 
 
@@ -28,13 +29,7 @@ def gene_expression_state(
     p_ss = (ap * m_ss) / gp
     dm0 = init_m - m_ss
     m_t = m_ss + dm0 * math.exp(-gm * t)
-
-    if abs(gm - gp) <= 1e-12:
-        p_t = p_ss + ((init_p - p_ss) + ap * dm0 * t) * math.exp(-gp * t)
-    else:
-        c_m = (ap * dm0) / (gp - gm)
-        c_p = (init_p - p_ss) - c_m
-        p_t = p_ss + c_m * math.exp(-gm * t) + c_p * math.exp(-gp * t)
+    p_t = p_ss + (init_p - p_ss) * math.exp(-gp * t) + ap * dm0 * exp_diff_ratio(gm, gp, t)
 
     return {
         "time_s": t,

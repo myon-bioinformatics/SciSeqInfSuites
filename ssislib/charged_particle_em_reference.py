@@ -2,6 +2,7 @@
 
 import math
 
+from ssislib.math_primitives import integrate_clockwise_rotation_2d
 from ssislib.vacuum_validation import _finite
 
 
@@ -34,15 +35,10 @@ def charged_particle_cyclotron_drift(
     v_drift_x = ey / bz
     rel_vx0 = vx0 - v_drift_x
 
-    cos_wt = math.cos(omega_c * t)
-    sin_wt = math.sin(omega_c * t)
-
-    vx = v_drift_x + rel_vx0 * cos_wt + vy0 * sin_wt
-    vy = -rel_vx0 * sin_wt + vy0 * cos_wt
+    dx_rel, y, rel_vx, vy = integrate_clockwise_rotation_2d(rel_vx0, vy0, omega_c, t)
+    vx = v_drift_x + rel_vx
     vz = vz0
-
-    x = v_drift_x * t + (rel_vx0 * sin_wt + vy0 * (1.0 - cos_wt)) / omega_c
-    y = (rel_vx0 * (cos_wt - 1.0) + vy0 * sin_wt) / omega_c
+    x = v_drift_x * t + dx_rel
     z = vz0 * t
 
     ke = 0.5 * m * (vx * vx + vy * vy + vz * vz)

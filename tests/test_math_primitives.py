@@ -86,6 +86,51 @@ class MathPrimitivesTests(unittest.TestCase):
         rc = two_stage_rc_poles(r1_ohm=1.0, c1_f=1e-9, r2_ohm=1e6, c2_f=1e-3)
         self.assertGreater(rc["rate_slow_per_s"], 0.0)
 
+    def test_boundary_clamping_and_launch_flight_time(self):
+        from ssislib.bragg_diffraction_reference import bragg_diffraction_angles
+        from ssislib.loop_collision_reference import loop_state
+        from ssislib.rod_wall_reference import separation_state
+        from ssislib.spring_launch_reference import analytic_launch
+
+        # Exact 2*d == n*wl boundary (sin_th == 1.0 or 1.0 + 1e-16) must not raise ValueError
+        bragg = bragg_diffraction_angles(lattice_d_nm=0.25, wavelength_nm=0.1, max_order=5)
+        self.assertAlmostEqual(bragg["angles_deg"][-1], 90.0, places=10)
+
+        loop = loop_state(4.0, 2.0, mass_a_kg=1.0, mass_b_kg=1.0, restitution=1.0)
+        self.assertFalse(loop["clears_loop"])
+        rod = separation_state(m_a=1.0, m_b=1.0, length=1.0, theta0=math.pi / 4)
+        self.assertGreater(rod["omega_sep"], 0.0)
+        spring = analytic_launch(30.0)
+        self.assertGreater(spring["flight_time_s"], 0.0)
+
+    def test_rotation_integration_gene_expression_and_donnan(self):
+        from ssislib.charged_particle_em_reference import charged_particle_cyclotron_drift
+        from ssislib.coriolis_deflection_reference import coriolis_inertial_circle
+        from ssislib.donnan_equilibrium_reference import donnan_equilibrium_state
+        from ssislib.gene_expression_reference import gene_expression_state
+
+        # Small-angle rotation limit: omega -> 0 and tiny omega*t must approach straight-line motion cleanly
+        x0, y0, vx0, vy0 = mp.integrate_clockwise_rotation_2d(3.0, -4.0, 0.0, 2.0)
+        self.assertEqual((x0, y0, vx0, vy0), (6.0, -8.0, 3.0, -4.0))
+
+        xs, ys, _, _ = mp.integrate_clockwise_rotation_2d(10.0, 5.0, 1e-9, 1.0)
+        self.assertAlmostEqual(xs, 10.0, places=7)
+        self.assertAlmostEqual(ys, 5.0, places=7)
+
+        cor = coriolis_inertial_circle(1e-3, vx0_mps=10.0, vy0_mps=2.0)
+        self.assertAlmostEqual(cor["x_m"], 0.01, places=5)
+        em = charged_particle_cyclotron_drift(1e-9, bz_tesla=1.0, ey_v_per_m=0.0, vx0_mps=1e6, vy0_mps=0.0)
+        self.assertAlmostEqual(em["x_m"], 1e-3, places=10)
+
+        # Gene expression: smooth across gamma_m == gamma_p and near-equal rates
+        g_eq = gene_expression_state(2.0, gamma_m=0.4, gamma_p=0.4, m0=1.0, p0=2.0)
+        g_near = gene_expression_state(2.0, gamma_m=0.4, gamma_p=0.4 + 1e-10, m0=1.0, p0=2.0)
+        self.assertAlmostEqual(g_eq["protein"], g_near["protein"], places=8)
+
+        # Donnan: high fixed charge zp >> c_out avoids cancellation in a_in
+        don = donnan_equilibrium_state(c_out_mol_l=1e-4, z_p_conc_eq_l=1.0)
+        self.assertAlmostEqual(don["a_in_mol_l"] * don["m_in_mol_l"], 1e-8, places=18)
+
 
 if __name__ == "__main__":
     unittest.main()
