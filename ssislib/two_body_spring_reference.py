@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import math
 
+from ssislib.math_primitives import harmonic_state
 from ssislib.vacuum_validation import _finite
 
 
@@ -45,10 +46,7 @@ def two_body_spring_state(
     xi_0 = (x2_0 - x1_0) - l0
     v_rel_0 = v2_0 - v1_0
 
-    cos_wt = math.cos(omega * t)
-    sin_wt = math.sin(omega * t)
-    xi = xi_0 * cos_wt + (v_rel_0 / omega) * sin_wt
-    v_rel = -xi_0 * omega * sin_wt + v_rel_0 * cos_wt
+    xi, v_rel = harmonic_state(xi_0, v_rel_0, omega, t)
 
     sep = l0 + xi
     x1 = x_cm - (m2 / total_m) * sep

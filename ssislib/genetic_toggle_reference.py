@@ -1,5 +1,6 @@
 """Closed-form symmetric fixed-point and bistability reference for a genetic toggle switch."""
 
+from ssislib.math_primitives import bisect_root, hill_saturation
 from ssislib.vacuum_validation import _finite
 
 
@@ -12,17 +13,9 @@ def genetic_toggle_symmetric_fixed_point(
     a = _finite(alpha, "alpha", positive=True)
     n = _finite(hill_n, "hill_n", positive=True)
 
-    lo, hi = 0.0, a
-    for _ in range(80):
-        mid = 0.5 * (lo + hi)
-        if mid * (1.0 + (mid**n)) < a:
-            lo = mid
-        else:
-            hi = mid
-    u_sym = 0.5 * (lo + hi)
-    u_n = u_sym**n
+    u_sym = bisect_root(lambda u: u * (1.0 + (u**n)) - a, 0.0, a, increasing=True, max_iter=80)
     # At symmetric fixed point u=v, off-diagonal Jacobian magnitude is n * u^n / (1 + u^n)
-    slope = (n * u_n) / (1.0 + u_n)
+    slope = n * hill_saturation(u_sym, 1.0, n)
     is_bistable = slope > 1.0
 
     return {

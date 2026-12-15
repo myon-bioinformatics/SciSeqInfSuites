@@ -1,5 +1,6 @@
 """Closed-form steady-state and washout reference for a Monod chemostat bioreactor."""
 
+from ssislib.math_primitives import hill_saturation
 from ssislib.vacuum_validation import _finite
 
 
@@ -18,7 +19,7 @@ def chemostat_steady_state(
     ks = _finite(k_s, "k_s", positive=True)
     y = _finite(yield_y, "yield_y", positive=True)
 
-    d_crit = (mumax * sin) / (ks + sin)
+    d_crit = mumax * hill_saturation(sin, ks)
     is_washout = d >= d_crit
     if is_washout:
         s_star = sin

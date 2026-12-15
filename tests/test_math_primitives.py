@@ -317,6 +317,31 @@ class MathPrimitivesTests(unittest.TestCase):
         sel = hardy_weinberg_selection_step(0.5, w_aa=1.0, w_ab=1.0, w_bb=1.0 - dv)
         self.assertAlmostEqual(sel["delta_p"], (0.25 * 0.5 * dv) / sel["mean_fitness"], places=20)
 
+    def test_toggle_fhn_chemostat_spring_sir_rabi(self) -> None:
+        from ssislib.chemostat_reference import chemostat_steady_state
+        from ssislib.fitzhugh_nagumo_reference import fitzhugh_nagumo_nullcline_equilibrium
+        from ssislib.genetic_toggle_reference import genetic_toggle_symmetric_fixed_point
+        from ssislib.rabi_oscillation_reference import rabi_population_state
+        from ssislib.sir_epidemic_reference import sir_epidemic_thresholds
+        from ssislib.two_body_spring_reference import two_body_spring_state
+
+        tog = genetic_toggle_symmetric_fixed_point(alpha=4.0, hill_n=2.0)
+        self.assertTrue(tog["is_bistable"])
+        fhn = fitzhugh_nagumo_nullcline_equilibrium()
+        self.assertAlmostEqual(fhn["w_star"], (fhn["v_star"] + 0.7) / 0.8, places=15)
+        chem = chemostat_steady_state()
+        self.assertAlmostEqual(chem["washout_dilution_rate"], 0.8 * 2.0 / 2.4, places=15)
+
+        e0 = two_body_spring_state(0.0)["total_energy_j"]
+        e1 = two_body_spring_state(0.3)["total_energy_j"]
+        self.assertAlmostEqual(e0, e1, places=12)
+
+        sir = sir_epidemic_thresholds(population=1000.0, beta=0.4, gamma=0.1, s0=250.0 * (1.0 + 1e-6), i0=1e-12)
+        self.assertAlmostEqual(sir["peak_infected"] - 1e-12, 250.0 * 0.5 * 1e-12, places=15)
+
+        rabi = rabi_population_state(math.pi / 2.0, rabi_omega_rad_s=2.0, detuning_rad_s=1e-9)
+        self.assertAlmostEqual(rabi["p_ground"], (1e-9 / 2.0) ** 2, places=24)
+
 
 if __name__ == "__main__":
     unittest.main()

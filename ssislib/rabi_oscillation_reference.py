@@ -17,14 +17,19 @@ def rabi_population_state(
     delta = _finite(detuning_rad_s, "detuning_rad_s")
 
     omega_gen = math.hypot(omega0, delta)
-    p_max = (omega0 * omega0) / (omega_gen * omega_gen)
-    sin_half = math.sin(0.5 * omega_gen * t)
+    r_omega = omega0 / omega_gen
+    r_delta = delta / omega_gen
+    p_max = r_omega * r_omega
+    half_phase = 0.5 * omega_gen * t
+    sin_half = math.sin(half_phase)
+    cos_half = math.cos(half_phase)
     p_excited = p_max * sin_half * sin_half
+    p_ground = r_delta * r_delta + p_max * cos_half * cos_half
 
     return {
         "time_s": t,
         "generalized_omega_rad_s": omega_gen,
         "p_excited_max": p_max,
         "p_excited": p_excited,
-        "p_ground": 1.0 - p_excited,
+        "p_ground": p_ground,
     }

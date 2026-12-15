@@ -2,6 +2,7 @@
 
 import math
 
+from ssislib.math_primitives import log1p_ramp
 from ssislib.vacuum_validation import _finite
 
 
@@ -27,7 +28,7 @@ def sir_epidemic_thresholds(
     invariant = init_i + init_s - s_threshold * math.log(init_s)
 
     if init_s > s_threshold:
-        peak_i = init_i + init_s - s_threshold * (1.0 + math.log(init_s / s_threshold))
+        peak_i = init_i + s_threshold * log1p_ramp((init_s - s_threshold) / s_threshold)
     else:
         peak_i = init_i
 

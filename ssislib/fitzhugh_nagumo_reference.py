@@ -1,5 +1,6 @@
 """Closed-form nullcline fixed-point reference for the FitzHugh-Nagumo neuron model."""
 
+from ssislib.math_primitives import bisect_root
 from ssislib.vacuum_validation import _finite
 
 
@@ -19,14 +20,7 @@ def fitzhugh_nagumo_nullcline_equilibrium(
     def _f(v: float) -> float:
         return v - (v**3) / 3.0 - (v + a_val) / b_val + i_val
 
-    lo, hi = -5.0, 5.0
-    for _ in range(80):
-        mid = 0.5 * (lo + hi)
-        if _f(mid) > 0.0:
-            lo = mid
-        else:
-            hi = mid
-    v_star = 0.5 * (lo + hi)
+    v_star = bisect_root(_f, -5.0, 5.0, increasing=False, max_iter=80)
     w_star = (v_star + a_val) / b_val
     trace = (1.0 - v_star * v_star) - eps_val * b_val
     is_oscillatory = trace > 0.0
