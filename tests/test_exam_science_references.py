@@ -99,7 +99,13 @@ from ssislib.immune_feedback_reference import immune_cytokine_steady_state
 from ssislib.nephron_urea_reference import nephron_urea_steady_state
 from ssislib.organ_system_reference import organ_network_steady_state
 from ssislib.pharmacokinetics_reference import two_compartment_pk_state
-from ssislib.exam_science_catalog import EXAM_REFERENCE_CATALOG, solve_exam_reference
+# This shared test covers the frozen 80-model base catalog only; each
+# wave's models are covered by that wave's own test file, so parallel
+# waves never edit this file.
+from ssislib.exam_science_catalog import (
+    EXAM_REFERENCE_BASE_CATALOG as EXAM_REFERENCE_CATALOG,
+    solve_exam_reference,
+)
 
 
 class TestExamScienceReferences(unittest.TestCase):
@@ -794,7 +800,7 @@ class TestExamScienceReferences(unittest.TestCase):
         )
 
     def test_generalized_exam_reference_catalog(self) -> None:
-        self.assertEqual(len(EXAM_REFERENCE_CATALOG), 110)
+        self.assertEqual(len(EXAM_REFERENCE_CATALOG), 80)
         for sys_id in EXAM_REFERENCE_CATALOG:
             with self.subTest(system_id=sys_id):
                 out = solve_exam_reference(sys_id)
@@ -982,7 +988,8 @@ class TestExamScienceReferences(unittest.TestCase):
         self.assertGreater(float(motor["back_emf_v"]), 0.0)
         fp = solve_exam_reference("fabry_perot_etalon")
         self.assertAlmostEqual(float(fp["transmission"]) + float(fp["reflectance"]), 1.0, places=12)
-        self.assertGreater(float(fp["finesse"]), 10.0)
+        self.assertGreater(float(fp["finesse_exact"]), 10.0)
+        self.assertGreater(fp["finesse_approx"], fp["finesse_exact"])
         vh = solve_exam_reference("vant_hoff_equilibrium")
         self.assertLess(float(vh["delta_g0_j_mol"]), 0.0)
         self.assertGreater(float(vh["k_eq"]), 1.0)
@@ -994,95 +1001,6 @@ class TestExamScienceReferences(unittest.TestCase):
         hohm = solve_exam_reference("hohmann_orbital_transfer")
         self.assertGreater(float(hohm["total_delta_v_mps"]), 3000.0)
         self.assertGreater(float(hohm["transfer_time_s"]), 10000.0)
-        helm = solve_exam_reference("helmholtz_coil_field")
-        self.assertGreater(float(helm["center_field_t"]), 1.0e-3)
-        self.assertAlmostEqual(float(helm["relative_uniformity"]), 1.0, places=12)
-        fouc = solve_exam_reference("foucault_coriolis_precession")
-        self.assertGreater(float(fouc["east_deflection_m"]), 0.0)
-        self.assertGreater(float(fouc["foucault_period_h"]), 24.0)
-        auto = solve_exam_reference("autocatalytic_reaction_kinetics")
-        self.assertAlmostEqual(float(auto["conc_a_m"]) + float(auto["conc_b_m"]), 1.0, places=12)
-        self.assertGreater(float(auto["conc_b_m"]), 0.5)
-        luria = solve_exam_reference("luria_delbruck_poisson")
-        self.assertAlmostEqual(float(luria["zero_mutant_fraction_p0"]) + float(luria["mutant_culture_fraction"]), 1.0, places=12)
-        self.assertGreater(float(luria["expected_mutation_events"]), 0.5)
-        wind = solve_exam_reference("windkessel_arterial_pressure")
-        self.assertLess(float(wind["diastolic_pressure_mmhg"]), 120.0)
-        self.assertAlmostEqual(float(wind["mean_arterial_pressure_mmhg"]), 85.0, places=9)
-        wave = solve_exam_reference("water_wave_dispersion")
-        self.assertGreater(float(wave["phase_velocity_mps"]), float(wave["group_velocity_mps"]))
-        visc = solve_exam_reference("viscoelastic_maxwell_relaxation")
-        self.assertAlmostEqual(float(visc["elastic_energy_j_m3"]) + float(visc["dissipated_energy_j_m3"]), 50.0, places=9)
-        self.assertLess(float(visc["stress_pa"]), 1.0e4)
-        diel = solve_exam_reference("dielectric_capacitor_energy")
-        self.assertGreater(float(diel["pull_force_n"]), 0.0)
-        self.assertGreater(float(diel["stored_energy_j"]), 0.0)
-        beer = solve_exam_reference("beer_lambert_photochemistry")
-        self.assertAlmostEqual(float(beer["absorbance"]), 1.5, places=9)
-        self.assertAlmostEqual(float(beer["transmittance"]) + float(beer["absorbed_flux_w_m2"]) / 100.0, 1.0, places=12)
-        berg = solve_exam_reference("bergman_glucose_insulin")
-        self.assertLess(float(berg["steady_glucose_mg_dl"]), 90.0)
-        self.assertGreater(float(berg["insulin_sensitivity_si"]), 0.0)
-        seir = solve_exam_reference("seir_epidemic_threshold")
-        self.assertAlmostEqual(float(seir["r0"]), 5.0, places=9)
-        self.assertAlmostEqual(float(seir["herd_immunity_threshold"]), 0.8, places=9)
-        self.assertGreater(float(seir["initial_growth_rate_per_day"]), 0.0)
-        edd = solve_exam_reference("eddington_luminosity_limit")
-        self.assertGreater(float(edd["eddington_luminosity_w"]), 1.0e30)
-        self.assertLess(float(edd["eddington_ratio"]), 1.0e-4)
-        gauss = solve_exam_reference("gauss_charged_sphere")
-        self.assertGreater(float(gauss["electric_field_v_m"]), 0.0)
-        self.assertGreater(float(gauss["self_energy_j"]), 0.0)
-        beats = solve_exam_reference("coupled_pendulum_beats")
-        self.assertGreater(float(beats["omega_anti_phase_rad_s"]), float(beats["omega_in_phase_rad_s"]))
-        self.assertGreater(float(beats["energy_transfer_time_s"]), 0.0)
-        marc = solve_exam_reference("marcus_electron_transfer")
-        self.assertAlmostEqual(float(marc["activation_energy_ev"]), 0.0, places=12)
-        self.assertAlmostEqual(float(marc["rate_constant_per_s"]), 1.0e12, places=3)
-        fold = solve_exam_reference("two_state_protein_folding")
-        self.assertGreater(float(fold["midpoint_denaturant_m"]), 3.5)
-        self.assertGreater(float(fold["folded_fraction"]), 0.9)
-        renal = solve_exam_reference("renal_clearance_gfr")
-        self.assertAlmostEqual(float(renal["clearance_ml_min"]), 90.0, places=9)
-        self.assertAlmostEqual(float(renal["fractional_excretion"]), 0.75, places=9)
-        mantle = solve_exam_reference("mantle_rayleigh_convection")
-        self.assertEqual(float(mantle["is_convecting"]), 1.0)
-        self.assertGreater(float(mantle["nusselt_number"]), 10.0)
-        eb = solve_exam_reference("crossed_eb_cycloid_drift")
-        self.assertAlmostEqual(float(eb["drift_speed_mps"]), 1.0e5, places=6)
-        self.assertGreater(float(eb["x_m"]), 0.0)
-        rdop = solve_exam_reference("relativistic_doppler_optics")
-        self.assertGreater(float(rdop["observed_freq_hz"]), 5.0e14)
-        self.assertLess(float(rdop["redshift_z"]), 0.0)
-        dh = solve_exam_reference("debye_huckel_activity")
-        self.assertAlmostEqual(float(dh["ionic_strength_mol_kg"]), 0.01, places=12)
-        self.assertLess(float(dh["mean_activity_coeff"]), 1.0)
-        chan = solve_exam_reference("boltzmann_ion_channel")
-        self.assertGreater(float(chan["open_probability"]), 0.5)
-        self.assertLess(float(chan["channel_current_pa"]), 0.0)
-        dav = solve_exam_reference("davenport_acid_base")
-        self.assertAlmostEqual(float(dav["ph"]), 7.4, delta=0.05)
-        lith = solve_exam_reference("oceanic_lithosphere_cooling")
-        self.assertGreater(float(lith["seafloor_depth_m"]), 2500.0)
-        self.assertGreater(float(lith["heat_flow_w_m2"]), 0.0)
-        loop = solve_exam_reference("induced_loop_entry")
-        self.assertLess(float(loop["speed_mps"]), 4.0)
-        self.assertGreater(float(loop["joule_heat_j"]), 0.0)
-        gwp = solve_exam_reference("gaussian_wavepacket_spread")
-        self.assertGreater(float(gwp["position_width_m"]), 1.0e-9)
-        self.assertGreater(float(gwp["uncertainty_product_j_s"]), 5.0e-35)
-        diff = solve_exam_reference("einstein_smoluchowski_diffusion")
-        self.assertGreater(float(diff["diffusion_coeff_m2_s"]), 0.0)
-        self.assertGreater(float(diff["msd_m2"]), 0.0)
-        ic50 = solve_exam_reference("cheng_prusoff_ic50")
-        self.assertAlmostEqual(float(ic50["ic50_nm"]), 30.0, places=9)
-        self.assertAlmostEqual(float(ic50["relative_activity"]), 0.5, places=9)
-        guy = solve_exam_reference("guyton_cardiac_equilibrium")
-        self.assertGreater(float(guy["equilibrium_cardiac_output_l_min"]), 3.0)
-        self.assertLess(float(guy["equilibrium_pra_mmhg"]), 7.0)
-        jeans = solve_exam_reference("jeans_atmospheric_escape")
-        self.assertGreater(float(jeans["escape_speed_mps"]), 10000.0)
-        self.assertGreater(float(jeans["jeans_parameter"]), 10.0)
         with self.assertRaises(ValueError):
             solve_exam_reference("unknown_system")
         with self.assertRaises(ValueError):
@@ -1121,24 +1039,81 @@ class TestExamScienceReferences(unittest.TestCase):
             solve_exam_reference("fabry_perot_etalon", reflectivity=1.0)
         with self.assertRaises(ValueError):
             solve_exam_reference("hohmann_orbital_transfer", r1_m=7.0e6, r2_m=7.0e6)
-        with self.assertRaises(ValueError):
-            solve_exam_reference("foucault_coriolis_precession", latitude_deg=95.0)
-        with self.assertRaises(ValueError):
-            solve_exam_reference("luria_delbruck_poisson", n_final_cells=100.0, n0_cells=1000.0)
-        with self.assertRaises(ValueError):
-            solve_exam_reference("dielectric_capacitor_energy", insertion_x_m=0.2)
-        with self.assertRaises(ValueError):
-            solve_exam_reference("gauss_charged_sphere", sphere_radius_m=0.0)
-        with self.assertRaises(ValueError):
-            solve_exam_reference("renal_clearance_gfr", gfr_ml_min=0.0)
-        with self.assertRaises(ValueError):
-            solve_exam_reference("relativistic_doppler_optics", beta=1.0)
-        with self.assertRaises(ValueError):
-            solve_exam_reference("oceanic_lithosphere_cooling", mantle_temp_k=200.0)
-        with self.assertRaises(ValueError):
-            solve_exam_reference("induced_loop_entry", resistance_ohm=0.0)
-        with self.assertRaises(ValueError):
-            solve_exam_reference("jeans_atmospheric_escape", exobase_temp_k=0.0)
+
+
+
+class FabryPerotReferenceTests(unittest.TestCase):
+    def test_absolute_half_maximum_domain_and_approximation(self):
+        boundary = 1.0 / (3.0 + 2.0 * math.sqrt(2.0))
+        for reflectivity in (0.0, 0.1, math.nextafter(boundary, 0.0)):
+            with self.subTest(reflectivity=reflectivity):
+                ref = solve_exam_reference("fabry_perot_etalon", reflectivity=reflectivity)
+                self.assertEqual(ref["half_maximum_defined"], 0.0)
+                self.assertNotIn("finesse_exact", ref)
+                self.assertNotIn("fwhm_hz", ref)
+        at = solve_exam_reference("fabry_perot_etalon", reflectivity=boundary)
+        self.assertEqual(at["half_maximum_defined"], 1.0)
+        self.assertAlmostEqual(at["finesse_exact"], 1.0, places=12)
+        self.assertEqual(at["fwhm_hz"], at["free_spectral_range_hz"])
+        above = solve_exam_reference("fabry_perot_etalon", reflectivity=math.nextafter(boundary, 1.0))
+        self.assertGreater(above["finesse_exact"], 1.0)
+        ref = solve_exam_reference("fabry_perot_etalon", reflectivity=0.2)
+        self.assertAlmostEqual(ref["finesse_approx"], 1.7562036827601815, places=12)
+        self.assertAlmostEqual(ref["finesse_exact"], 1.4187762687605225, places=12)
+        self.assertNotIn("finesse", ref)
+        errors = []
+        for reflectivity in (0.2, 0.5, 0.9, 0.99):
+            ref = solve_exam_reference("fabry_perot_etalon", reflectivity=reflectivity)
+            errors.append(ref["finesse_approx"] / ref["finesse_exact"] - 1)
+        self.assertTrue(all(a > b > 0 for a, b in zip(errors, errors[1:])))
+
+    def test_oblique_frequency_width_and_half_peak(self):
+        for angle in (0.0, 30.0, 60.0):
+            for reflectivity in (0.2, 0.9, 0.99):
+                with self.subTest(angle=angle, reflectivity=reflectivity):
+                    wavelength, index = 5e-7, 1.5
+                    period = wavelength / (2 * index * math.cos(math.radians(angle)))
+                    d = 4 * period
+                    options = dict(reflectivity=reflectivity, wavelength_m=wavelength,
+                                   refractive_index=index, incidence_deg=angle)
+                    ref = solve_exam_reference("fabry_perot_etalon", cavity_spacing_m=d, **options)
+                    self.assertAlmostEqual(ref["transmission"], 1.0, places=12)
+                    self.assertAlmostEqual(ref["free_spectral_range_hz"] / (299792458.0 / (4 * wavelength)), 1.0, places=12)
+                    half_width = period * ref["fwhm_hz"] / ref["free_spectral_range_hz"] / 2
+                    for sign in (-1, 1):
+                        half = solve_exam_reference("fabry_perot_etalon", cavity_spacing_m=d + sign * half_width, **options)
+                        self.assertAlmostEqual(half["transmission"], 0.5, places=10)
+        for options in ({"reflectivity": -0.1}, {"reflectivity": 1.0},
+                        {"reflectivity": float("nan")}, {"reflectivity": True},
+                        {"incidence_deg": -1.0}, {"incidence_deg": 90.0},
+                        {"incidence_deg": float("inf")}, {"incidence_deg": True}):
+            with self.subTest(options=options), self.assertRaises(ValueError):
+                solve_exam_reference("fabry_perot_etalon", **options)
+
+
+class SpectralReferenceTests(unittest.TestCase):
+    def test_rlc_half_power_is_not_half_current(self):
+        for resistance in (1.0, 10.0, 100.0):
+            options = {"resistance_ohm": resistance}
+            ref = solve_exam_reference("ac_rlc_resonance", **options)
+            lo, hi = ref["half_power_lower_rad_s"], ref["half_power_upper_rad_s"]
+            omega = ref["resonance_omega_rad_s"]
+            self.assertLess(lo, omega)
+            self.assertLess(omega, hi)
+            self.assertAlmostEqual(hi - lo, ref["half_power_bandwidth_rad_s"], places=10)
+            self.assertAlmostEqual(lo * hi / omega**2, 1.0, places=12)
+            self.assertAlmostEqual(omega / ref["half_power_bandwidth_rad_s"], ref["quality_factor"])
+            for edge in (lo, hi):
+                at = solve_exam_reference("ac_rlc_resonance", drive_omega_rad_s=edge, **options)
+                self.assertAlmostEqual(at["current_rms_a"] / ref["current_rms_a"], 1 / math.sqrt(2), places=12)
+
+    def test_grating_max_order_excludes_grazing(self):
+        for pitch, expected in ((2e-6, 3), (2.1e-6, 4), (1.99e-6, 3)):
+            with self.subTest(pitch=pitch):
+                ref = solve_exam_reference("diffraction_grating_orders", grating_pitch_m=pitch, order_m=expected)
+                self.assertEqual(ref["max_observable_order"], expected)
+                with self.assertRaises(ValueError):
+                    solve_exam_reference("diffraction_grating_orders", grating_pitch_m=pitch, order_m=expected + 1)
 
 
 if __name__ == "__main__":
