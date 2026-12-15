@@ -30,7 +30,17 @@ def vicsek_order_limits(
     half = 0.5 * noise
     alignment = 1.0 if half < 1e-8 else math.sin(half) / half
     density = particle_count / (box * box)
-    seen_area = min(math.pi * radius * radius, box * box)
+    # Minimum-image displacements are uniform on a square of side box.
+    # Between the half-side and half-diagonal, subtract four circular caps.
+    q = radius / box
+    globally_coupled = radius >= box * math.sqrt(0.5)
+    if globally_coupled:
+        seen_fraction = 1.0
+    elif q <= 0.5:
+        seen_fraction = math.pi * q * q
+    else:
+        cap = q * q * math.acos(0.5 / q) - 0.5 * math.sqrt(q * q - 0.25)
+        seen_fraction = math.pi * q * q - 4.0 * cap
 
     return {
         "disordered_rms_order_parameter": 1.0 / math.sqrt(particle_count),
@@ -38,6 +48,6 @@ def vicsek_order_limits(
         "global_order_parameter": alignment,
         "global_rms_order_parameter": math.sqrt(alignment * alignment + (1.0 - alignment * alignment) / particle_count),
         "number_density_m2": density,
-        "mean_neighbour_count": 1.0 + (particle_count - 1) * seen_area / (box * box),
-        "is_globally_coupled": radius >= box * math.sqrt(0.5),
+        "mean_neighbour_count": 1.0 + (particle_count - 1) * seen_fraction,
+        "is_globally_coupled": globally_coupled,
     }
