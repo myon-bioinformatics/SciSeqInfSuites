@@ -80,3 +80,77 @@ def log_ratio_over_diff(r1: float, r2: float) -> float:
         # ln(1 + rel) / (r2 * rel) = (1 - rel/2 + rel^2/3 - rel^3/4) / r2
         return (1.0 - 0.5 * rel + (rel * rel) / 3.0 - (rel * rel * rel) / 4.0) / r2
     return math.log1p(rel) / (r1 - r2)
+
+
+def clamp_unit(value: float, *, tol: float = 1e-12) -> float:
+    """Clamp ``value`` into ``[-1, 1]`` within float rounding tolerance ``tol``."""
+    value = _finite(value, "value")
+    if abs(value) > 1.0 + tol:
+        raise ValueError(f"value {value} outside [-1, 1]")
+    return max(-1.0, min(1.0, value))
+
+
+def quadratic_largest_nonneg_root(a: float, b: float, c: float) -> float:
+    """Stable non-negative root of ``a*x^2 + b*x + c = 0`` for ``a > 0, c <= 0``."""
+    a = _finite(a, "a", positive=True)
+    b = _finite(b, "b")
+    c = _finite(c, "c")
+    if c > 0.0:
+        raise ValueError("c must be <= 0")
+    if c == 0.0:
+        return max(0.0, -b / a)
+    disc = math.sqrt(max(0.0, b * b - 4.0 * a * c))
+    if b >= 0.0:
+        return (-2.0 * c) / (b + disc)
+    return (-b + disc) / (2.0 * a)
+
+
+def damped_second_order_state(
+    x0: float,
+    v0: float,
+    damping: float,
+    omega0: float,
+    t: float,
+) -> tuple[float, float, str]:
+    """Exact state ``(x, v, regime)`` for ``x'' + 2*damping*x' + omega0^2*x = 0`` at ``t >= 0``.
+
+    Uses relative regime classification and ``exp_diff_ratio`` on the overdamped branch
+    so neither large rates nor near-critical damping suffer overflow or cancellation.
+    """
+    x0 = _finite(x0, "x0")
+    v0 = _finite(v0, "v0")
+    gamma = _finite(damping, "damping", nonnegative=True)
+    w0 = _finite(omega0, "omega0", positive=True)
+    t = _finite(t, "t", nonnegative=True)
+
+    g_sq = gamma * gamma
+    w_sq = w0 * w0
+    disc = g_sq - w_sq
+    scale = max(g_sq, w_sq)
+
+    if disc < -1e-12 * scale:
+        regime = "underdamped"
+        wd = math.sqrt(-disc)
+        exp_t = math.exp(-gamma * t)
+        cos_t = math.cos(wd * t)
+        sin_t = math.sin(wd * t)
+        b_coef = (v0 + gamma * x0) / wd
+        x = exp_t * (x0 * cos_t + b_coef * sin_t)
+        v = exp_t * (v0 * cos_t - (gamma * v0 + w_sq * x0) / wd * sin_t)
+    elif abs(disc) <= 1e-12 * scale:
+        regime = "critically_damped"
+        b_coef = v0 + gamma * x0
+        exp_t = math.exp(-gamma * t)
+        x = exp_t * (x0 + b_coef * t)
+        v = exp_t * (b_coef - gamma * (x0 + b_coef * t))
+    else:
+        regime = "overdamped"
+        s = math.sqrt(disc)
+        r_slow = gamma - s
+        r_fast = gamma + s
+        avg_exp = 0.5 * (math.exp(-r_slow * t) + math.exp(-r_fast * t))
+        diff_exp = exp_diff_ratio(r_slow, r_fast, t)
+        x = x0 * avg_exp + (v0 + gamma * x0) * diff_exp
+        v = v0 * avg_exp - (gamma * v0 + w_sq * x0) * diff_exp
+    return x, v, regime
+

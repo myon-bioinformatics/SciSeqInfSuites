@@ -51,6 +51,41 @@ class MathPrimitivesTests(unittest.TestCase):
         self.assertAlmostEqual(s_eq["b"], s_near["b"], places=8)
         self.assertAlmostEqual(s_eq["b_max"], s_near["b_max"], places=8)
 
+    def test_damped_second_order_continuity_and_scale_invariance(self):
+        from ssislib.rlc_circuit_reference import rlc_natural_response
+        from ssislib.torsion_pendulum_reference import torsion_pendulum_state
+
+        # Near-critical overdamped (damping = w0 * (1 + 1e-10)) must agree smoothly with critical
+        x_crit, v_crit, reg_crit = mp.damped_second_order_state(1.0, 0.5, 10.0, 10.0, 0.3)
+        x_over, v_over, reg_over = mp.damped_second_order_state(1.0, 0.5, 10.0 * (1.0 + 1e-10), 10.0, 0.3)
+        self.assertEqual(reg_crit, "critically_damped")
+        self.assertEqual(reg_over, "overdamped")
+        self.assertAlmostEqual(x_crit, x_over, places=8)
+        self.assertAlmostEqual(v_crit, v_over, places=7)
+
+        # High-frequency MHz RLC (disc ~ 1e12, relative check avoids false under/over classification)
+        rlc = rlc_natural_response(1e-6, resistance_ohm=2000.0, inductance_h=1e-3, capacitance_f=1e-9, q0_c=1e-6)
+        self.assertEqual(rlc["regime"], "critically_damped")
+        tor = torsion_pendulum_state(0.5)
+        self.assertEqual(tor["regime"], "underdamped")
+
+    def test_quadratic_largest_nonneg_root_and_clamp_unit(self):
+        from ssislib.immune_feedback_reference import immune_cytokine_steady_state
+        from ssislib.two_stage_rc_reference import two_stage_rc_poles
+        from ssislib.weak_acid_equilibrium_reference import weak_acid_ph
+
+        self.assertAlmostEqual(mp.quadratic_largest_nonneg_root(1.0, 1e8, -1.0), 1e-8, places=22)
+        self.assertAlmostEqual(mp.clamp_unit(1.0 + 1e-15), 1.0)
+        with self.assertRaises(ValueError):
+            mp.clamp_unit(1.01)
+
+        ph = weak_acid_ph(concentration_m=1e-10, k_a=1e-2)
+        self.assertTrue(0.0 < ph["ph"] < 7.5)
+        imm = immune_cytokine_steady_state(antigen_drive=1e-9, feedback_gain=0.0, k_half=1e3)
+        self.assertGreater(imm["cytokine_steady"], 0.0)
+        rc = two_stage_rc_poles(r1_ohm=1.0, c1_f=1e-9, r2_ohm=1e6, c2_f=1e-3)
+        self.assertGreater(rc["rate_slow_per_s"], 0.0)
+
 
 if __name__ == "__main__":
     unittest.main()

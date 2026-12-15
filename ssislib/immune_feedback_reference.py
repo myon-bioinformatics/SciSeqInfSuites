@@ -2,6 +2,7 @@
 
 import math
 
+from ssislib.math_primitives import quadratic_largest_nonneg_root
 from ssislib.vacuum_validation import _finite
 
 
@@ -25,8 +26,7 @@ def immune_cytokine_steady_state(
     coeff_a = (d_e * d_c) / sigma
     coeff_b = coeff_a * k_h - a_drive - r_gain
     coeff_c = -a_drive * k_h
-    disc = math.sqrt(max(0.0, coeff_b * coeff_b - 4.0 * coeff_a * coeff_c))
-    c_star = (-coeff_b + disc) / (2.0 * coeff_a)
+    c_star = quadratic_largest_nonneg_root(coeff_a, coeff_b, coeff_c)
     e_star = (d_c / sigma) * c_star
 
     return {

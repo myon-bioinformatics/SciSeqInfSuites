@@ -2,6 +2,7 @@
 
 import math
 
+from ssislib.math_primitives import damped_second_order_state
 from ssislib.vacuum_validation import _finite
 
 
@@ -28,39 +29,7 @@ def rlc_natural_response(
     dq0 = q0 - q_eq
     alpha = r / (2.0 * l)
     omega0 = 1.0 / math.sqrt(l * c)
-    disc = alpha * alpha - omega0 * omega0
-
-    if disc < -1e-12:
-        regime = "underdamped"
-        omega_d = math.sqrt(-disc)
-        a_coef = dq0
-        b_coef = (i0 + alpha * dq0) / omega_d
-        exp_t = math.exp(-alpha * t)
-        cos_t = math.cos(omega_d * t)
-        sin_t = math.sin(omega_d * t)
-        dq = exp_t * (a_coef * cos_t + b_coef * sin_t)
-        i = exp_t * (
-            (-alpha * a_coef + omega_d * b_coef) * cos_t
-            + (-alpha * b_coef - omega_d * a_coef) * sin_t
-        )
-    elif abs(disc) <= 1e-12:
-        regime = "critically_damped"
-        a_coef = dq0
-        b_coef = i0 + alpha * dq0
-        exp_t = math.exp(-alpha * t)
-        dq = exp_t * (a_coef + b_coef * t)
-        i = exp_t * (b_coef - alpha * (a_coef + b_coef * t))
-    else:
-        regime = "overdamped"
-        s_diff = math.sqrt(disc)
-        s1 = -alpha + s_diff
-        s2 = -alpha - s_diff
-        c1 = (i0 - s2 * dq0) / (s1 - s2)
-        c2 = dq0 - c1
-        e1 = math.exp(s1 * t)
-        e2 = math.exp(s2 * t)
-        dq = c1 * e1 + c2 * e2
-        i = c1 * s1 * e1 + c2 * s2 * e2
+    dq, i, regime = damped_second_order_state(dq0, i0, alpha, omega0, t)
 
     q = q_eq + dq
     cap_e = 0.5 * q * q / c
