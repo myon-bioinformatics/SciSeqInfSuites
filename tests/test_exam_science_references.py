@@ -1136,5 +1136,47 @@ class SpectralReferenceTests(unittest.TestCase):
                     solve_exam_reference("diffraction_grating_orders", grating_pitch_m=pitch, order_m=expected + 1)
 
 
+class LapicqueCyclotronWaveTests(unittest.TestCase):
+    def test_wave_models_registered_and_accurate(self):
+        lap = solve_exam_reference("lapicque_strength_duration", pulse_duration_s=0.005 * math.log(2.0))
+        self.assertAlmostEqual(lap["chronaxie_s"], 0.005 * math.log(2.0), places=12)
+        self.assertAlmostEqual(lap["rheobase_ratio"], 2.0, places=9)
+
+        mos = solve_exam_reference("moseley_xray_law", atomic_number=29)
+        self.assertAlmostEqual(mos["z_effective"], 28.0, places=9)
+        self.assertGreater(mos["photon_energy_ev"], 7900.0)
+        self.assertLess(mos["wavelength_m"], 2.0e-10)
+
+        otto = solve_exam_reference("otto_cycle_thermodynamics", compression_ratio=8.0, gamma=1.4)
+        self.assertAlmostEqual(otto["thermal_efficiency"], 1.0 - 8.0 ** (-0.4), places=12)
+        self.assertAlmostEqual(otto["net_work_j_mol"], otto["heat_in_j_mol"] - otto["heat_out_j_mol"], places=9)
+
+        msb = solve_exam_reference("mutation_selection_balance", mutation_rate=1.0e-5, selection_coeff=0.25, dominance_h=0.0)
+        self.assertAlmostEqual(msb["equilibrium_q"], math.sqrt(1.0e-5 / 0.25), places=12)
+        self.assertAlmostEqual(msb["genetic_load"], 1.0e-5, places=12)
+
+        thiem = solve_exam_reference("thiem_aquifer_drawdown", radius_m=50.0, outer_radius_m=500.0)
+        self.assertGreater(thiem["head_m"], 18.0)
+        self.assertGreater(thiem["drawdown_m"], 0.0)
+
+        cyc = solve_exam_reference("cyclotron_larmor_radiation", b_field_t=1.5, speed_mps=1.0e7)
+        self.assertGreater(cyc["cyclotron_omega_rad_s"], 1.0e11)
+        self.assertGreater(cyc["larmor_power_w"], 0.0)
+        self.assertGreater(cyc["radiative_damping_tau_s"], 0.0)
+
+    def test_wave_negative_inputs_raise_value_error(self):
+        for sys_id, kwargs in (
+            ("lapicque_strength_duration", {"pulse_duration_s": 0.0}),
+            ("moseley_xray_law", {"atomic_number": 1, "screening_constant": 1.0}),
+            ("moseley_xray_law", {"n_lower": 2, "n_upper": 2}),
+            ("otto_cycle_thermodynamics", {"compression_ratio": 1.0}),
+            ("mutation_selection_balance", {"mutation_rate": 0.3, "selection_coeff": 0.2}),
+            ("thiem_aquifer_drawdown", {"radius_m": 0.1, "well_radius_m": 0.2}),
+            ("cyclotron_larmor_radiation", {"speed_mps": 3.0e8}),
+        ):
+            with self.subTest(sys_id=sys_id, kwargs=kwargs), self.assertRaises(ValueError):
+                solve_exam_reference(sys_id, **kwargs)
+
+
 if __name__ == "__main__":
     unittest.main()
