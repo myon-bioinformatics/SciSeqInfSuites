@@ -1803,6 +1803,8 @@ def fabry_perot_etalon(
     FWHM (not half the peak-to-valley contrast). Exact width/finesse keys are
     absent when half maximum is unreachable. The threshold itself has FWHM=FSR.
     Frequency widths assume fixed, nondispersive index and internal angle.
+    Spacing widths instead assume fixed wavelength, index and internal angle;
+    they are directly comparable with a mirror-spacing sweep.
     """
     refl = _finite(reflectivity, "reflectivity", nonnegative=True)
     if refl >= 1.0:
@@ -1819,6 +1821,7 @@ def fabry_perot_etalon(
     delta = (4.0 * math.pi * n_idx * d * cos_th) / lam
     trans = 1.0 / (1.0 + f_coef * (math.sin(0.5 * delta) ** 2))
     fsr_hz = C_LIGHT / (2.0 * n_idx * d * cos_th)
+    spacing_period_m = lam / (2.0 * n_idx * cos_th)
     # Stable form of 3 - 2*sqrt(2), avoiding cancellation at the boundary.
     half_maximum_defined = refl >= 1.0 / (3.0 + 2.0 * math.sqrt(2.0))
     result = {
@@ -1826,6 +1829,7 @@ def fabry_perot_etalon(
         "transmission": trans,
         "reflectance": 1.0 - trans,
         "free_spectral_range_hz": fsr_hz,
+        "spacing_period_m": spacing_period_m,
         "half_maximum_defined": float(half_maximum_defined),
     }
     if half_maximum_defined:
@@ -1833,6 +1837,7 @@ def fabry_perot_etalon(
         finesse_exact = math.pi / (2.0 * math.asin(half_arg))
         result["finesse_exact"] = finesse_exact
         result["fwhm_hz"] = fsr_hz / finesse_exact
+        result["fwhm_spacing_m"] = spacing_period_m / finesse_exact
     return result
 
 
