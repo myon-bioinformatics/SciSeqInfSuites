@@ -84,6 +84,7 @@ from ssislib.shallow_water_shoaling_reference import shallow_water_wave_speed
 from ssislib.single_slit_reference import single_slit_minima
 from ssislib.van_der_waals_reference import van_der_waals_critical
 from ssislib.brusselator_reference import brusselator_steady_state
+from ssislib.vicsek_flocking_reference import vicsek_order_limits
 from ssislib.geostrophic_adjustment_reference import geostrophic_equilibrium_state
 from ssislib.langmuir_adsorption_reference import langmuir_adsorption_state
 from ssislib.nonlinear_pendulum_reference import nonlinear_pendulum_period
@@ -720,6 +721,39 @@ class TestExamScienceReferences(unittest.TestCase):
         self.assertTrue(res["is_oscillatory"])
         self.assertAlmostEqual(float(res["b_hopf"]), 2.0, places=12)
         self.assertAlmostEqual(float(res["y_star"]), 3.0, places=12)
+
+    def test_vicsek_flocking_reference(self) -> None:
+        res = vicsek_order_limits(particle_count=120, box_length_m=4.0, interaction_radius_m=1.0, noise_width_rad=0.4)
+        self.assertAlmostEqual(float(res["disordered_rms_order_parameter"]), 1.0 / math.sqrt(120.0), places=12)
+        self.assertAlmostEqual(float(res["disordered_mean_order_parameter"]), math.sqrt(math.pi / 480.0), places=12)
+        self.assertAlmostEqual(float(res["global_order_parameter"]), math.sin(0.2) / 0.2, places=12)
+        self.assertAlmostEqual(float(res["number_density_m2"]), 7.5, places=12)
+        self.assertAlmostEqual(float(res["mean_neighbour_count"]), 1.0 + 119.0 * math.pi / 16.0, places=12)
+        self.assertFalse(res["is_globally_coupled"])
+        # ノイズなしは完全整列、ノイズ最大は無秩序（有限 N の rms は 1/sqrt(N) に一致）
+        calm = vicsek_order_limits(noise_width_rad=0.0, interaction_radius_m=4.0)
+        self.assertEqual(float(calm["global_order_parameter"]), 1.0)
+        self.assertEqual(float(calm["global_rms_order_parameter"]), 1.0)
+        self.assertTrue(calm["is_globally_coupled"])
+        self.assertAlmostEqual(float(calm["mean_neighbour_count"]), 120.0, places=12)
+        wild = vicsek_order_limits(noise_width_rad=2.0 * math.pi)
+        self.assertAlmostEqual(float(wild["global_order_parameter"]), 0.0, places=12)
+        self.assertAlmostEqual(
+            float(wild["global_rms_order_parameter"]), float(wild["disordered_rms_order_parameter"]), places=12)
+        # ノイズが大きいほど揃わない。N を増やすと rms は極限値へ上から近づく
+        levels = [float(vicsek_order_limits(noise_width_rad=eta)["global_order_parameter"]) for eta in (0.0, 1.0, 3.0, 5.0)]
+        self.assertEqual(levels, sorted(levels, reverse=True))
+        small = vicsek_order_limits(particle_count=120, noise_width_rad=3.0)
+        large = vicsek_order_limits(particle_count=12000, noise_width_rad=3.0)
+        self.assertGreater(float(small["global_rms_order_parameter"]), float(large["global_rms_order_parameter"]))
+        self.assertGreater(float(large["global_rms_order_parameter"]), float(large["global_order_parameter"]))
+        for kwargs in (
+            {"particle_count": 0}, {"particle_count": 1.5}, {"particle_count": True}, {"box_length_m": 0.0},
+            {"interaction_radius_m": -1.0}, {"noise_width_rad": -0.1}, {"noise_width_rad": 7.0},
+            {"noise_width_rad": float("nan")},
+        ):
+            with self.subTest(kwargs=kwargs), self.assertRaises(ValueError):
+                vicsek_order_limits(**kwargs)
 
     def test_geostrophic_adjustment_reference(self) -> None:
         res = geostrophic_equilibrium_state(latitude_deg=35.0)
