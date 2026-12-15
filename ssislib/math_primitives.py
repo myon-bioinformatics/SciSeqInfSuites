@@ -274,6 +274,26 @@ def harmonic_state(x0: float, v0: float, omega: float, t: float) -> tuple[float,
     return x, v
 
 
+def log1p_ramp(u: float) -> float:
+    """Stable ``u - ln(1 + u)`` for ``u > -1``, avoiding cancellation for small ``|u|``."""
+    u = _finite(u, "u")
+    if u <= -1.0:
+        raise ValueError("u must be > -1")
+    if abs(u) < EPS_RAMP_SMALL:
+        return u * u * (0.5 + u * (-1.0 / 3.0 + u * (0.25 + u * (-0.2 + u / 6.0))))
+    return u - math.log1p(u)
+
+
+def first_order_relaxation(y0: float, y_eq: float, rate: float, t: float) -> float:
+    """Exact first-order relaxation ``y_eq + (y0 - y_eq) * exp(-rate * t)``."""
+    y0 = _finite(y0, "y0")
+    y_eq = _finite(y_eq, "y_eq")
+    rate = _finite(rate, "rate", nonnegative=True)
+    t = _finite(t, "t", nonnegative=True)
+    return y_eq + (y0 - y_eq) * math.exp(-rate * t)
+
+
+
 
 
 

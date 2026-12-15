@@ -2,6 +2,7 @@
 
 import math
 
+from ssislib.math_primitives import first_order_relaxation
 from ssislib.vacuum_validation import _finite
 
 
@@ -29,8 +30,7 @@ def reversible_reaction_state(
     a_eq = total * (k_r / k_eff)
     b_eq = total * (k_f / k_eff)
 
-    exp_t = math.exp(-k_eff * t)
-    a_conc = a_eq + (init_a - a_eq) * exp_t
+    a_conc = first_order_relaxation(init_a, a_eq, k_eff, t)
     b_conc = total - a_conc
 
     return {

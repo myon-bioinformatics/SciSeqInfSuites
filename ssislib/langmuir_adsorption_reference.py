@@ -2,6 +2,7 @@
 
 import math
 
+from ssislib.math_primitives import first_order_relaxation
 from ssislib.vacuum_validation import _finite
 
 
@@ -26,7 +27,7 @@ def langmuir_adsorption_state(
     theta_eq = (k_eq * p) / (1.0 + k_eq * p)
     rate = ka * p + kd
     tau = 1.0 / rate
-    theta_t = theta_eq + (th0 - theta_eq) * math.exp(-rate * t)
+    theta_t = first_order_relaxation(th0, theta_eq, rate, t)
 
     return {
         "time_s": t,

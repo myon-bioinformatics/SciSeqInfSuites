@@ -2,6 +2,7 @@
 
 import math
 
+from ssislib.math_primitives import first_order_relaxation
 from ssislib.vacuum_validation import _finite
 
 
@@ -28,9 +29,8 @@ def henry_partition_state(
     cl_eq = m_tot / (vg * h + vl)
     cg_eq = h * cl_eq
     rate_eff = k * (1.0 + vl / (vg * h))
-    exp_t = math.exp(-rate_eff * t)
 
-    cl = cl_eq + (cl0 - cl_eq) * exp_t
+    cl = first_order_relaxation(cl0, cl_eq, rate_eff, t)
     cg = (m_tot - vl * cl) / vg
 
     return {

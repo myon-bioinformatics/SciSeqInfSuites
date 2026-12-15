@@ -213,6 +213,31 @@ class MathPrimitivesTests(unittest.TestCase):
         self.assertAlmostEqual(mutual_inductance_lc_state(0.0)["q1_c"], 2.0, places=12)
         self.assertAlmostEqual(plasma_frequency_state(0.0)["displacement_m"], 1e-4, places=14)
 
+    def test_log1p_ramp_and_first_order_relaxation(self):
+        from ssislib.henry_partition_reference import henry_partition_state
+        from ssislib.langmuir_adsorption_reference import langmuir_adsorption_state
+        from ssislib.reversible_reaction_reference import reversible_reaction_state
+        from ssislib.rocket_ascent_reference import rocket_tsiolkovsky_burnout
+
+        u = 1e-8
+        self.assertAlmostEqual(mp.log1p_ramp(u), u * u * (0.5 - u / 3.0), places=28)
+
+        # Tiny fuel fraction: altitude must stay strictly positive under g=0 (no u - ln(1+u) cancellation)
+        rkt = rocket_tsiolkovsky_burnout(
+            initial_mass_kg=100.0 + 1e-6,
+            dry_mass_kg=100.0,
+            exhaust_vel_mps=2500.0,
+            burn_rate_kg_s=1.0,
+            g_mps2=0.0,
+        )
+        self.assertGreater(rkt["burnout_altitude_m"], 0.0)
+        self.assertAlmostEqual(rkt["burnout_altitude_m"], 2500.0 * 100.0 * 0.5 * (1e-8) ** 2, places=18)
+
+        self.assertAlmostEqual(mp.first_order_relaxation(1.0, 0.25, 0.0, 5.0), 1.0, places=15)
+        self.assertGreater(reversible_reaction_state(1.0)["b"], 0.0)
+        self.assertGreater(langmuir_adsorption_state(1.0)["theta"], 0.0)
+        self.assertGreater(henry_partition_state(1.0)["c_liq"], 0.0)
+
 
 if __name__ == "__main__":
     unittest.main()
