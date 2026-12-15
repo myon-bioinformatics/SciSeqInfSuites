@@ -8,6 +8,7 @@ cosine trajectory that brings both rod and cart to rest simultaneously.
 
 import math
 
+from ssislib.math_primitives import hill_saturation
 from ssislib.vacuum_validation import _finite
 
 
@@ -15,7 +16,7 @@ def stop_tilt_ratio(t1=1.0, t2=1.0):
     """Return theta_1 / theta_0 so the cart velocity returns to 0 at t = t1 + t2."""
     t1 = _finite(t1, "t1", positive=True)
     t2 = _finite(t2, "t2", positive=True)
-    return t1 / (t1 + t2)
+    return hill_saturation(t1, t2)
 
 
 def pendulum_stop_trajectory(theta0, length, *, g=9.80665, half_period=0.5, steps_per_phase=20):

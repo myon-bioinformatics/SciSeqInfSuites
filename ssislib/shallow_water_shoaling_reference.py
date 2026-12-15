@@ -18,8 +18,9 @@ def shallow_water_wave_speed(
     h2 = _finite(shelf_depth_m, "shelf_depth_m", positive=True)
     amp1 = _finite(deep_amplitude_m, "deep_amplitude_m", nonnegative=True)
 
-    c1 = math.sqrt(g * h1)
-    c2 = math.sqrt(g * h2)
+    sqrt_g = math.sqrt(g)
+    c1 = sqrt_g * math.sqrt(h1)
+    c2 = sqrt_g * math.sqrt(h2)
     shoaling_factor = (h1 / h2) ** 0.25
     amp2 = amp1 * shoaling_factor
 

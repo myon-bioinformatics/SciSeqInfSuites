@@ -2,6 +2,7 @@
 
 import math
 
+from ssislib.math_primitives import first_order_relaxation
 from ssislib.vacuum_validation import _finite
 
 
@@ -24,7 +25,7 @@ def heat_diffusion_1d_mode(
     k_n = (mode_n * math.pi) / length
     decay_rate = alpha * k_n * k_n
     tau = 1.0 / decay_rate
-    peak_t = amp * math.exp(-decay_rate * t)
+    peak_t = first_order_relaxation(amp, 0.0, decay_rate, t)
 
     return {
         "time_s": t,

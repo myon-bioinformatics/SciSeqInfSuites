@@ -28,7 +28,7 @@ def joule_radiative_steady(
 
     power_w = curr * curr * res
     rad_coeff = eps * STEFAN_BOLTZMANN * area
-    t_star = (t_env**4 + power_w / rad_coeff) ** 0.25
+    t_star = math.sqrt(math.hypot(t_env * t_env, math.sqrt(power_w / rad_coeff)))
     tau_lin = c_th / (4.0 * rad_coeff * (t_star**3))
 
     return {

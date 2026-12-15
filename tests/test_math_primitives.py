@@ -365,6 +365,29 @@ class MathPrimitivesTests(unittest.TestCase):
         rabi = rabi_population_state(math.pi / 2.0, rabi_omega_rad_s=2.0, detuning_rad_s=1e-9)
         self.assertAlmostEqual(rabi["p_ground"], (1e-9 / 2.0) ** 2, places=24)
 
+    def test_pendulums_shoaling_joule_heat_hawk_dove(self) -> None:
+        from ssislib.cart_pendulum_reference import cart_pendulum_small_oscillation
+        from ssislib.heat_diffusion_1d_reference import heat_diffusion_1d_mode
+        from ssislib.inverted_pendulum_reference import stop_tilt_ratio
+        from ssislib.joule_radiative_reference import joule_radiative_steady
+        from ssislib.replicator_hawk_dove_reference import hawk_dove_equilibrium
+        from ssislib.shallow_water_shoaling_reference import shallow_water_wave_speed
+
+        self.assertGreater(heat_diffusion_1d_mode(1.0)["peak_temperature_k"], 0.0)
+        self.assertAlmostEqual(stop_tilt_ratio(1e200, 1e200), 0.5, places=15)
+        self.assertAlmostEqual(
+            cart_pendulum_small_oscillation(cart_mass_kg=1e200, bob_mass_kg=1e200, length_m=0.8)["effective_length_m"],
+            0.4,
+            places=15,
+        )
+        sw = shallow_water_wave_speed(depth_m=1e200, gravity_mps2=1e200)
+        self.assertAlmostEqual(sw["deep_speed_mps"], 1e200, places=0)
+        self.assertTrue(math.isfinite(joule_radiative_steady(t_ambient_k=1e80)["steady_temp_k"]))
+
+        delta = 2.0**-40
+        hd = hawk_dove_equilibrium(resource_value_v=1.0 - delta, fighting_cost_c=1.0)
+        self.assertAlmostEqual(hd["ess_dove_freq"], delta, places=20)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -13,12 +13,13 @@ def hawk_dove_equilibrium(
     c = _finite(fighting_cost_c, "fighting_cost_c", positive=True)
 
     p_star = min(1.0, v / c)
-    w_hawk = p_star * 0.5 * (v - c) + (1.0 - p_star) * v
-    w_dove = (1.0 - p_star) * 0.5 * v
-    mean_payoff = p_star * w_hawk + (1.0 - p_star) * w_dove
+    q_star = max(0.0, (c - v) / c)
+    w_hawk = p_star * 0.5 * (v - c) + q_star * v
+    w_dove = q_star * 0.5 * v
+    mean_payoff = p_star * w_hawk + q_star * w_dove
 
     return {
         "ess_hawk_freq": p_star,
-        "ess_dove_freq": 1.0 - p_star,
+        "ess_dove_freq": q_star,
         "mean_payoff": mean_payoff,
     }

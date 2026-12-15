@@ -2,6 +2,7 @@
 
 import math
 
+from ssislib.math_primitives import hill_saturation
 from ssislib.vacuum_validation import _finite
 
 
@@ -18,10 +19,9 @@ def cart_pendulum_small_oscillation(
     length = _finite(length_m, "length_m", positive=True)
     g = _finite(g_mps2, "g_mps2", positive=True)
 
-    omega_sq = ((m_cart + m_bob) * g) / (m_cart * length)
-    omega = math.sqrt(omega_sq)
+    reduced_length = length * hill_saturation(m_cart, m_bob)
+    omega = math.sqrt(g / reduced_length)
     period = (2.0 * math.pi) / omega
-    reduced_length = (m_cart * length) / (m_cart + m_bob)
     return {
         "omega_rad_s": omega,
         "period_s": period,
