@@ -1,23 +1,31 @@
-"""Generalized closed-form reference catalog for University of Tokyo / Kyoto / Imperial Univ. science exams."""
+"""Generalized closed-form reference catalog for University of Tokyo / Kyoto / Imperial Univ. science exams.
 
+The models defined in this module are the frozen base catalog
+(EXAM_REFERENCE_BASE_CATALOG, 80 models). New
+waves must not append here: each wave adds one
+``ssislib/exam_science_wave_<slug>.py`` module exposing ``MODELS`` (plus its
+own test file), and the discovery below registers it automatically. Parallel
+waves then touch disjoint files instead of contending for the same append
+points in this catalog and its shared test.
+"""
+
+import importlib
 import math
+import pkgutil
 from typing import Any
 
+import ssislib
+from ssislib.exam_science_common import (
+    C_LIGHT,
+    E_CHARGE,
+    G_GRAV,
+    H_PLANCK,
+    M_ELECTRON,
+    R_GAS,
+    RYDBERG_EV,
+    _positive_int,
+)
 from ssislib.vacuum_validation import _finite
-
-G_GRAV = 6.67430e-11
-E_CHARGE = 1.602176634e-19
-M_ELECTRON = 9.1093837015e-31
-H_PLANCK = 6.62607015e-34
-C_LIGHT = 299792458.0
-R_GAS = 8.314462618
-RYDBERG_EV = 13.605693122994
-
-
-def _positive_int(value: Any, name: str) -> int:
-    if isinstance(value, bool) or not isinstance(value, int) or value <= 0:
-        raise ValueError(f"{name} must be a positive integer")
-    return value
 
 
 def atwood_machine(*, m1_kg: float = 3.0, m2_kg: float = 2.0, incline_deg: float = 90.0, mu_k: float = 0.0, gravity_mps2: float = 9.80665) -> dict[str, float]:
@@ -2001,6 +2009,32 @@ EXAM_REFERENCE_CATALOG = {
     "fick_cardiac_oxygen_uptake": fick_cardiac_oxygen_uptake,
     "hohmann_orbital_transfer": hohmann_orbital_transfer,
 }
+
+
+# Frozen base catalog snapshot (80 models), taken before wave registration
+# below. New models go in exam_science_wave_*.py modules, never in the
+# dict above, so parallel waves cannot conflict on it.
+EXAM_REFERENCE_BASE_CATALOG = dict(EXAM_REFERENCE_CATALOG)
+
+
+def _register_wave_models() -> None:
+    """Register every ssislib/exam_science_wave_*.py MODELS mapping.
+
+    Discovery (instead of a hand-edited registry) is what lets parallel
+    waves land without editing this file. A duplicate system_id is an
+    error, never a silent override.
+    """
+    for info in sorted(pkgutil.iter_modules(ssislib.__path__), key=lambda item: item.name):
+        if not info.name.startswith("exam_science_wave_"):
+            continue
+        module = importlib.import_module(f"ssislib.{info.name}")
+        for system_id, model in module.MODELS.items():
+            if system_id in EXAM_REFERENCE_CATALOG:
+                raise ValueError(f"duplicate exam reference system_id: {system_id}")
+            EXAM_REFERENCE_CATALOG[system_id] = model
+
+
+_register_wave_models()
 
 
 def solve_exam_reference(system_id: str, **params: Any) -> dict[str, float]:

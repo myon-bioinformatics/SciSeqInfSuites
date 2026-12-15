@@ -99,7 +99,13 @@ from ssislib.immune_feedback_reference import immune_cytokine_steady_state
 from ssislib.nephron_urea_reference import nephron_urea_steady_state
 from ssislib.organ_system_reference import organ_network_steady_state
 from ssislib.pharmacokinetics_reference import two_compartment_pk_state
-from ssislib.exam_science_catalog import EXAM_REFERENCE_CATALOG, solve_exam_reference
+# This shared test covers the frozen 80-model base catalog only; each
+# wave's models are covered by that wave's own test file, so parallel
+# waves never edit this file.
+from ssislib.exam_science_catalog import (
+    EXAM_REFERENCE_BASE_CATALOG as EXAM_REFERENCE_CATALOG,
+    solve_exam_reference,
+)
 
 
 class TestExamScienceReferences(unittest.TestCase):
