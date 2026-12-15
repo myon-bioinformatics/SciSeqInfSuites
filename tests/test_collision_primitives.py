@@ -226,6 +226,68 @@ class CollisionPrimitivesTests(unittest.TestCase):
             places=12,
         )
 
+    def test_moving_obstacles_can_strike_a_stationary_body(self):
+        for obstacle in (
+            {"kind": "hyperplane", "point": (0,), "normal": (1,), "velocity": (1,)},
+            {"kind": "sphere", "center": (-1,), "radius": 1, "velocity": (1,)},
+        ):
+            with self.subTest(kind=obstacle["kind"]):
+                trace = cp.trace_bounces((1,), (0,), [obstacle], max_time=2)
+                self.assertEqual(trace["waypoint_times"], [0, 1, 2])
+                self.assertEqual(trace["final_velocity"], (2,))
+                self.assertEqual(trace["final_position"], (3,))
+                self.assertEqual(trace["total_path_length"], 2)
+                away = cp.trace_bounces((1,), (0,), [dict(obstacle, velocity=(-1,))], max_time=2)
+                self.assertEqual(away["terminated_by"], "stopped")
+                self.assertEqual(away["bounce_count"], 0)
+        # The body can also come to rest between impacts.
+        walls = [
+            {"kind": "hyperplane", "point": (0, 0), "normal": (1, 0), "restitution": 0},
+            {"kind": "hyperplane", "point": (0, -2), "normal": (0, 1), "velocity": (0, 1)},
+        ]
+        restarted = cp.trace_bounces((1, 1), (-1, 0), walls, max_time=4)
+        self.assertEqual(restarted["waypoint_times"], [0, 1, 3, 4])
+        self.assertEqual(restarted["final_position"], (0, 3))
+
+    def test_orthogonal_contacts_share_the_same_instant(self):
+        square = cp.polygon_segments([(0, 0), (2, 0), (2, 2), (0, 2)])
+        for walls in (square, square[::-1], cp.box_walls((0, 0), (2, 2))):
+            for end_time in (1, 2):
+                with self.subTest(first=walls[0]["id"], end_time=end_time):
+                    trace = cp.trace_bounces((1, 1), (1, 1), walls, max_time=end_time)
+                    self.assertEqual([ev["time"] for ev in trace["events"]], [1, 1])
+                    self.assertEqual(trace["final_velocity"], (-1, -1))
+                    self.assertEqual(trace["final_position"], (3 - end_time,) * 2)
+                    self.assertAlmostEqual(trace["total_path_length"], math.sqrt(2) * end_time)
+        limited = cp.trace_bounces((1, 1), (1, 1), square, max_bounces=1)
+        self.assertEqual(limited["terminated_by"], "max_bounces")
+        self.assertEqual(limited["bounce_count"], 0)
+        rounded = cp.polygon_segments([(1, 0), (1, 1), (0, 1)], closed=False)
+        cap = cp.trace_bounces((2, 2), (-1, -1), rounded, radius=0.5, max_time=2)
+        self.assertEqual(cap["bounce_count"], 1)
+        wedge = cp.polygon_segments([(0, 0), (2, 0), (1, 2)])
+        with self.assertRaisesRegex(ValueError, "non-orthogonal"):
+            cp.trace_bounces((1, 1), (0, 1), wedge, max_time=2)
+
+    def test_cavity_sliding_requires_a_continuous_constraint(self):
+        cavity = [{"kind": "spherical_cavity", "center": (0, 0), "radius": 1}]
+        for start in ((1, 0), (0.5, 0), (0.001, 0)):
+            with self.subTest(start=start), self.assertRaisesRegex(ValueError, "cavity"):
+                cp.trace_bounces(start, (0, 1), cavity, restitution=0, max_time=2)
+        radial = cp.trace_bounces((0, 0), (0, 1), cavity, restitution=0, max_time=2)
+        self.assertEqual(radial["terminated_by"], "stopped")
+        self.assertEqual(radial["final_position"], (0, 1))
+        diagonal = cp.trace_bounces((0, 0), (1, 1), cavity, restitution=0, max_time=2)
+        self.assertEqual(diagonal["final_velocity"], (0, 0))
+        nearby = cp.trace_bounces((0.999999, 0), (0, 1), cavity, contact_tol=1e-4, max_bounces=1)
+        self.assertAlmostEqual(nearby["elapsed_time"], math.sqrt(1 - 0.999999**2), places=12)
+
+    def test_grazing_a_sphere_does_not_consume_a_bounce(self):
+        sphere = {"kind": "sphere", "center": (1, 0), "radius": 1}
+        trace = cp.trace_bounces((0, 1), (1, 0), [sphere], max_bounces=1, max_time=2)
+        self.assertEqual(trace["bounce_count"], 0)
+        self.assertEqual(trace["final_position"], (2, 1))
+
     def test_invalid_inputs_and_overlap_rejection(self):
         for bad_num in (True, False, float("nan"), float("inf"), -float("inf"), "1"):
             with self.subTest(bad_num=bad_num), self.assertRaises(ValueError):
