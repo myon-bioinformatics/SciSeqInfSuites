@@ -190,6 +190,13 @@ class MathPrimitivesTests(unittest.TestCase):
         self.assertAlmostEqual(mir["z_turn_m"], 0.5 * math.radians(1e-7), places=14)
         self.assertGreater(rutherford_scattering_angle()["scattering_angle_rad"], 0.0)
 
+    def test_epsilon_conventions(self):
+        self.assertEqual(mp.MACHINE_EPS, math.ulp(1.0))
+        self.assertIn("EPS_ODE_REGIME", mp.TOLERANCES)
+        self.assertTrue(mp.near_zero(0.0))
+        self.assertTrue(mp.near_zero(2.0 * mp.MACHINE_EPS * 1e3, 1e3))
+        self.assertFalse(mp.near_zero(1e-6, 1.0))
+
 
 if __name__ == "__main__":
     unittest.main()
