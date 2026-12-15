@@ -2,6 +2,7 @@
 
 import math
 
+from ssislib.math_primitives import integrate_clockwise_rotation_2d
 from ssislib.vacuum_validation import _finite
 
 
@@ -27,12 +28,7 @@ def coriolis_inertial_circle(
     period = (2.0 * math.pi) / abs(f)
     radius = speed / abs(f)
 
-    cos_ft = math.cos(f * t)
-    sin_ft = math.sin(f * t)
-    vx = vx0 * cos_ft + vy0 * sin_ft
-    vy = -vx0 * sin_ft + vy0 * cos_ft
-    x = (vx0 * sin_ft + vy0 * (1.0 - cos_ft)) / f
-    y = (vx0 * (cos_ft - 1.0) + vy0 * sin_ft) / f
+    x, y, vx, vy = integrate_clockwise_rotation_2d(vx0, vy0, f, t)
 
     return {
         "time_s": t,
