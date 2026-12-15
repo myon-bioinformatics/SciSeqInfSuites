@@ -4,100 +4,21 @@ Pointwise sweeps, exact ODE trajectories, limited approximations/steady states,
 and conservation checks have distinct claims. Use native FFSS dispatch and SSIS
 references, and the existing PythDRagoras/SakAnalytics evidence helpers.
 """
-import math
-import unittest
-from pathlib import Path
+import math, unittest
 
-from ssislib.exam_science_catalog import solve_exam_reference
-from ssislib.exam_science_wave_helmholtz_lithosphere import MODELS
 import test_exam_science_cross_repo as cross
+from test_exam_science_wave_cross_repo import PAIRS as REFERENCE_TO_SIM, solve
 
-
-# Explicit pairings: the providers deliberately have different system IDs.
-PAIRS = {
-    "helmholtz_axial_field_profile": "helmholtz_coil_field",
-    "coriolis_deflection_sim": "foucault_coriolis_precession",
-    "autocatalytic_reaction_sim": "autocatalytic_reaction_kinetics",
-    "luria_delbruck_growth_sim": "luria_delbruck_poisson",
-    "windkessel_cardiac_cycle_sim": "windkessel_arterial_pressure",
-    "water_wave_packet_sweep": "water_wave_dispersion",
-    "viscoelastic_maxwell_sim": "viscoelastic_maxwell_relaxation",
-    "dielectric_capacitor_sweep": "dielectric_capacitor_energy",
-    "beer_lambert_depth_profile": "beer_lambert_photochemistry",
-    "bergman_glucose_insulin_sim": "bergman_glucose_insulin",
-    "seir_epidemic_sim": "seir_epidemic_threshold",
-    "eddington_radiation_sweep": "eddington_luminosity_limit",
-    "gauss_sphere_radial_profile": "gauss_charged_sphere",
-    "coupled_pendulum_verlet": "coupled_pendulum_beats",
-    "marcus_driving_force_sweep": "marcus_electron_transfer",
-    "protein_folding_chevron_sweep": "two_state_protein_folding",
-    "renal_clearance_washout_sim": "renal_clearance_gfr",
-    "mantle_rayleigh_sweep": "mantle_rayleigh_convection",
-    "crossed_eb_cycloid_sim": "crossed_eb_cycloid_drift",
-    "relativistic_doppler_angle_sweep": "relativistic_doppler_optics",
-    "debye_huckel_ionic_sweep": "debye_huckel_activity",
-    "ion_channel_voltage_sweep": "boltzmann_ion_channel",
-    "davenport_co2_titration_sweep": "davenport_acid_base",
-    "lithosphere_age_cooling_sweep": "oceanic_lithosphere_cooling",
-}
+# These non-default parameter cases supplement the canonical defaults and
+# negative cases; registration and pair coverage are checked there only.
+PAIRS = {sim_id: model for model, sim_id in REFERENCE_TO_SIM.items()}
 
 
 def reference(sim_id, **params):
-    return solve_exam_reference(PAIRS[sim_id], **params)
+    return solve(PAIRS[sim_id], **params)
 
 
 class HelmholtzLithosphereCrossRepo(cross.ExamProvider, unittest.TestCase):
-    def test_pinned_tree_wave_discovery(self):
-        # pkgutil alone cannot detect a missing sparse-checkout file: compare
-        # the full immutable git tree to files actually imported by dispatch.
-        tree = cross._cli.run_command(
-            cross._cli.Command(["git", "-C", str(self.root), "ls-tree", "-r",
-                                "--name-only", self.sha, "fluidlib"]),
-            check=True, timeout=10, max_output_bytes=100_000)
-        paths = set(tree.stdout.splitlines())
-        expected = sorted(Path(p).stem for p in paths
-                          if p.startswith("fluidlib/generalized_exam_wave_") and p.endswith(".py"))
-        self.assertGreaterEqual(len(expected), 4)
-        self.assertIn("fluidlib/generalized_exam_engine.py", paths)
-        self.assertTrue((self.root / "fluidlib/generalized_exam_engine.py").is_file(),
-                        "generalized_exam_engine.py missing from sparse checkout")
-        for name in expected:
-            self.assertTrue((self.root / "fluidlib" / f"{name}.py").is_file(), name)
-        payload = self.provider_json(
-            """
-import importlib, json, pkgutil
-import fluidlib
-from fluidlib.generalized_exam_suite import BASE_EXAM_SIM_CATALOG, EXAM_SIM_CATALOG
-from fluidlib.generalized_exam_suite import _discover_exam_waves
-names = sorted(m.name for m in pkgutil.iter_modules(fluidlib.__path__)
-               if m.name.startswith("generalized_exam_wave_"))
-waves = {}
-for name in names:
-    module = importlib.import_module("fluidlib." + name)
-    assert all(EXAM_SIM_CATALOG[k] is v for k, v in module.EXAM_SIMS.items())
-    waves[name] = list(module.EXAM_SIMS)
-key = next(iter(waves[names[0]]))
-try:
-    _discover_exam_waves({key: lambda: None})
-except ValueError as error:
-    assert "duplicate exam system_id" in str(error)
-else:
-    raise AssertionError("duplicate wave ID accepted")
-print(json.dumps(dict(base=list(BASE_EXAM_SIM_CATALOG), catalog=list(EXAM_SIM_CATALOG),
-                      waves=waves)))
-""")
-        self.assertEqual(list(payload["waves"]), expected)
-        self.assertEqual(len(payload["base"]), 81)
-        seen = payload["base"][:]
-        for ids in payload["waves"].values():
-            self.assertTrue(ids)
-            seen.extend(ids)
-        self.assertEqual(len(seen), len(set(seen)))
-        self.assertEqual(payload["catalog"], seen)
-        self.assertEqual(set(PAIRS.values()), set(MODELS))
-        self.assertEqual(len(PAIRS), 24)
-        self.assertTrue(set(PAIRS) <= set(seen) - set(payload["base"]))
-
     def observe(self, sim_id, duration, axis, start=0.0, end=None, *, steps=256, **options):
         run = self.generalized(sim_id, duration_s=duration, steps=steps,
                                sample_count=cross.SAMPLES, **options)
