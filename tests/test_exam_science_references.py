@@ -794,7 +794,7 @@ class TestExamScienceReferences(unittest.TestCase):
         )
 
     def test_generalized_exam_reference_catalog(self) -> None:
-        self.assertEqual(len(EXAM_REFERENCE_CATALOG), 104)
+        self.assertEqual(len(EXAM_REFERENCE_CATALOG), 110)
         for sys_id in EXAM_REFERENCE_CATALOG:
             with self.subTest(system_id=sys_id):
                 out = solve_exam_reference(sys_id)
@@ -1065,6 +1065,24 @@ class TestExamScienceReferences(unittest.TestCase):
         lith = solve_exam_reference("oceanic_lithosphere_cooling")
         self.assertGreater(float(lith["seafloor_depth_m"]), 2500.0)
         self.assertGreater(float(lith["heat_flow_w_m2"]), 0.0)
+        loop = solve_exam_reference("induced_loop_entry")
+        self.assertLess(float(loop["speed_mps"]), 4.0)
+        self.assertGreater(float(loop["joule_heat_j"]), 0.0)
+        gwp = solve_exam_reference("gaussian_wavepacket_spread")
+        self.assertGreater(float(gwp["position_width_m"]), 1.0e-9)
+        self.assertGreater(float(gwp["uncertainty_product_j_s"]), 5.0e-35)
+        diff = solve_exam_reference("einstein_smoluchowski_diffusion")
+        self.assertGreater(float(diff["diffusion_coeff_m2_s"]), 0.0)
+        self.assertGreater(float(diff["msd_m2"]), 0.0)
+        ic50 = solve_exam_reference("cheng_prusoff_ic50")
+        self.assertAlmostEqual(float(ic50["ic50_nm"]), 30.0, places=9)
+        self.assertAlmostEqual(float(ic50["relative_activity"]), 0.5, places=9)
+        guy = solve_exam_reference("guyton_cardiac_equilibrium")
+        self.assertGreater(float(guy["equilibrium_cardiac_output_l_min"]), 3.0)
+        self.assertLess(float(guy["equilibrium_pra_mmhg"]), 7.0)
+        jeans = solve_exam_reference("jeans_atmospheric_escape")
+        self.assertGreater(float(jeans["escape_speed_mps"]), 10000.0)
+        self.assertGreater(float(jeans["jeans_parameter"]), 10.0)
         with self.assertRaises(ValueError):
             solve_exam_reference("unknown_system")
         with self.assertRaises(ValueError):
@@ -1117,6 +1135,10 @@ class TestExamScienceReferences(unittest.TestCase):
             solve_exam_reference("relativistic_doppler_optics", beta=1.0)
         with self.assertRaises(ValueError):
             solve_exam_reference("oceanic_lithosphere_cooling", mantle_temp_k=200.0)
+        with self.assertRaises(ValueError):
+            solve_exam_reference("induced_loop_entry", resistance_ohm=0.0)
+        with self.assertRaises(ValueError):
+            solve_exam_reference("jeans_atmospheric_escape", exobase_temp_k=0.0)
 
 
 if __name__ == "__main__":
