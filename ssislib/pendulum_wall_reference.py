@@ -7,6 +7,7 @@ the lowest point (moving upward and toward the wall).
 
 import math
 
+from ssislib.collision_primitives import collide_rigid_boundary
 from ssislib.math_primitives import cos_diff
 from ssislib.vacuum_validation import _finite
 
@@ -42,8 +43,11 @@ def string_post_impact_trajectory(length, theta0, theta, e, g=9.80665):
     """Post-impact parabolic trajectory parameters (relative to pivot O) for a string-held bob."""
     v0 = impact_speed(length, theta0, theta, g=g)
     e = _validate_restitution(e)
-    vx_after = -e * v0 * math.cos(theta)
-    vy_after = v0 * math.sin(theta)
+    vx_after, vy_after = collide_rigid_boundary(
+        (v0 * math.cos(theta), v0 * math.sin(theta)),
+        (-1.0, 0.0),
+        restitution=e,
+    )["velocity_after"]
     x0 = length * math.sin(theta)
     y0 = -length * math.cos(theta)
     t_apex = vy_after / g
