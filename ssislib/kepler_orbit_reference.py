@@ -18,16 +18,15 @@ def kepler_orbit_elements(
 
     specific_energy = 0.5 * v0 * v0 - mu / r0
     specific_angular_momentum = r0 * v0
-    ecc_sq = max(0.0, 1.0 + (2.0 * specific_energy * specific_angular_momentum * specific_angular_momentum) / (mu * mu))
-    eccentricity = math.sqrt(ecc_sq)
-
     if specific_energy >= 0.0:
         raise ValueError("orbit is unbound (specific_energy >= 0); bound elliptical orbit required")
 
-    semi_major_axis = -mu / (2.0 * specific_energy)
+    u = (r0 * v0 * v0) / mu
+    eccentricity = abs(u - 1.0)
+    semi_major_axis = r0 / (2.0 - u)
     period = 2.0 * math.pi * math.sqrt((semi_major_axis**3) / mu)
-    r_periapsis = semi_major_axis * (1.0 - eccentricity)
-    r_apoapsis = semi_major_axis * (1.0 + eccentricity)
+    r_other = (r0 * u) / (2.0 - u)
+    r_periapsis, r_apoapsis = (r0, r_other) if u >= 1.0 else (r_other, r0)
 
     return {
         "specific_energy_j_per_kg": specific_energy,

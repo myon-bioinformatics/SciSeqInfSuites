@@ -34,7 +34,7 @@ def atmospheric_pressure_profile(
         if temp <= 0.0:
             raise ValueError("altitude_m exceeds top of linear-lapse atmosphere (temperature <= 0 K)")
         exponent = (g * m_mol) / (R_GAS * gamma)
-        pressure = p0 * ((temp / t0) ** exponent)
+        pressure = p0 * math.exp(exponent * math.log1p(-(gamma * z) / t0))
 
     density = (pressure * m_mol) / (R_GAS * temp)
     return {

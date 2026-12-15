@@ -2,6 +2,7 @@
 
 import math
 
+from ssislib.math_primitives import bisect_root, hill_saturation
 from ssislib.vacuum_validation import _finite
 
 K_W = 1.0e-14
@@ -29,17 +30,10 @@ def weak_acid_titration_point(
     def _charge_residual(ph: float) -> float:
         h = 10.0 ** (-ph)
         oh = K_W / h
-        a_minus = ca_eff * ka_val / (h + ka_val)
+        a_minus = ca_eff * hill_saturation(ka_val, h)
         return (h + cb_eff) - (oh + a_minus)
 
-    lo, hi = 0.0, 14.0
-    for _ in range(80):
-        mid = 0.5 * (lo + hi)
-        if _charge_residual(mid) > 0.0:
-            lo = mid
-        else:
-            hi = mid
-    ph_val = 0.5 * (lo + hi)
+    ph_val = bisect_root(_charge_residual, 0.0, 14.0, increasing=False, max_iter=80)
 
     return {
         "v_base_ml": vb,

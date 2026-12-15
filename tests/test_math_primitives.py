@@ -294,6 +294,29 @@ class MathPrimitivesTests(unittest.TestCase):
         self.assertGreater(ultracentrifuge_equilibrium(1.0, r_ref_m=0.05 + 1e-12, r0_m=0.05)["equilibrium_conc_ratio"], 1.0)
         self.assertGreater(lif_firing_rate(i_ext_a=1.0)["firing_rate_hz"], 0.0)
 
+    def test_bisect_root_and_kepler_atmosphere_allele(self) -> None:
+        from ssislib.acid_base_titration_reference import weak_acid_titration_point
+        from ssislib.allele_selection_reference import hardy_weinberg_selection_step
+        from ssislib.atmospheric_profile_reference import atmospheric_pressure_profile
+        from ssislib.fermat_refraction_reference import snell_refraction_point
+        from ssislib.kepler_orbit_reference import kepler_orbit_elements
+
+        self.assertAlmostEqual(mp.bisect_root(lambda x: x * x - 2.0, 0.0, 2.0), math.sqrt(2.0), places=15)
+        self.assertLess(snell_refraction_point()["snell_residual"], 1e-12)
+        self.assertLess(weak_acid_titration_point(12.5)["charge_residual"], 1e-12)
+
+        dv = 2.0**-40
+        orb = kepler_orbit_elements(mu_m3_s2=1.0, r0_m=1.0, v_perp0_mps=1.0 + dv)
+        self.assertAlmostEqual(orb["eccentricity"], (1.0 + dv) ** 2 - 1.0, places=20)
+        self.assertEqual(orb["r_periapsis_m"], 1.0)
+
+        p_iso = atmospheric_pressure_profile(100.0, lapse_rate_k_per_m=0.0)["pressure_pa"]
+        p_tiny = atmospheric_pressure_profile(100.0, lapse_rate_k_per_m=1e-12)["pressure_pa"]
+        self.assertLess(abs(p_tiny - p_iso) / p_iso, 1e-12)
+
+        sel = hardy_weinberg_selection_step(0.5, w_aa=1.0, w_ab=1.0, w_bb=1.0 - dv)
+        self.assertAlmostEqual(sel["delta_p"], (0.25 * 0.5 * dv) / sel["mean_fitness"], places=20)
+
 
 if __name__ == "__main__":
     unittest.main()

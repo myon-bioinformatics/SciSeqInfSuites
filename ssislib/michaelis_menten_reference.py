@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import math
 
-from ssislib.math_primitives import hill_saturation
+from ssislib.math_primitives import bisect_root, hill_saturation
 from ssislib.vacuum_validation import _finite
 
 
@@ -51,14 +51,14 @@ def michaelis_menten_state(
         lo = 1e-15 * s_init
         while michaelis_menten_time_to(lo, s0=s_init, v_max=vm, k_m=km) < t:
             lo *= 0.1
-        hi = s_init
-        while hi - lo > eps * s_init:
-            mid = 0.5 * (lo + hi)
-            if michaelis_menten_time_to(mid, s0=s_init, v_max=vm, k_m=km) > t:
-                lo = mid
-            else:
-                hi = mid
-        s_val = 0.5 * (lo + hi)
+        s_val = bisect_root(
+            lambda s: michaelis_menten_time_to(s, s0=s_init, v_max=vm, k_m=km) - t,
+            lo,
+            s_init,
+            increasing=False,
+            max_iter=200,
+            xtol=eps * s_init,
+        )
 
     return {
         "time_s": t,

@@ -2,6 +2,7 @@
 
 import math
 
+from ssislib.math_primitives import bisect_root
 from ssislib.vacuum_validation import _finite
 
 
@@ -23,14 +24,7 @@ def snell_refraction_point(
     def _d_opl(x: float) -> float:
         return idx1 * x / math.hypot(x, y1) - idx2 * (dx - x) / math.hypot(dx - x, y2)
 
-    lo, hi = 0.0, dx
-    for _ in range(80):
-        mid = 0.5 * (lo + hi)
-        if _d_opl(mid) < 0.0:
-            lo = mid
-        else:
-            hi = mid
-    x_opt = 0.5 * (lo + hi)
+    x_opt = bisect_root(_d_opl, 0.0, dx, increasing=True, max_iter=80)
     l1 = math.hypot(x_opt, y1)
     l2 = math.hypot(dx - x_opt, y2)
     theta1 = math.atan2(x_opt, y1)

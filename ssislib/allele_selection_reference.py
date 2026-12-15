@@ -24,9 +24,10 @@ def hardy_weinberg_selection_step(
         raise ValueError("mean fitness must be > 0")
 
     p_next = (p_val * p_val * waa + p_val * q_val * wab) / w_bar
+    delta_p = (p_val * q_val * (p_val * (waa - wab) + q_val * (wab - wbb))) / w_bar
     return {
         "mean_fitness": w_bar,
         "p_next": p_next,
-        "delta_p": p_next - p_val,
+        "delta_p": delta_p,
         "heterozygosity": 2.0 * p_val * q_val,
     }

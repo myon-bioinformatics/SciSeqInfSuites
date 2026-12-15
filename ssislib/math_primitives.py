@@ -7,6 +7,7 @@ and pharmacokinetics modules.
 """
 
 import math
+from collections.abc import Callable
 
 from ssislib.vacuum_validation import _finite
 
@@ -329,6 +330,33 @@ def hill_saturation(x: float, k_half: float, n: float = 1.0) -> float:
         r_n = (x / k_half) ** n
         return r_n / (1.0 + r_n)
     return 1.0 / (1.0 + (k_half / x) ** n)
+
+
+def bisect_root(
+    fn: Callable[[float], float],
+    lo: float,
+    hi: float,
+    *,
+    increasing: bool = True,
+    max_iter: int = 80,
+    xtol: float = 0.0,
+) -> float:
+    """Monotone bisection root finder on ``[lo, hi]``."""
+    lo = _finite(lo, "lo")
+    hi = _finite(hi, "hi")
+    if lo > hi:
+        raise ValueError("lo must be <= hi")
+    xtol = _finite(xtol, "xtol", nonnegative=True)
+    for _ in range(max_iter):
+        if xtol > 0.0 and (hi - lo) <= xtol:
+            break
+        mid = 0.5 * (lo + hi)
+        val = fn(mid)
+        if (val < 0.0) if increasing else (val > 0.0):
+            lo = mid
+        else:
+            hi = mid
+    return 0.5 * (lo + hi)
 
 
 
