@@ -124,6 +124,32 @@ python -S ssis.py wave --sample-rate 100 --samples 100 --component 3 0.5 0 --com
 
 The JSON `ssis-wave/1` contains explicit time coordinates, amplitudes, input components and sampling parameters. Limits: 32 components, 100,000 samples and 1,000,000 component evaluations. Floating-point results are deterministic for the same runtime; use tolerance-based numerical comparisons across runtimes.
 
+## Reusing analytic observations in DRAgoWing
+
+With SSIS and DRAgoWing on the import path, compute each point once and
+render the same traces twice. Only the caller imports the renderer.
+
+```python
+from ssislib.exam_science_catalog import exam_reference_series
+import dragowing
+
+series = exam_reference_series(
+    "fabry_perot_etalon", reflectivity=0.2,
+    points=((nm, {"cavity_spacing_m": 1e-3 + nm * 1e-9}) for nm in range(-125, 126)),
+    outputs=("transmission", "reflectance"),
+)
+spec = dragowing.gif_series_figure(series, x_title="offset (nm)", y_title="fraction", frames=24)
+svg = dragowing.figure_svg(spec)
+gif = dragowing.figure_gif(spec)
+```
+
+Each pair gives a finite horizontal coordinate and the parameters for that
+observation. A turn index works too. Keep model inputs in their native units.
+Order and repeated coordinates are retained. Supply at least two points and
+distinct numeric output names. A missing result (such as undefined exact
+finesse) fails at its point. GIF playback advances by sample order, independent
+of physical time. For separate units use separate figures.
+
 ## Numerical integration and independent references
 
 `ssislib.calculus.solve_ode_rk4(rhs, t0, y0, t1, steps=...)` assembles an
