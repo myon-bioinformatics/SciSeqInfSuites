@@ -197,6 +197,29 @@ class MathPrimitivesTests(unittest.TestCase):
         self.assertTrue(mp.near_zero(2.0 * mp.MACHINE_EPS * 1e3, 1e3))
         self.assertFalse(mp.near_zero(1e-6, 1.0))
 
+    def test_tolerance_boundaries_and_exact_zero(self):
+        for scale in (2.**-100, 1., 2.**100):
+            edge = scale * mp.EPS_ODE_REGIME
+            self.assertTrue(mp.near_zero(-edge, scale, rel_tol=mp.EPS_ODE_REGIME))
+            self.assertFalse(mp.near_zero(math.nextafter(edge, math.inf), scale,
+                                          rel_tol=mp.EPS_ODE_REGIME))
+        self.assertTrue(mp.near_zero(0., rel_tol=0))
+        self.assertFalse(mp.near_zero(math.ulp(0.), rel_tol=0.))
+        for sign in (-1., 1.):
+            edge = 1. + mp.MACHINE_EPS
+            self.assertEqual(mp.clamp_unit(sign*edge, tol=mp.MACHINE_EPS), sign)
+            with self.assertRaises(ValueError):
+                mp.clamp_unit(sign*math.nextafter(edge, math.inf), tol=mp.MACHINE_EPS)
+            with self.assertRaises(ValueError):
+                mp.clamp_unit(sign*edge, tol=0.)
+
+    def test_invalid_tolerances_cannot_silently_accept_values(self):
+        for tol in (None, True, False, -1., math.nan, math.inf, -math.inf, "1"):
+            with self.subTest(tol=tol, operation="clamp"), self.assertRaises(ValueError):
+                mp.clamp_unit(1.5, tol=tol)
+            with self.subTest(tol=tol, operation="near_zero"), self.assertRaises(ValueError):
+                mp.near_zero(.5, rel_tol=tol)
+
     def test_harmonic_state_and_oscillators(self):
         from ssislib.coupled_modes_reference import coupled_modes_state
         from ssislib.mutual_inductance_reference import mutual_inductance_lc_state

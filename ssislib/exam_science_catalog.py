@@ -25,6 +25,7 @@ from ssislib.exam_science_common import (
     RYDBERG_EV,
     _positive_int,
 )
+from ssislib.math_primitives import EPS_ODE_REGIME, near_zero
 from ssislib.vacuum_validation import _finite
 
 
@@ -1102,7 +1103,7 @@ def radioactive_decay_chain(
     l1 = _finite(lambda1_per_s, "lambda1_per_s", positive=True)
     l2 = _finite(lambda2_per_s, "lambda2_per_s", positive=True)
     n1 = n0 * math.exp(-l1 * t)
-    if abs(l1 - l2) <= 1e-12 * max(l1, l2):
+    if near_zero(l1 - l2, max(l1, l2), rel_tol=EPS_ODE_REGIME):
         n2 = n0 * l1 * t * math.exp(-l1 * t)
         t_peak = 1.0 / l1
     else:
@@ -1271,7 +1272,7 @@ def damped_harmonic_oscillator(
     omega0 = math.sqrt(k / m)
     gamma = c / (2.0 * m)
     zeta = gamma / omega0
-    if abs(zeta - 1.0) <= 1e-12:
+    if near_zero(zeta - 1.0, rel_tol=EPS_ODE_REGIME):
         exp_t = math.exp(-gamma * t)
         b_coef = v0 + gamma * x0
         x = (x0 + b_coef * t) * exp_t

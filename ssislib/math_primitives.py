@@ -8,7 +8,9 @@ and pharmacokinetics modules.
 
 import math
 from collections.abc import Callable
+from functools import cache
 
+from ssislib import load_vendored
 from ssislib.vacuum_validation import _finite
 
 # Machine epsilon convention aligned with PythDRagoras (_EPS = math.ulp(1.0)),
@@ -32,11 +34,26 @@ TOLERANCES: dict[str, float] = {
 }
 
 
+@cache
+def _metrics():
+    return load_vendored("ssis_saka_metrics", "vendor/saka_metrics.py")
+
+
+def _tolerance(value: float, name: str) -> float:
+    """Zero requests exact comparison. Positive tolerances use SakAnalytics."""
+    if type(value) in (int, float) and value == 0:
+        return 0.0
+    eps = _metrics().check_eps(value, name)
+    if eps is None:
+        raise ValueError(f"{name} must be specified")
+    return eps
+
+
 def near_zero(value: float, scale: float = 1.0, *, rel_tol: float = EPS_AGM_CONVERGENCE) -> bool:
     """Return True when ``|value| <= rel_tol * max(|scale|, 0)`` (relative zero check)."""
     value = _finite(value, "value")
     scale = _finite(scale, "scale")
-    return abs(value) <= rel_tol * abs(scale)
+    return abs(value) <= _tolerance(rel_tol, "rel_tol") * abs(scale)
 
 
 def versine(theta: float) -> float:
@@ -113,7 +130,7 @@ def log_ratio_over_diff(r1: float, r2: float) -> float:
 def clamp_unit(value: float, *, tol: float = EPS_UNIT_CLAMP) -> float:
     """Clamp ``value`` into ``[-1, 1]`` within float rounding tolerance ``tol``."""
     value = _finite(value, "value")
-    if abs(value) > 1.0 + tol:
+    if abs(value) > 1.0 + _tolerance(tol, "tol"):
         raise ValueError(f"value {value} outside [-1, 1]")
     return max(-1.0, min(1.0, value))
 
