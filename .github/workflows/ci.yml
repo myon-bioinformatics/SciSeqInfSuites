@@ -182,11 +182,11 @@ jobs:
             fluidlib/ion_transport.py
             fluidlib/stochastic_events.py
       - name: Stage pinned FFSS exam simulation provider
-        if: matrix.os == 'ubuntu-latest' && matrix.python-version == '3.15'
+        if: matrix.os == 'ubuntu-latest'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: myon-bioinformatics/FluidFullSpeedSimulation
-          ref: c42109ed170d1556c2f627b337cdafa6c4f9cf59 # merged FFSS #150; oblique Fabry-Perot sweep
+          ref: dd36ead87fa16cb54d3c68d8dbab9ecd9a31270f # merged FFSS #152; wave-split catalog, retaining #150
           path: .test-deps/exam/FluidFullSpeedSimulation
           persist-credentials: false
           sparse-checkout-cone-mode: false
@@ -195,6 +195,8 @@ jobs:
             fluidlib/simulation_inputs.py
             fluidlib/rk4.py
             fluidlib/generalized_exam_suite.py
+            fluidlib/generalized_exam_engine.py
+            fluidlib/generalized_exam_wave_*.py
             fluidlib/*_sim.py
       - name: Stage ascii_artist structure provider (main)
         if: matrix.os == 'ubuntu-latest' && matrix.python-version == '3.15'
@@ -276,7 +278,7 @@ jobs:
       - parallel:
           - name: Record native pytest outcomes and JUnit
             env:
-              SSIS_EXAM_PROVIDER_ROOT: ${{ matrix.os == 'ubuntu-latest' && matrix.python-version == '3.15' && format('{0}/.test-deps/exam/FluidFullSpeedSimulation', github.workspace) || '' }}
+              SSIS_EXAM_PROVIDER_ROOT: ${{ matrix.os == 'ubuntu-latest' && format('{0}/.test-deps/exam/FluidFullSpeedSimulation', github.workspace) || '' }}
               SSIS_STRUCTURE_PROVIDER_ROOT: ${{ matrix.os == 'ubuntu-latest' && matrix.python-version == '3.15' && format('{0}/.test-deps/structure', github.workspace) || '' }}
             run: uv run --locked pytest tests -p vendor.xprobe_pytest --xprobe-jsonl=reports/pytest-events.jsonl --xprobe-repository="${{ github.repository }}" --junitxml=reports/${{ matrix.report }}
           - name: Run unit tests without site-packages

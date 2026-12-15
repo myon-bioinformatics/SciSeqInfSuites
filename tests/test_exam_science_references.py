@@ -1051,10 +1051,12 @@ class FabryPerotReferenceTests(unittest.TestCase):
                 self.assertEqual(ref["half_maximum_defined"], 0.0)
                 self.assertNotIn("finesse_exact", ref)
                 self.assertNotIn("fwhm_hz", ref)
+                self.assertNotIn("fwhm_spacing_m", ref)
         at = solve_exam_reference("fabry_perot_etalon", reflectivity=boundary)
         self.assertEqual(at["half_maximum_defined"], 1.0)
         self.assertAlmostEqual(at["finesse_exact"], 1.0, places=12)
         self.assertEqual(at["fwhm_hz"], at["free_spectral_range_hz"])
+        self.assertEqual(at["fwhm_spacing_m"], at["spacing_period_m"])
         above = solve_exam_reference("fabry_perot_etalon", reflectivity=math.nextafter(boundary, 1.0))
         self.assertGreater(above["finesse_exact"], 1.0)
         ref = solve_exam_reference("fabry_perot_etalon", reflectivity=0.2)
@@ -1079,7 +1081,10 @@ class FabryPerotReferenceTests(unittest.TestCase):
                     ref = solve_exam_reference("fabry_perot_etalon", cavity_spacing_m=d, **options)
                     self.assertAlmostEqual(ref["transmission"], 1.0, places=12)
                     self.assertAlmostEqual(ref["free_spectral_range_hz"] / (299792458.0 / (4 * wavelength)), 1.0, places=12)
-                    half_width = period * ref["fwhm_hz"] / ref["free_spectral_range_hz"] / 2
+                    self.assertAlmostEqual(ref["spacing_period_m"] / period, 1.0, places=12)
+                    self.assertAlmostEqual(ref["fwhm_spacing_m"] / period,
+                                           ref["fwhm_hz"] / ref["free_spectral_range_hz"], places=12)
+                    half_width = ref["fwhm_spacing_m"] / 2
                     for sign in (-1, 1):
                         half = solve_exam_reference("fabry_perot_etalon", cavity_spacing_m=d + sign * half_width, **options)
                         self.assertAlmostEqual(half["transmission"], 0.5, places=10)
@@ -1089,6 +1094,21 @@ class FabryPerotReferenceTests(unittest.TestCase):
                         {"incidence_deg": float("inf")}, {"incidence_deg": True}):
             with self.subTest(options=options), self.assertRaises(ValueError):
                 solve_exam_reference("fabry_perot_etalon", **options)
+
+
+    def test_fixed_spacing_oblique_width_scales_with_internal_angle(self):
+        options = dict(reflectivity=0.2, refractive_index=1.5,
+                       wavelength_m=5e-7, cavity_spacing_m=1e-3)
+        normal = solve_exam_reference("fabry_perot_etalon", **options)
+        for angle in (30.0, 60.0, 80.0):
+            oblique = solve_exam_reference("fabry_perot_etalon", incidence_deg=angle, **options)
+            for field in ("free_spectral_range_hz", "fwhm_hz",
+                          "spacing_period_m", "fwhm_spacing_m"):
+                with self.subTest(angle=angle, field=field):
+                    self.assertAlmostEqual(oblique[field] / normal[field],
+                                           1 / math.cos(math.radians(angle)), places=12)
+            self.assertEqual(oblique["finesse_exact"], normal["finesse_exact"])
+            self.assertEqual(oblique["finesse_approx"], normal["finesse_approx"])
 
 
 class SpectralReferenceTests(unittest.TestCase):
