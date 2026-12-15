@@ -162,6 +162,8 @@ jobs:
           sparse-checkout-cone-mode: false
           sparse-checkout: |
             dragowing.py
+            draglib/__init__.py
+            draglib/gif.py
             vendor/markdown/markdown.py
             vendor/tools/stdlib_min/plotly_min.py
       - name: Stage verified FFSS scientific simulation providers
