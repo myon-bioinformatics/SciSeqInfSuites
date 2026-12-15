@@ -4,6 +4,12 @@ import unittest
 
 import test_exam_science_cross_repo as cross
 from ssislib.exam_science_catalog import solve_exam_reference as solve
+from ssislib.math_primitives import MACHINE_EPS
+
+# PythDRagoras uses ulp(1.0). Allow accumulated roundoff after normalization
+# (up to 11 eps observed on the fixed grids under Python 3.12 and 3.15).
+ROUND_OFF = 64 * MACHINE_EPS
+RK4_TOL = 2e-10  # finite-step truncation for the default RC and damping grids
 
 # SSIS ID, FFSS ID, sampled coordinate, default bounds, required observed fields.
 CASES = (
@@ -72,11 +78,23 @@ REFERENCE_KEYS = {
 
 
 class FiveWaves(cross.ExamProvider, unittest.TestCase):
-    def match(self, expected, actual, tolerance=2e-10):
+    def match(self, expected, actual, tolerance=ROUND_OFF):
+        if cross._metrics.check_eps(tolerance, "tolerance") is None:
+            raise ValueError("a comparison requires an explicit tolerance")
         scale = max(map(abs, expected)) or 1.
         error = cross.series_error([x / scale for x in expected], [x / scale for x in actual])
         cross.check({"error": error}, {"matched": ("error", "<=", tolerance)})
         return error
+
+    def test_normalized_roundoff_boundary(self):
+        for unit in (1., 2.**-100, 2.**100):
+            expected = [0., unit]
+            self.match(expected, [0., unit * (1 + ROUND_OFF)])
+            with self.assertRaises(AssertionError):
+                self.match(expected, [0., unit * math.nextafter(1 + ROUND_OFF, math.inf)])
+        for invalid in (None, False, 0., -1., math.inf, math.nan):
+            with self.subTest(tolerance=invalid), self.assertRaises(ValueError):
+                self.match([0.], [0.], invalid)
 
     def sample(self, sim, axis, low, high, **params):
         run = self.generalized(sim, sample_count=9, **params)
@@ -106,7 +124,7 @@ class FiveWaves(cross.ExamProvider, unittest.TestCase):
                     if field == "sqrt_frequency_hz_half":
                         expected = list(map(math.sqrt, expected))
                     # Drag's reported invariant is actually a velocity residual.
-                    tol = 2e-8 if model == "quadratic_drag_fall" else 2e-10
+                    tol = 2e-8 if model == "quadratic_drag_fall" else ROUND_OFF
                     self.match(expected, [r[field] for r in rows], tol)
                 if model == "induced_loop_entry":
                     self.match([.4] * len(rows),
@@ -130,7 +148,7 @@ class FiveWaves(cross.ExamProvider, unittest.TestCase):
                                                1e-14/h*(.025+v) + .0025/(1+h*10**4.756), delta=1e-13)
                 elif model == "hill_muscle_contraction":
                     self.match([refs[0]["max_power_w"]], [run["analytic_max_power_w"]])
-                    self.assertLessEqual(run["peak_power_w"], refs[0]["max_power_w"] + 1e-12)
+                    self.assertLessEqual(run["peak_power_w"], refs[0]["max_power_w"] * (1 + ROUND_OFF))
 
     def test_equilibrium_between_samples(self):
         ref = solve("guyton_cardiac_equilibrium")
@@ -149,7 +167,7 @@ class FiveWaves(cross.ExamProvider, unittest.TestCase):
                 run, rows = self.sample("lapicque_membrane_excitation_sim", "time_s", 0., end,
                                         duration_s=end, stim_current_a=current*multiplier)
                 self.assertEqual(run["reached_threshold"], float(multiplier > 1))
-                self.match([multiplier*run["threshold_depolarization_v"]], [rows[-1]["depolarization_v"]])
+                self.match([multiplier*run["threshold_depolarization_v"]], [rows[-1]["depolarization_v"]], RK4_TOL)
                 self.match([current*multiplier*r["time_s"] for r in rows],
                            [1e-10*r["depolarization_v"] + r["leak_charge_c"] for r in rows])
 
@@ -157,9 +175,9 @@ class FiveWaves(cross.ExamProvider, unittest.TestCase):
         ref = solve("cyclotron_larmor_radiation")
         tau = ref["radiative_damping_tau_s"]
         _, rows = self.sample("cyclotron_radiation_damping_sim", "time_s", 0., tau, duration_s=tau)
-        self.match([1e7*math.exp(-r["time_s"]/(2*tau)) for r in rows], [r["speed_mps"] for r in rows])
+        self.match([1e7*math.exp(-r["time_s"]/(2*tau)) for r in rows], [r["speed_mps"] for r in rows], RK4_TOL)
         self.match([ref["kinetic_energy_j"]]*len(rows),
-                   [.5*9.1093837015e-31*r["speed_mps"]**2 + r["radiated_energy_j"] for r in rows])
+                   [.5*9.1093837015e-31*r["speed_mps"]**2 + r["radiated_energy_j"] for r in rows], RK4_TOL)
 
     def test_steady_state_only(self):
         ref = solve("goldbeter_koshland_switch")["steady_state_w"]
