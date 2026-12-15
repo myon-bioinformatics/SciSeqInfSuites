@@ -2047,3 +2047,34 @@ def solve_exam_reference(system_id: str, **params: Any) -> dict[str, float]:
     if system_id not in EXAM_REFERENCE_CATALOG:
         raise ValueError(f"unknown system_id: {system_id}")
     return EXAM_REFERENCE_CATALOG[system_id](**params)
+
+
+def exam_reference_series(system_id: str, *, points, outputs, **fixed: Any) -> list[dict]:
+    """Evaluate ordered (x, model parameters) pairs once for all selected outputs.
+
+    x is caller-defined (e.g. displacement in nm or turn number). Model
+    parameters retain their native units. No sorting, interpolation or filling.
+    """
+    if (not isinstance(outputs, (list, tuple)) or not outputs
+            or any(not isinstance(key, str) or not key.strip() for key in outputs)
+            or len(set(outputs)) != len(outputs)):
+        raise ValueError("outputs must be distinct nonempty names in order")
+    series = [{"name": key, "x": [], "y": []} for key in outputs]
+    for index, point in enumerate(points):
+        if not isinstance(point, (tuple, list)) or len(point) != 2 or not isinstance(point[1], dict):
+            raise ValueError(f"point {index} needs (x, parameters)")
+        x, params = point
+        _finite(x, f"point {index} x")
+        if fixed.keys() & params.keys():
+            raise ValueError(f"point {index} overrides fixed parameters")
+        row = solve_exam_reference(system_id, **fixed, **params)
+        for trace in series:
+            key = trace["name"]
+            if key not in row:
+                raise ValueError(f"point {index} has no output {key}")
+            _finite(row[key], f"point {index} {key}")
+            trace["x"].append(x)
+            trace["y"].append(row[key])
+    if len(series[0]["x"]) < 2:
+        raise ValueError("at least two points are required")
+    return series
