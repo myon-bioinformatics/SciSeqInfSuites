@@ -7,6 +7,7 @@ the lowest point (moving upward and toward the wall).
 
 import math
 
+from ssislib.math_primitives import cos_diff
 from ssislib.vacuum_validation import _finite
 
 
@@ -17,7 +18,7 @@ def _validate_angles(theta0, theta):
         raise ValueError("theta0 must be in (0, pi)")
     if theta >= math.pi / 2:
         raise ValueError("theta must be in (0, pi/2)")
-    if math.cos(theta) <= math.cos(theta0):
+    if cos_diff(theta, theta0) <= 0.0:
         raise ValueError("bob cannot reach wall angle theta from theta0")
     return theta0, theta
 
@@ -34,7 +35,7 @@ def impact_speed(length, theta0, theta, g=9.80665):
     length = _finite(length, "length", positive=True)
     g = _finite(g, "g", positive=True)
     theta0, theta = _validate_angles(theta0, theta)
-    return math.sqrt(2.0 * g * length * (math.cos(theta) - math.cos(theta0)))
+    return math.sqrt(2.0 * g * length * cos_diff(theta, theta0))
 
 
 def string_post_impact_trajectory(length, theta0, theta, e, g=9.80665):
@@ -59,7 +60,7 @@ def string_post_impact_trajectory(length, theta0, theta, e, g=9.80665):
 def string_apex_restitution(theta0, theta):
     """Restitution e for a string-held bob whose post-impact parabolic apex lies directly below the pivot."""
     theta0, theta = _validate_angles(theta0, theta)
-    return 1.0 / (2.0 * (math.cos(theta) - math.cos(theta0)) * math.cos(theta))
+    return 1.0 / (2.0 * cos_diff(theta, theta0) * math.cos(theta))
 
 
 def rod_impulse(m, length, theta0, theta, e=1.0, g=9.80665):

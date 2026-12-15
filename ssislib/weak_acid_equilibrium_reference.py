@@ -2,6 +2,7 @@
 
 import math
 
+from ssislib.math_primitives import quadratic_largest_nonneg_root
 from ssislib.vacuum_validation import _finite
 
 
@@ -16,8 +17,8 @@ def weak_acid_ph(
     ka = _finite(k_a, "k_a", positive=True)
     kw = _finite(k_w, "k_w", positive=True)
 
-    # Start from quadratic approximation (neglecting water autoprotolysis)
-    h = 0.5 * (-ka + math.sqrt(ka * ka + 4.0 * ka * ca))
+    # Start from cancellation-free quadratic approximation (neglecting water autoprotolysis)
+    h = quadratic_largest_nonneg_root(1.0, ka, -(ka * ca))
     h = max(h, math.sqrt(kw))
 
     c2 = ka

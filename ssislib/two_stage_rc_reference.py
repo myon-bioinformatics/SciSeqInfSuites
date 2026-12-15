@@ -2,6 +2,7 @@
 
 import math
 
+from ssislib.math_primitives import quadratic_positive_roots
 from ssislib.vacuum_validation import _finite
 
 
@@ -22,10 +23,7 @@ def two_stage_rc_poles(
 
     trace_neg = (1.0 / (r1 * c1)) + (1.0 / (r2 * c1)) + (1.0 / (r2 * c2))
     det = 1.0 / (r1 * r2 * c1 * c2)
-    disc = math.sqrt(max(0.0, trace_neg * trace_neg - 4.0 * det))
-
-    rate_fast = 0.5 * (trace_neg + disc)
-    rate_slow = 0.5 * (trace_neg - disc)
+    rate_slow, rate_fast = quadratic_positive_roots(trace_neg, det)
 
     return {
         "rate_fast_per_s": rate_fast,
