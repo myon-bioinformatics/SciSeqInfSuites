@@ -132,8 +132,8 @@ class UnifiedCIProducerTests(unittest.TestCase):
         self.assertNotIn("ontolib/typed_graph.py", job)
 
     def test_native_junit_is_preserved_beside_independent_stdlib_gate(self):
-        # 🧵 pytest, stdlib and the pinned exam floor check share one native
-        # parallel group; receipts survive failure of any independent member.
+        # 🧵 pytest and stdlib share one native parallel group; receipts survive
+        # failure of either member. The 3.12 stdlib lane owns the pinned exam floor check.
         job = fleet.workflow_job(ROOT, "test", "ci.yml")
         self.assertEqual(job.count("      - parallel:\n"), 1)
         group = job.index("      - parallel:\n")
@@ -147,19 +147,16 @@ class UnifiedCIProducerTests(unittest.TestCase):
                       "            if: matrix.os == 'ubuntu-latest'\n", members)
         self.assertIn("          - name: Exercise runtime behavior without site-packages\n"
                       "            if: matrix.os != 'ubuntu-latest'\n", members)
-        floor_name = "Verify pinned exam references and simulations at the supported floor"
-        self.assertIn(f"          - name: {floor_name}\n"
-                      "            if: matrix.os == 'ubuntu-latest' && matrix.python-version == '3.15'\n", members)
-        self.assertEqual(members.count("          - name: "), 4)
-        floor = members.split("- name: " + floor_name, 1)[1].split("          - name: ", 1)[0]
-        self.assertIn("SSIS_EXAM_PROVIDER_ROOT: ${{ github.workspace }}/.test-deps/exam/FluidFullSpeedSimulation", floor)
-        self.assertIn("uv run --no-project --managed-python --python 3.12 -- python -B -S -m unittest discover -s tests -p 'test_exam_science*'", floor)
-        self.assertNotIn("reports/", floor)
+        self.assertEqual(members.count("          - name: "), 3)
+        stdlib = members.split("- name: Run unit tests without site-packages", 1)[1].split("          - name: ", 1)[0]
+        self.assertIn("SSIS_EXAM_PROVIDER_ROOT: ${{ matrix.python-version == '3.12' && "
+                      "format('{0}/.test-deps/exam/FluidFullSpeedSimulation', github.workspace) || '' }}", stdlib)
         self.assertIn('--log "${RUNNER_TEMP}/unittest.log"', members)
         self.assertNotIn("reports/", members.split("- name: Run unit tests without site-packages")[1])
         # Ensure future pin bumps still stage both the shared engine and all
         # wave modules before either consumer; reject a suite-only sparse list.
         exam_step = job.split("- name: Stage pinned FFSS exam simulation provider", 1)[1].split("\n      - name:", 1)[0]
+        self.assertIn("if: matrix.os == 'ubuntu-latest'", exam_step)
         self.assertRegex(exam_step, r"(?m)^          ref: [0-9a-f]{40}(?: |$)")
         self.assertIn("path: .test-deps/exam/FluidFullSpeedSimulation", exam_step)
         self.assertIn("sparse-checkout-cone-mode: false", exam_step)
