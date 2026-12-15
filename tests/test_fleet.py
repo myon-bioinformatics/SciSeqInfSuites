@@ -148,6 +148,9 @@ class UnifiedCIProducerTests(unittest.TestCase):
         self.assertIn("          - name: Exercise runtime behavior without site-packages\n"
                       "            if: matrix.os != 'ubuntu-latest'\n", members)
         self.assertEqual(members.count("          - name: "), 3)
+        native = members.split("- name: Record native pytest outcomes and JUnit", 1)[1].split("          - name: ", 1)[0]
+        self.assertIn("SSIS_EXAM_PROVIDER_ROOT: ${{ matrix.os == 'ubuntu-latest' && "
+                      "format('{0}/.test-deps/exam/FluidFullSpeedSimulation', github.workspace) || '' }}", native)
         stdlib = members.split("- name: Run unit tests without site-packages", 1)[1].split("          - name: ", 1)[0]
         self.assertIn("SSIS_EXAM_PROVIDER_ROOT: ${{ matrix.python-version == '3.12' && "
                       "format('{0}/.test-deps/exam/FluidFullSpeedSimulation', github.workspace) || '' }}", stdlib)

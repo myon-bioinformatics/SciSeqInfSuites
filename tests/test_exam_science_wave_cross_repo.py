@@ -7,10 +7,12 @@ Sweep agreement checks a shared formula; only integrated trajectories test
 the numerical method. Equilibrium/linearized/statistical models do not
 supply an exact oracle for the full transient.
 """
-import json, math, unittest
+import importlib, json, math, pkgutil, unittest
+from pathlib import Path
 from unittest.mock import patch
 
 import test_exam_science_cross_repo as cross
+import ssislib
 from ssislib import exam_science_catalog as catalog
 from ssislib.exam_science_wave_helmholtz_lithosphere import MODELS
 
@@ -75,12 +77,30 @@ class WaveRegistrationTests(unittest.TestCase):
                      "pairs": len(set(PAIRS.values()))},
                     {"coverage": ("ids", "set_equals", list(PAIRS)),
                      "base": ("base", "==", 80), "pairs": ("pairs", "==", 24)})
-        for key, model in MODELS.items():
-            self.assertIs(catalog.EXAM_REFERENCE_CATALOG[key], model)
-        shadow = dict(catalog.EXAM_REFERENCE_BASE_CATALOG, helmholtz_coil_field=object())
-        with patch.object(catalog, "EXAM_REFERENCE_CATALOG", shadow):
+        # Compare every currently discovered wave, not just #245. Registration
+        # order and object identity matter as much as set membership.
+        names = sorted(info.name for info in pkgutil.iter_modules(ssislib.__path__)
+                       if info.name.startswith("exam_science_wave_"))
+        modules = [importlib.import_module(f"ssislib.{name}") for name in names]
+        ids = list(catalog.EXAM_REFERENCE_BASE_CATALOG)
+        for module in modules:
+            for key, model in module.MODELS.items():
+                self.assertIs(catalog.EXAM_REFERENCE_CATALOG[key], model)
+            ids.extend(module.MODELS)
+        self.assertEqual(len(ids), len(set(ids)))
+        self.assertEqual(list(catalog.EXAM_REFERENCE_CATALOG), ids)
+
+        first = next(iter(MODELS))
+        base = catalog.EXAM_REFERENCE_BASE_CATALOG
+        with patch.object(catalog, "EXAM_REFERENCE_CATALOG", dict(base, **{first: object()})):
             with self.assertRaisesRegex(ValueError, "duplicate exam reference system_id"):
                 catalog._register_wave_models()
+        # The same ID in two wave modules must also fail.
+        other = next(module for module in modules if module.MODELS is not MODELS)
+        with patch.dict(other.MODELS, {first: MODELS[first]}):
+            with patch.object(catalog, "EXAM_REFERENCE_CATALOG", dict(base)):
+                with self.assertRaisesRegex(ValueError, "duplicate exam reference system_id"):
+                    catalog._register_wave_models()
 
 
 class WaveCrossRepo(cross.ExamProvider, unittest.TestCase):
@@ -133,9 +153,47 @@ print(json.dumps(rejected))
 """, json.dumps(numerical))
         cross.check({"ids": evidence}, {"invalid": ("ids", "set_equals", list(numerical))})
 
+    def test_dispatch_rejects_unknown_id_and_invalid_sampling(self):
+        with self.assertRaises(ValueError):
+            solve("not_an_exam_reference")
+        evidence = self.provider_json("""
+import json, sys
+from fluidlib.generalized_exam_suite import simulate_exam_system
+rejected = []
+for key in json.loads(sys.argv[1]):
+    try:
+        simulate_exam_system(key, steps=0, sample_count=17)
+    except ValueError:
+        rejected.append(key)
+try:
+    simulate_exam_system("not_an_exam_simulation")
+except ValueError:
+    rejected.append("unknown")
+print(json.dumps(rejected))
+""", json.dumps(list(PAIRS.values())))
+        cross.check({"ids": evidence},
+                    {"rejected": ("ids", "set_equals", [*PAIRS.values(), "unknown"])})
+
     def test_ffss_discovery_and_duplicate_rejection(self):
+        # pkgutil can only see the files actually acquired. Compare against
+        # the full pinned tree so even a later (unpaired) wave cannot silently
+        # disappear from a sparse checkout.
+        tree = cross._cli.run_command(
+            cross._cli.Command(["git", "-C", str(self.root), "ls-tree", "-r",
+                                "--name-only", self.sha, "fluidlib"]),
+            check=True, timeout=10, max_output_bytes=100_000)
+        paths = set(tree.stdout.splitlines())
+        required = {p for p in paths
+                    if p.startswith("fluidlib/generalized_exam_") and p.endswith(".py")}
+        self.assertIn("fluidlib/generalized_exam_engine.py", required)
+        self.assertIn("fluidlib/generalized_exam_suite.py", required)
+        names = sorted(Path(p).stem for p in required
+                       if p.startswith("fluidlib/generalized_exam_wave_"))
+        self.assertGreaterEqual(len(names), 4)
+        for path in sorted(required):
+            self.assertTrue((self.root / path).is_file(), f"missing from sparse checkout: {path}")
+
         # Run in the actual staged root, not the SSIS interpreter's sys.path.
-        # An omitted engine errors on import; missing any wave fails coverage.
         evidence = self.provider_json("""
 import json, pkgutil
 from unittest.mock import patch
@@ -159,8 +217,9 @@ base_duplicate = rejects(dict(suite.BASE_EXAM_SIM_CATALOG, **{first: object()}))
 with patch.dict(modules[1].EXAM_SIMS, {first: modules[0].EXAM_SIMS[first]}):
     wave_duplicate = rejects(suite.BASE_EXAM_SIM_CATALOG)
 print(json.dumps({
-    'base': len(suite.BASE_EXAM_SIM_CATALOG), 'waves': ids,
+    'base': len(suite.BASE_EXAM_SIM_CATALOG), 'waves': ids, 'names': names,
     'catalog': list(suite.EXAM_SIM_CATALOG),
+    'disjoint': not (set(suite.BASE_EXAM_SIM_CATALOG) & set(ids)),
     'ordered': list(suite.EXAM_SIM_CATALOG) == list(suite.BASE_EXAM_SIM_CATALOG) + ids,
     'identity': all(suite.EXAM_SIM_CATALOG[key] is fn for module in modules
                     for key, fn in module.EXAM_SIMS.items()),
@@ -170,20 +229,23 @@ print(json.dumps({
     'wave_duplicate': wave_duplicate,
 }))
 """)
+        self.assertEqual(evidence["names"], names)
+        self.assertEqual(len(evidence["catalog"]), len(set(evidence["catalog"])))
+        self.assertEqual(len(evidence["catalog"]), evidence["base"] + len(evidence["waves"]))
         cross.check(evidence, {
             "base": ("base", "==", 81), "waves": ("waves", "covers_nonempty", list(PAIRS.values())),
             "catalog": ("catalog", "covers_nonempty", list(PAIRS.values())),
             **{k: (k, "==", True) for k in
-               ("ordered", "identity", "engine", "unique", "base_duplicate", "wave_duplicate")},
+               ("ordered", "identity", "engine", "unique", "disjoint", "base_duplicate", "wave_duplicate")},
         })
 
     def observations(self, model, start, end, *, axis="time_s", duration=None, steps=512, **options):
         result = self.generalized(PAIRS[model], duration_s=end if duration is None else duration,
-                                  steps=steps, sample_count=17, **options)
+                                  steps=steps, sample_count=cross.SAMPLES, **options)
         rows = result["samples"]
-        self.assertEqual(len(rows), 17)
+        self.assertEqual(len(rows), cross.SAMPLES)
         self.assertTrue(all(math.isfinite(x) for row in rows for x in row.values()))
-        self.assert_series([start + (end - start) * i / 16 for i in range(17)],
+        self.assert_series([start + (end - start) * i / (cross.SAMPLES - 1) for i in range(cross.SAMPLES)],
                            [r[axis] for r in rows], 2e-12)
         return result, rows
 
