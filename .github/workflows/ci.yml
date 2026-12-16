@@ -178,12 +178,12 @@ jobs:
             pythdragoras.py
             pythlib/__init__.py
             pythlib/coordinate_frames.py
-      - name: Stage DRAgoWing structure provider (main)
+      - name: Stage DRAgoWing structure provider (verified SHA)
         if: matrix.os == 'ubuntu-latest' && matrix.python-version == '3.15'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: myon-bioinformatics/DRAgoWing
-          ref: main
+          ref: 3d1a3d2751c438909882e7e46e5f40ff7fe5b4d3 # DRAgoWing #237; push CI 49747137020
           path: .test-deps/structure/DRAgoWing
           persist-credentials: false
           sparse-checkout-cone-mode: false
@@ -191,6 +191,11 @@ jobs:
             dragowing.py
             draglib/__init__.py
             draglib/gif.py
+            vendor/cli_args/cli_args.py
+            vendor/ironmate/ironlib/json_structure.py
+            vendor/pythdragoras/pythlib/finite_partition.py
+            vendor/sakanalytics/metrics.py
+            vendor/ssislib/spatial_paths.py
             vendor/markdown/markdown.py
             vendor/tools/stdlib_min/plotly_min.py
       - name: Stage verified FFSS scientific simulation providers
