@@ -1,4 +1,4 @@
-"""SSIS #245 / FFSS #152: matched observations, not interchangeable models.
+"""SSIS #245 / FFSS #152 and SSIS #286 / FFSS #184: matched observations.
 
 Time labels in some generalized FFSS models are legacy coordinates: hours
 (Luria), minutes (Bergman, renal), days (SEIR), cm (Beer-Lambert). Compare at
@@ -14,6 +14,7 @@ import test_exam_science_cross_repo as cross
 import ssislib
 from ssislib import exam_science_catalog as catalog
 from ssislib.exam_science_wave_helmholtz_lithosphere import MODELS
+from ssislib.exam_science_wave_thomson_seebeck import MODELS as NEW_MODELS
 
 PAIRS = {
     "helmholtz_coil_field": "helmholtz_axial_field_profile",
@@ -40,6 +41,12 @@ PAIRS = {
     "boltzmann_ion_channel": "ion_channel_voltage_sweep",
     "davenport_acid_base": "davenport_co2_titration_sweep",
     "oceanic_lithosphere_cooling": "lithosphere_age_cooling_sweep",
+    "thomson_em_deflection": "thomson_em_trajectory_sim",
+    "raoult_binary_vle": "raoult_composition_sweep",
+    "chevron_protein_folding": "chevron_denaturant_sweep",
+    "hodgkin_potassium_gate": "hodgkin_potassium_gate_sim",
+    "gravity_wave_dispersion": "gravity_wave_wavelength_sweep",
+    "seebeck_thermoelectric_generator": "seebeck_load_sweep",
 }
 
 # Reference ID, observed axis, start/end, reference coordinate, explicit fields.
@@ -64,6 +71,14 @@ SWEEPS = (
      "open_probability channel_current_pa"),
     ("oceanic_lithosphere_cooling", "age_myr", 1., 100., "age_myr",
      "heat_flow_w_m2 seafloor_depth_m"),
+    ("raoult_binary_vle", "liquid_x_a", 0., 1., "liquid_x_a",
+     "total_pressure_kpa vapor_y_a"),
+    ("chevron_protein_folding", "denaturant_m", 0., 6., "denaturant_m",
+     "observed_rate_per_s delta_g_fold_j_mol"),
+    ("gravity_wave_dispersion", "wavelength_m", 10., 200., "wavelength_m",
+     "phase_speed_mps group_speed_mps"),
+    ("seebeck_thermoelectric_generator", "load_resistance_ohm", 0., 10.,
+     "load_resistance_ohm", "load_power_w"),
 )
 
 def solve(model, **options):
@@ -72,10 +87,10 @@ def solve(model, **options):
 
 class WaveRegistrationTests(unittest.TestCase):
     def test_ssis_registration_and_duplicate_rejection(self):
-        cross.check({"ids": list(MODELS), "base": len(catalog.EXAM_REFERENCE_BASE_CATALOG),
+        cross.check({"ids": [*MODELS, *NEW_MODELS], "base": len(catalog.EXAM_REFERENCE_BASE_CATALOG),
                      "pairs": len(set(PAIRS.values()))},
                     {"coverage": ("ids", "set_equals", list(PAIRS)),
-                     "base": ("base", "==", 80), "pairs": ("pairs", "==", 24)})
+                     "base": ("base", "==", 80), "pairs": ("pairs", "==", 30)})
         # Compare every currently discovered wave, not just #245. Registration
         # order and object identity matter as much as set membership.
         names = sorted(info.name for info in pkgutil.iter_modules(ssislib.__path__)
@@ -129,6 +144,12 @@ class WaveCrossRepo(cross.ExamProvider, unittest.TestCase):
             "boltzmann_ion_channel": {"slope_factor_mv": 0.},
             "davenport_acid_base": {},  # distinct inputs below
             "oceanic_lithosphere_cooling": {"mantle_temp_k": 200.},
+            "thomson_em_deflection": {"b_field_t": 0.},
+            "raoult_binary_vle": {"p_star_a_kpa": 0.},
+            "chevron_protein_folding": {"temperature_k": 0.},
+            "hodgkin_potassium_gate": {"alpha_n_per_ms": 0., "beta_n_per_ms": 0.},
+            "gravity_wave_dispersion": {"gravity_mps2": 0.},
+            "seebeck_thermoelectric_generator": {"internal_resistance_ohm": 0.},
         }
         self.assertEqual(set(invalid), set(PAIRS))
         numerical = {}
@@ -339,6 +360,39 @@ print(json.dumps({
                 cross.check({"fine": errors[-1]}, {"fine": ("fine", "<=", 2e-9)})
                 for coarse, fine in zip(errors, errors[1:]):
                     self.assertLessEqual(fine, coarse / 6 + 1e-12)
+        # Use the independent SSIS reference radius/speed to compare the
+        # magnetic-only trajectory after the velocity selector, not a
+        # simultaneous crossed-field trajectory.
+        with self.subTest(model="thomson_em_deflection"):
+            model = "thomson_em_deflection"
+            opts = {"e_field_v_m": 15000., "b_field_t": .001}
+            ref = solve(model, **opts)
+            speed, radius = ref["selected_speed_mps"], ref["cyclotron_radius_m"]
+            result, rows = self.observations(model, 0., 2e-8, **opts)
+            angles = [speed / radius * r["time_s"] for r in rows]
+            expected = [{"x_m": radius * math.sin(a),
+                         "y_m": radius * (math.cos(a) - 1.),
+                         "vx_mps": speed * math.cos(a),
+                         "vy_mps": -speed * math.sin(a)} for a in angles]
+            self.compare_rows(expected, rows, "x_m y_m vx_mps vy_mps", 2e-8)
+            self.balance(result, [r["vx_mps"]**2 + r["vy_mps"]**2 for r in rows],
+                         speed**2, tolerance=1e-8)
+
+        # Constant rates: SSIS supplies the steady gate and time constant;
+        # FFSS reports physical seconds, whereas tau_n_ms is milliseconds.
+        with self.subTest(model="hodgkin_potassium_gate"):
+            model = "hodgkin_potassium_gate"
+            opts = {"alpha_n_per_ms": .2, "beta_n_per_ms": .15}
+            ref = solve(model, **opts)
+            n0, steady = .15, ref["n_steady"]
+            result, rows = self.observations(model, 0., .01, n0=n0, **opts)
+            expected = [{"gate_n": steady + (n0 - steady)
+                         * math.exp(-1000. * r["time_s"] / ref["tau_n_ms"])}
+                        for r in rows]
+            self.compare_rows(expected, rows, "gate_n", 2e-8)
+            self.assertTrue(all(0. <= r["gate_n"] <= 1. for r in rows))
+            self.assertAlmostEqual(result["open_probability"], rows[-1]["gate_n"]**4)
+
         # The driven cardiac cycle is NOT the unforced analytic decay.
         result, rows = self.observations("windkessel_arterial_pressure", 0., .8)
         self.balance(result, [1.5 * r["pressure_mmhg"] - r["inflow_volume_ml"] + r["outflow_volume_ml"]
