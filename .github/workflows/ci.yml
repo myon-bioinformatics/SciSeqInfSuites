@@ -135,7 +135,7 @@ jobs:
         include: ${{ fromJSON(github.event_name == 'pull_request' && '[{"os":"ubuntu-latest","python-version":"3.15","artifact":"py3.15","report":"pytest-3.15.xml","name":"unittest (Python 3.15, stdlib only)"},{"os":"ubuntu-latest","python-version":"3.12","artifact":"py3.12","report":"pytest-3.12.xml","name":"unittest (Python 3.12, stdlib only)"}]' || '[{"os":"ubuntu-latest","python-version":"3.15","artifact":"py3.15","report":"pytest-3.15.xml","name":"unittest (Python 3.15, stdlib only)"},{"os":"ubuntu-latest","python-version":"3.12","artifact":"py3.12","report":"pytest-3.12.xml","name":"unittest (Python 3.12, stdlib only)"},{"os":"windows-latest","python-version":"3.15","artifact":"portability-windows-latest","report":"portability-windows-latest.xml","name":"Locked development (windows-latest, Python 3.15)"},{"os":"macos-latest","python-version":"3.15","artifact":"portability-macos-latest","report":"portability-macos-latest.xml","name":"Locked development (macos-latest, Python 3.15)"}]') }}
     env:
       PYTHONDONTWRITEBYTECODE: "1"
-      SSIS_EXAM_PROVIDER_SHA: 50f3c4c2e9ce2ad74fb2d4d99328ed5a005bb75d # merged FFSS #165; push CI 49699478522
+      SSIS_EXAM_PROVIDER_SHA: 57f71fdaa61743ab155d99645f005d8050177a03 # merged FFSS #173; push CI 49734590625
     steps:
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
