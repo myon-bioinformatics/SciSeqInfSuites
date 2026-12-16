@@ -1,4 +1,4 @@
-"""Exercise actual merged sibling providers in the existing native CI lane."""
+"""Exercise actual staged sibling providers in the existing native CI lane."""
 import os
 from pathlib import Path
 import sys
@@ -9,14 +9,14 @@ from ssislib import load_vendored
 _cli = load_vendored("ssis_cli_args", "vendor/cli_args.py")
 
 ROOT=Path(__file__).resolve().parents[1]
-PROVIDERS = ("PythDRagoras", "DRAgoWing", "ascii_artist", "PySaiyanWeBoo", "TalkCompress", "CaChereCyCle")  # staged at main
+PROVIDERS = ("PythDRagoras", "DRAgoWing", "ascii_artist", "PySaiyanWeBoo", "TalkCompress", "CaChereCyCle")   # staged source refs in CI
 
 
 class StructureProviderIntegrationTests(unittest.TestCase):
     def test_structure_provider_suite(self):
         value=os.environ.get('SSIS_STRUCTURE_PROVIDER_ROOT')
         if not value:
-            self.skipTest('structure providers (main) not staged')
+            self.skipTest('structure providers not staged')
         root=Path(value).resolve()
         for name in PROVIDERS:
             result = _cli.run_command(
@@ -31,7 +31,7 @@ class StructureProviderIntegrationTests(unittest.TestCase):
         script=(
             'import importlib, pathlib, sys, unittest; '
             'root=pathlib.Path(sys.argv[1]); '
-            'providers=[("pythlib.coordinate_frames","PythDRagoras"),("dragowing","DRAgoWing"),("ascii_artist","ascii_artist"),("pswlib.browser","PySaiyanWeBoo"),("pysaiyanweboo","PySaiyanWeBoo"),("talkcompress","TalkCompress"),("cacherecycle","CaChereCyCle")]; '
+            'providers=[("pythlib.coordinate_frames","PythDRagoras"),("dragowing","DRAgoWing"),("ascii_artist","ascii_artist"),("pswlib.browser","PySaiyanWeBoo"),("pysaiyanweboo","PySaiyanWeBoo"),("talkcompress","TalkCompress"),("cccc","CaChereCyCle")]; '
             'assert all(pathlib.Path(importlib.import_module(m).__file__).resolve()'
             '.is_relative_to(root/r) for m,r in providers); '
             'suite=unittest.defaultTestLoader.discover("examples",pattern="test_structure_report.py"); '

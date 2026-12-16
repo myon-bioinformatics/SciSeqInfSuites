@@ -161,7 +161,7 @@ class StructureReportTest(unittest.TestCase):
 
 
     def test_offline_cache_hit_and_miss(self):
-        from cacherecycle import BinaryCache
+        from cccc import BinaryCache
         from tempfile import TemporaryDirectory
         with TemporaryDirectory() as root:
             cache = BinaryCache(root)
@@ -205,7 +205,7 @@ class StructureReportTest(unittest.TestCase):
 
 
     def test_parsed_cache_reuses_exact_numeric_rows_without_reparse(self):
-        from cacherecycle import BinaryCache
+        from cccc import BinaryCache
         from tempfile import TemporaryDirectory
         from unittest.mock import patch
         source = '\n'.join([pdb_line(1, 'CA', 'ALA', 'A', 1, -0., 0.),
@@ -431,7 +431,7 @@ class StructureReportTest(unittest.TestCase):
                                              ideal_protein_heavy)
         from ssislib.ideal_protein import ideal_protein_backbone
         from ssislib.protein.residues import CANONICAL, RESIDUES
-        from cacherecycle import BinaryCache
+        from cccc import BinaryCache
         from tempfile import TemporaryDirectory
         from copy import deepcopy
         import math
@@ -506,7 +506,7 @@ class StructureReportTest(unittest.TestCase):
 class StructureBenchmarkTest(unittest.TestCase):
     def test_manifest_storage_uses_complete_ccz_and_fallback(self):
         import json
-        from cacherecycle import measure_binary_cache
+        from cccc import measure_binary_cache
         from structure_benchmark import _json_bytes, _measure_manifest_storage
         from ssislib import load_vendored
         from unittest.mock import patch
@@ -549,7 +549,7 @@ class StructureBenchmarkTest(unittest.TestCase):
                 baseline = len(raw)+len(_json_bytes(base))
                 target = baseline+(offset if document['method']=='whole-ccz' else 10000)
                 return dict(ccz_bytes=target-len(receipt), receipt_bytes=len(receipt))
-            with patch('cacherecycle.measure_binary_cache', side_effect=measured):
+            with patch('cccc.measure_binary_cache', side_effect=measured):
                 return _measure_manifest_storage(raw, manifest, **options)['preferred']
 
         selection = run_cases(choose, [

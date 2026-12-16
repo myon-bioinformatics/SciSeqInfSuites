@@ -163,7 +163,7 @@ def _storage_sizes(output, *, source_bytes, parsed_atoms, tnr1_bytes,
 def _measure_manifest_storage(raw, manifest, *, coordinate_packet,
                               coordinate_ccz_bytes, source_sha256):
     """Compare byte-exact manifest representations; delegate CCZ and codecs."""
-    from cacherecycle import measure_binary_cache
+    from cccc import measure_binary_cache
     from talkcompress import (pack_numeric_rows, unpack_numeric_rows,
                               pack_numeric_dictionary_rows, unpack_numeric_dictionary_rows)
 
@@ -229,7 +229,7 @@ def verify_saved_structure(directory, *, expected_source_sha256):
     The storage comparison delegates private staging to CaChereCyCle.
     CCZ1 restoration, numeric codecs and error metrics remain provider APIs.
     """
-    from cacherecycle import BinaryCache
+    from cccc import BinaryCache
     from talkcompress import pack_numeric_rows, unpack_numeric_rows, unpack_integer_rows
     from pythlib.coordinate_frames import restore_coordinate_frame
     from ssislib.structured_readers import strict_json
@@ -318,7 +318,7 @@ def verify_saved_structure(directory, *, expected_source_sha256):
 
 def benchmark(identifier, output, *, format='cif', step=.01, max_error=.01):
     """Measure one cold/warm pair; require a new output/cache directory."""
-    from cacherecycle import BinaryCache
+    from cccc import BinaryCache
     from talkcompress import pack_numeric_rows, unpack_numeric_rows, unpack_integer_rows
     from pythlib.coordinate_frames import restore_coordinate_frame
 
