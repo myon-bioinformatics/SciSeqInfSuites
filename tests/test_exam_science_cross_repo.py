@@ -104,10 +104,9 @@ def check(facts, expected):
 
 def series_error(reference, observed):
     """A unit-preserving, complete matched series; no truncation/imputation."""
-    summary = _metrics.paired_sample_summary(
-        [(str(i), r, o) for i, (r, o) in enumerate(zip(reference, observed, strict=True))])
-    check(summary, {"coverage": ("matched_pairs", "==", len(reference)),
-                    "nonempty": ("total_pairs", ">", 0)})
+    # The canonical waveform comparison already rejects empty, unequal,
+    # missing and nonfinite samples; an additional distribution summary
+    # computes unrelated quantiles and statistics for every comparison.
     return compare_waveforms(reference, observed)["max_abs_diff"]
 
 
@@ -965,12 +964,23 @@ class EvidenceTests(unittest.TestCase):
             self.assertEqual(verify_exam_checkout(root, sha)[0], sha)
 
     def test_missing_and_old_current_fail_even_if_energy_passes(self):
-        # Explicitly reject incomplete and unequal observation sequences.
-        with self.assertRaises(AssertionError):
-            series_error([.5, .25], [None, .25])
-        with self.assertRaises(ValueError):
-            series_error([.5, .25], [.25])
+        # The waveform contract must reject incomplete or invalid series.
+        for reference, observed in (
+            ([], []),
+            ([.5, .25], [.25]),
+            ([.5, .25], [None, .25]),
+            ([None, .25], [.5, .25]),
+            ([True], [1.]),
+            ([1.], [False]),
+            ([float("nan")], [1.]),
+            ([1.], [float("inf")]),
+            ([-1e308], [1e308]),
+        ):
+            with self.subTest(reference=reference, observed=observed):
+                with self.assertRaises(ValueError):
+                    series_error(reference, observed)
         self.assertGreater(series_error([.5, .25], [.5 / 11., .25 / 11.]), .4)
+        self.assertEqual(series_error([1., -2.], [.75, -1.5]), .5)
         self.assertEqual(series_error([0., 0.], [0., 0.]), 0.)
 
 
