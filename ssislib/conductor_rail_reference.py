@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import math
 
-from ssislib.math_primitives import relaxation_weights
+from ssislib.math_primitives import integrated_relaxation_square, relaxation_weights
 from ssislib.vacuum_validation import _finite
 
 
@@ -31,12 +31,11 @@ def conductor_rail_resistor(
 
     bl = b * length
     tau = (m * r) / (bl * bl)
-    decay, rise = relaxation_weights(t / tau)
+    decay = math.exp(-t / tau)
     v = v0 * decay
     i_curr = (bl * v) / r
-    e0 = 0.5 * m * v0 * v0
-    # The integral of squared current uses 1 - decay**2 = rise * (1 + decay).
-    joule_heat = e0 * rise * (1.0 + decay)
+    i0 = (bl * v0) / r
+    joule_heat = r * tau * integrated_relaxation_square(i0, 0.0, t / tau)
     return {
         "time_s": t,
         "tau_s": tau,
@@ -78,7 +77,7 @@ def conductor_rail_capacitor(
     i_curr = i0 * decay
     ke = 0.5 * m * v * v
     cap_e = (q * q) / (2.0 * c)
-    joule_heat = 0.5 * r * i0 * i0 * tau_c * rise * (1.0 + decay)
+    joule_heat = r * tau_c * integrated_relaxation_square(i0, 0.0, t / tau_c)
     return {
         "time_s": t,
         "tau_s": tau_c,

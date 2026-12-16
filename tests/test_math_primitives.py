@@ -29,13 +29,33 @@ class MathPrimitivesTests(unittest.TestCase):
         self.assertEqual(mp.first_order_relaxation(0., 1e20, 1., 1e-20), 1.)
         self.assertEqual(mp.first_order_relaxation(1., 0., 1., 50.), math.exp(-50.))
 
+    def test_integrated_relaxation_square(self):
+        from decimal import Decimal, localcontext
+
+        with localcontext() as ctx:
+            ctx.prec = 100
+            for u in (0., 1e-20, 1e-8, 0.00999, 0.01, 0.2, 1., 50., 1000.):
+                x = Decimal.from_float(u)
+                decay = (-x).exp()
+                for start, end in ((3, 0), (0, -49), (12, -49), (2, 2)):
+                    diff = start - end
+                    expected = (end**2 * x + 2 * end * diff * (1 - decay)
+                                + diff**2 * (1 - decay**2) / 2)
+                    got = mp.integrated_relaxation_square(start, end, u)
+                    self.assertTrue(math.isclose(got, float(expected), rel_tol=1e-11),
+                                    (u, start, end, got, expected))
+
     def test_relaxation_physics_limits(self):
         from ssislib.conductor_rail_reference import conductor_rail_capacitor, conductor_rail_resistor
         from ssislib.rod_wall_reference import separation_cos
         from ssislib.viscous_projectile_reference import viscous_projectile_state
 
         for t in (1e-20, 1e-16):
-            state = viscous_projectile_state(t, vy0_mps=0.)
+            state = viscous_projectile_state(t, vx0_mps=0., vy0_mps=0.)
+            self.assertTrue(math.isclose(state["drag_dissipated_j"], 0.2 * 9.8**2 * t**3 / 3,
+                                         rel_tol=1e-14))
+            moving = viscous_projectile_state(t)
+            self.assertTrue(math.isclose(moving["drag_dissipated_j"], 0.2 * 244 * t, rel_tol=1e-14))
             self.assertTrue(math.isclose(state["vy_mps"], -9.8 * t, rel_tol=1e-14))
             self.assertTrue(math.isclose(state["y_m"], -4.9 * t * t, rel_tol=1e-14))
         for t in (0., 1e-16, 0.3, 10., 1e4):

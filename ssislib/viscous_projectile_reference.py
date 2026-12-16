@@ -2,7 +2,7 @@
 
 import math
 
-from ssislib.math_primitives import integrated_relaxation_weights
+from ssislib.math_primitives import integrated_relaxation_square, integrated_relaxation_weights
 from ssislib.vacuum_validation import _finite
 
 
@@ -36,8 +36,9 @@ def viscous_projectile_state(
 
     ke = 0.5 * m * (vx * vx + vy * vy)
     pe = m * g * y
-    e0 = 0.5 * m * (vx0 * vx0 + vy0 * vy0)
-    drag_work = e0 - (ke + pe)
+    # b * integral(|v|**2 dt), with b * tau = m.
+    drag_work = m * (integrated_relaxation_square(vx0, 0.0, u)
+                     + integrated_relaxation_square(vy0, -v_term, u))
 
     return {
         "time_s": t,

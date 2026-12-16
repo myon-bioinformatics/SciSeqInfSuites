@@ -321,6 +321,28 @@ def integrated_relaxation_weights(x: float) -> tuple[float, float]:
     return rise, x - rise
 
 
+def integrated_relaxation_square(y0: float, y_eq: float, u: float) -> float:
+    """Integrate the squared first-order response over normalized [0, u].
+
+    Completing the square leaves two nonnegative terms. With h = tanh(u/2),
+    the second weight u - 2h starts at u**3/12 and needs a local expansion.
+    """
+    y0 = _finite(y0, "y0")
+    y_eq = _finite(y_eq, "y_eq")
+    u = _finite(u, "u", nonnegative=True)
+    weight = -0.5 * math.expm1(-2.0 * u)
+    if y_eq == 0.0:
+        return weight * y0 * y0
+    h = math.tanh(0.5 * u)
+    if u < EPS_RAMP_SMALL:
+        z = u * u
+        remainder = u * z * (1.0 / 12.0 + z * (-1.0 / 120.0 + z * 17.0 / 20160.0))
+    else:
+        remainder = u - 2.0 * h
+    shifted = y0 + h * y_eq
+    return weight * shifted * shifted + remainder * y_eq * y_eq
+
+
 def first_order_relaxation(y0: float, y_eq: float, rate: float, t: float) -> float:
     """Exact first-order relaxation ``y_eq + (y0 - y_eq) * exp(-rate * t)``."""
     y0 = _finite(y0, "y0")
