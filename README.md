@@ -149,6 +149,26 @@ In `trace_bounces`, a moving plane or sphere can strike a stationary particle. A
 
 The solver raises `ValueError` for simultaneous non-orthogonal impacts and for continued tangential motion against the inside of a spherical cavity, including after an oblique impact with zero restitution. These cases require coupled impulses or sustained contact forces.
 
+## Optimization and congestion-aware routing primitives
+
+`ssislib.optimization_primitives` provides stdlib-only combinatorial and continuous optimization via `simulated_annealing` (with `cooling_temperature` and N-D `placement_energy`) alongside PathFinder `negotiated_congestion_route` (with `grid_graph` and `shortest_path`).
+
+```python
+from ssislib.optimization_primitives import grid_graph, negotiated_congestion_route
+import dragowing
+
+g = grid_graph(5, 5)
+routed = negotiated_congestion_route(
+    g["adjacency"],
+    [{"id": "a", "source": (0, 2), "target": (4, 2)},
+     {"id": "b", "source": (2, 1), "target": (2, 3)}],
+)
+spec = dragowing.spatial_figure(
+    {"start": [0, 2], "end": [4, 2]},
+    [{"type": "polyline", "points": [list(p) for p in routed["paths"]["a"]], "name": "a"}],
+)
+```
+
 ## Reusing analytic observations in DRAgoWing
 
 With SSIS and DRAgoWing on the import path, compute each point once and
