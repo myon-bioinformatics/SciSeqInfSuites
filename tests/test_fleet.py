@@ -231,9 +231,21 @@ class SharedFailureHandoffTests(unittest.TestCase):
         # behind it; the lock check itself and its place among the collector's producers stay.
         test = fleet.workflow_job(ROOT, "test", "ci.yml")
         lock = fleet.workflow_job(ROOT, "vendor-lock", "ci.yml")
-        self.assertNotIn("\n    needs:", "\n" + test)
+        self.assertIn("needs: [follow-main]", test)
         self.assertNotIn("needs.vendor-lock", test)
-        self.assertNotIn("\n    needs:", "\n" + lock)
+        for producer in (test, lock):
+            self.assertIn("needs.follow-main.result == 'success'", producer)
+            self.assertIn("needs.follow-main.outputs.result-commit-sha", producer)
+            self.assertIn("steps.checkout.outputs.commit != needs.follow-main.outputs.result-commit-sha", producer)
+            self.assertIn("needs.follow-main.outputs.result-tree-sha", producer)
+            self.assertIn("git diff --exit-code", producer)
+        self.assertIn('--xprobe-commit-sha="${{ steps.checkout.outputs.commit }}"', test)
+        self.assertIn("needs.follow-main.outputs.result-commit-sha", job)
+        runtime = fleet.workflow_job(ROOT, "runtime", "ci.yml")
+        self.assertIn("checkout-ref: ${{ github.event_name == 'schedule' && needs.follow-main.outputs.result-commit-sha", runtime)
+        self.assertIn("checkout-tree: ${{ github.event_name == 'schedule' && needs.follow-main.outputs.result-tree-sha", runtime)
+        self.assertIn("require-synchronized-checkout:", fleet.workflow_job(ROOT, "actionlint", "ci.yml"))
+        self.assertIn("needs: [follow-main]", lock)
         self.assertIn("python -S .vendor-sync-tools/tools/vendor_sync.py check --manifest vendor.lock.json", lock)
         self.assertEqual([line for line in test.splitlines() if line.startswith("    if: ")],
                          [line for line in lock.splitlines() if line.startswith("    if: ")])

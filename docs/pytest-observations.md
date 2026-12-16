@@ -22,8 +22,10 @@ The pytest exit status is preserved. Serial pytest only; xdist is not supported.
 
 Repository identity is explicit. Hosted CI uses the current `github.repository`
 identity; local runs use `myon-bioinformatics/SciSeqInfSuites`. Existing reports
-retain their original repository identity and are not rewritten. Commit SHA stays null until supplied from the
-canonical metadata producer; GitHub's environment SHA is not substituted.
+retain their original repository identity and are not rewritten. CI supplies the actual checkout commit from the checkout action output; local
+commit SHA stays null unless explicitly measured. Scheduled full checks wait
+for follow-main and verify its result commit and tree before testing. The JUnit
+collector receives that same synchronized commit. GitHub's event SHA is not substituted.
 Tracebacks, captured output, marker reasons and parameter labels are omitted.
 Test names remain visible, and node hashes are not encryption. Reports are
 14-day Actions artifacts, not published Pages content.
