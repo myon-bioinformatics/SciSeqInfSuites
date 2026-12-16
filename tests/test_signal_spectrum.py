@@ -831,7 +831,7 @@ class IntegerWaveletTests(unittest.TestCase):
         try:
             talk = importlib.import_module("talkcompress")
             codec = importlib.import_module("RulePeerCodec.numeric_rows")
-            ccc = importlib.import_module("cacherecycle")
+            ccc = importlib.import_module("cccc")
         finally:
             del sys.path[:2]
         for module, checkout in ((talk, talk_root), (codec, talk_root), (ccc, ccc_root)):

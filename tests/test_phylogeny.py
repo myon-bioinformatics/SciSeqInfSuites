@@ -411,7 +411,7 @@ class ONTOPhylogenyTests(unittest.TestCase):
         try:
             talk = importlib.import_module("talkcompress")
             delta = importlib.import_module("RulePeerCodec.snapshot_delta")
-            ccc = importlib.import_module("cacherecycle")
+            ccc = importlib.import_module("cccc")
         finally:
             del sys.path[:2]
         for module, root in ((talk, talk_root), (delta, talk_root), (ccc, ccc_root)):
