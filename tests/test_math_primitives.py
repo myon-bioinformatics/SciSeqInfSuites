@@ -9,6 +9,48 @@ from ssislib.pendulum_wall_reference import impact_speed
 
 
 class MathPrimitivesTests(unittest.TestCase):
+    def test_relaxation_weights_and_integrals(self):
+        from decimal import Decimal, localcontext
+
+        with localcontext() as ctx:
+            ctx.prec = 85
+            for u in (0., 1e-20, 1e-8, 0.00999, 0.01, 1., 50., 1000.):
+                x = Decimal.from_float(u)
+                decay = (-x).exp()
+                rise = 1 - decay
+                actual = (*mp.relaxation_weights(u), *mp.integrated_relaxation_weights(u))
+                for got, expected in zip(actual, (decay, rise, rise, x - rise), strict=True):
+                    self.assertTrue(math.isclose(got, float(expected), rel_tol=1e-13), (u, got, expected))
+        for fn in (mp.relaxation_weights, mp.integrated_relaxation_weights):
+            for bad in (-1., math.nan, math.inf, True):
+                with self.assertRaises(ValueError):
+                    fn(bad)
+        self.assertEqual(mp.first_order_relaxation(1., 1e20, 1., 0.), 1.)
+        self.assertEqual(mp.first_order_relaxation(0., 1e20, 1., 1e-20), 1.)
+        self.assertEqual(mp.first_order_relaxation(1., 0., 1., 50.), math.exp(-50.))
+
+    def test_relaxation_physics_limits(self):
+        from ssislib.conductor_rail_reference import conductor_rail_capacitor, conductor_rail_resistor
+        from ssislib.rod_wall_reference import separation_cos
+        from ssislib.viscous_projectile_reference import viscous_projectile_state
+
+        for t in (1e-20, 1e-16):
+            state = viscous_projectile_state(t, vy0_mps=0.)
+            self.assertTrue(math.isclose(state["vy_mps"], -9.8 * t, rel_tol=1e-14))
+            self.assertTrue(math.isclose(state["y_m"], -4.9 * t * t, rel_tol=1e-14))
+        for t in (0., 1e-16, 0.3, 10., 1e4):
+            for model in (conductor_rail_resistor, conductor_rail_capacitor):
+                state = model(t)
+                heat = state["joule_heat_j"]
+                if t == 1e-16:
+                    self.assertTrue(math.isclose(heat, 0.5 * t, rel_tol=1e-14))
+                residual = mp.balance_residual(2.5, state["kinetic_energy_j"],
+                                               -heat, -state.get("capacitor_energy_j", 0.))
+                self.assertAlmostEqual(residual, 0., delta=3e-15)
+        for ratio in (0.1, 1., 10.):
+            c = separation_cos(1., ratio, theta0=0.3)
+            self.assertAlmostEqual((ratio - 1) * c**3 + 3 * c, 2 * math.cos(0.3), places=14)
+
     def test_balance_residual_signed_increments(self):
         # Stock counts, including a return, and both signs of discrepancy.
         self.assertEqual(mp.balance_residual(10, 14, 7, -4, 1), 0)

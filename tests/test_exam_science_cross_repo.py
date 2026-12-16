@@ -197,6 +197,30 @@ class ExamProvider:
 
 
 class ExamScienceCrossRepo(ExamProvider, unittest.TestCase):
+    def test_magnetic_braking_integrated_relaxation(self):
+        from ssislib.math_primitives import balance_residual, integrated_relaxation_weights
+
+        mass, field, length, resistance = 0.2, 0.8, 0.5, 0.4
+        gravity, slope = 9.80665, 30.0
+        acceleration = gravity * math.sin(math.radians(slope))
+        tau = mass * resistance / (field * length)**2
+        terminal = acceleration * tau
+        run = self.generalized("magnetic_rail_braking_sim", steps=1024, duration_s=2.,
+                               sample_count=SAMPLES, mass_kg=mass, magnetic_field_t=field,
+                               length_m=length, resistance_ohm=resistance,
+                               gravity_mps2=gravity, incline_deg=slope)
+        self.assertEqual(len(run["samples"]), SAMPLES)
+        for i, row in enumerate(run["samples"]):
+            t = 2. * i / (SAMPLES - 1)
+            self.assertAlmostEqual(row["time_s"], t, delta=1e-12)
+            rise, ramp = integrated_relaxation_weights(t / tau)
+            self.assertAlmostEqual(row["speed_mps"], terminal * rise, delta=1e-10)
+            self.assertAlmostEqual(row["distance_m"], terminal * tau * ramp, delta=1e-10)
+            work = mass * acceleration * row["distance_m"]
+            kinetic = 0.5 * mass * row["speed_mps"]**2
+            residual = balance_residual(0., kinetic, work, -row["joule_heat_j"])
+            self.assertAlmostEqual(residual, 0., delta=1e-10)
+
     def simulator(self, model, entry=None):
         path = self.root / "fluidlib" / f"{model}_sim.py"
         module = importlib.import_module(f"{self.package.__name__}.{model}_sim")

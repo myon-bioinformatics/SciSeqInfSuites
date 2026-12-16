@@ -2,7 +2,7 @@
 
 import math
 
-from ssislib.math_primitives import exp1_ramp
+from ssislib.math_primitives import integrated_relaxation_weights
 from ssislib.vacuum_validation import _finite
 
 
@@ -26,13 +26,13 @@ def viscous_projectile_state(
     tau = m / b
     v_term = m * g / b
     u = t / tau
-    exp_t = math.exp(-u)
-    one_minus_exp = -math.expm1(-u)
-
-    vx = vx0 * exp_t
-    x = vx0 * tau * one_minus_exp
-    vy = (vy0 + v_term) * exp_t - v_term
-    y = vy0 * tau * one_minus_exp - v_term * tau * exp1_ramp(u)
+    integrals = integrated_relaxation_weights(u)
+    weights = (math.exp(-u), integrals[0])
+    vertical = (vy0, -v_term)
+    vx = vx0 * weights[0]
+    x = vx0 * tau * integrals[0]
+    vy = math.sumprod(vertical, weights)
+    y = tau * math.sumprod(vertical, integrals)
 
     ke = 0.5 * m * (vx * vx + vy * vy)
     pe = m * g * y

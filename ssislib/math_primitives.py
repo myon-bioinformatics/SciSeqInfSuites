@@ -243,12 +243,7 @@ def integrate_clockwise_rotation_2d(
 
 def exp1_ramp(x: float) -> float:
     """Stable ``x - (1 - exp(-x))`` for ``x >= 0``, avoiding cancellation for small ``x``."""
-    x = _finite(x, "x", nonnegative=True)
-    if x < EPS_RAMP_SMALL:
-        return x * x * (0.5 + x * (-1.0 / 6.0 + x * (1.0 / 24.0 + x * (-1.0 / 120.0 + x / 720.0))))
-    if math.isfinite(x):
-        return x + math.expm1(-x)
-    return x
+    return integrated_relaxation_weights(x)[1]
 
 
 def to_polar(x: float, y: float) -> tuple[float, float]:
@@ -308,13 +303,34 @@ def log1p_ramp(u: float) -> float:
     return u - math.log1p(u)
 
 
+def relaxation_weights(u: float) -> tuple[float, float]:
+    """Initial and equilibrium weights after u >= 0 time constants.
+
+    Compute both directly so neither the early rise nor the late tail is lost.
+    """
+    u = _finite(u, "u", nonnegative=True)
+    return math.exp(-u), -math.expm1(-u)
+
+
+def integrated_relaxation_weights(x: float) -> tuple[float, float]:
+    """Integrals of the two weights from 0 to x, in normalized coordinates."""
+    x = _finite(x, "x", nonnegative=True)
+    rise = -math.expm1(-x)
+    if x < EPS_RAMP_SMALL:
+        return rise, x * x * (0.5 + x * (-1.0 / 6.0 + x * (1.0 / 24.0 + x * (-1.0 / 120.0 + x / 720.0))))
+    return rise, x - rise
+
+
 def first_order_relaxation(y0: float, y_eq: float, rate: float, t: float) -> float:
     """Exact first-order relaxation ``y_eq + (y0 - y_eq) * exp(-rate * t)``."""
     y0 = _finite(y0, "y0")
     y_eq = _finite(y_eq, "y_eq")
     rate = _finite(rate, "rate", nonnegative=True)
     t = _finite(t, "t", nonnegative=True)
-    return y_eq + (y0 - y_eq) * math.exp(-rate * t)
+    u = rate * t
+    if math.isinf(u) or y0 == y_eq:
+        return y_eq
+    return math.sumprod((y0, y_eq), relaxation_weights(u))
 
 
 def expm1_over(u: float) -> float:
