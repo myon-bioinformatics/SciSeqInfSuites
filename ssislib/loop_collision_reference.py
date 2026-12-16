@@ -12,8 +12,15 @@ from __future__ import annotations
 
 import math
 
-from ssislib.math_primitives import clamp_unit
+from ssislib.math_primitives import clamp_unit, normalized_pair
 from ssislib.vacuum_validation import _finite
+
+
+def _speed_ratio(m_a: float, m_b: float, e: float) -> float:
+    if m_b == 0.0:
+        return 1.0  # A single coaster has no collision.
+    fraction, _, _ = normalized_pair(m_a, m_b)
+    return (1.0 + e) * fraction
 
 
 def min_release_height(
@@ -35,7 +42,10 @@ def min_release_height(
     e = _finite(restitution, "restitution", nonnegative=True)
     if e > 1.0:
         raise ValueError("restitution must lie in [0, 1]")
-    ratio = (m_a + m_b) / ((1.0 + e) * m_a)
+    speed_ratio = _speed_ratio(m_a, m_b, e)
+    if speed_ratio == 0.0:
+        return math.inf
+    ratio = 1.0 / speed_ratio
     return 2.5 * r * ratio * ratio
 
 
@@ -59,7 +69,7 @@ def loop_state(
     g = _finite(gravity, "gravity", positive=True)
 
     v_pre = math.sqrt(2.0 * g * h)
-    v_launch = ((1.0 + e) * m_a / (m_a + m_b)) * v_pre
+    v_launch = _speed_ratio(m_a, m_b, e) * v_pre
     v_sq_over_gr = (v_launch * v_launch) / (g * r)
     clears = v_sq_over_gr >= 5.0
 

@@ -20,9 +20,12 @@ def curzon_ahlborn_engine(
     if tc >= th:
         raise ValueError("t_cold_k must be < t_hot_k")
     kappa = _finite(conductance_w_k, "conductance_w_k", positive=True)
-    eta_carnot = 1.0 - (tc / th)
-    eta_ca = 1.0 - math.sqrt(tc / th)
-    p_max = 0.25 * kappa * ((math.sqrt(th) - math.sqrt(tc)) ** 2)
+    # Distinct temperatures may have identical rounded square roots.
+    root_hot = math.sqrt(th)
+    root_gap = (th - tc) / (root_hot + math.sqrt(tc))
+    eta_carnot = (th - tc) / th
+    eta_ca = root_gap / root_hot
+    p_max = 0.25 * kappa * root_gap ** 2
     return {
         "carnot_efficiency": eta_carnot,
         "curzon_ahlborn_efficiency": eta_ca,
@@ -49,30 +52,6 @@ def betatron_acceleration_condition(
         "induced_e_field_v_m": e_theta,
         "orbit_momentum_kg_mps": momentum,
         "accelerating_force_n": q * e_theta,
-    }
-
-
-def mrna_birth_death_steady(
-    *,
-    transcription_rate_per_s: float = 0.05,
-    mrna_decay_per_s: float = 0.002,
-    translation_rate_per_s: float = 0.2,
-    protein_decay_per_s: float = 0.0005,
-) -> dict[str, float]:
-    """Constitutive mRNA-protein birth-death steady-state means, burst size, and protein Fano factor."""
-    km = _finite(transcription_rate_per_s, "transcription_rate_per_s", nonnegative=True)
-    gm = _finite(mrna_decay_per_s, "mrna_decay_per_s", positive=True)
-    kp = _finite(translation_rate_per_s, "translation_rate_per_s", nonnegative=True)
-    gp = _finite(protein_decay_per_s, "protein_decay_per_s", positive=True)
-    mean_m = km / gm
-    mean_p = (kp / gp) * mean_m
-    burst_b = kp / gm
-    fano_p = 1.0 + (burst_b / (1.0 + gm / gp))
-    return {
-        "mean_mrna": mean_m,
-        "mean_protein": mean_p,
-        "translational_burst_size": burst_b,
-        "protein_fano_factor": fano_p,
     }
 
 
@@ -151,7 +130,6 @@ def reynolds_pipe_regime(
 MODELS = {
     "curzon_ahlborn_engine": curzon_ahlborn_engine,
     "betatron_acceleration_condition": betatron_acceleration_condition,
-    "mrna_birth_death_steady": mrna_birth_death_steady,
     "renal_clearance_extraction": renal_clearance_extraction,
     "brunt_vaisala_buoyancy": brunt_vaisala_buoyancy,
     "reynolds_pipe_regime": reynolds_pipe_regime,

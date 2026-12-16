@@ -33,15 +33,12 @@ def charged_particle_cyclotron_drift(
 
     omega_c = (q * bz) / m
     v_drift_x = ey / bz
-    rel_vx0 = vx0 - v_drift_x
-
-    dx_rel, y, rel_vx, vy = integrate_clockwise_rotation_2d(rel_vx0, vy0, omega_c, t)
-    vx = v_drift_x + rel_vx
+    x, y, vx, vy = integrate_clockwise_rotation_2d(vx0, vy0, omega_c, t, ay=q * ey / m)
     vz = vz0
-    x = v_drift_x * t + dx_rel
     z = vz0 * t
 
-    ke = 0.5 * m * (vx * vx + vy * vy + vz * vz)
+    velocity = (vx, vy, vz)
+    ke = 0.5 * m * math.sumprod(velocity, velocity)
     e_work = q * ey * y
 
     return {

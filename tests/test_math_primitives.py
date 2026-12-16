@@ -9,6 +9,118 @@ from ssislib.pendulum_wall_reference import impact_speed
 
 
 class MathPrimitivesTests(unittest.TestCase):
+    def test_symmetric_harmonics_small_transfer_and_decoupling(self):
+        from ssislib.coupled_modes_reference import coupled_modes_state
+        from ssislib.mutual_inductance_reference import mutual_inductance_lc_state
+
+        # The second coordinate first responds at order t**2 (or t**3
+        # for an initial velocity). Direct subtraction gives zero here.
+        t = 1e-10
+        spring = coupled_modes_state(t)
+        self.assertTrue(math.isclose(spring["x2_m"], t*t / 2, rel_tol=1e-13))
+        self.assertTrue(math.isclose(spring["v2_mps"], t, rel_tol=1e-13))
+        moving = coupled_modes_state(t, x1_0_m=0., v1_0_mps=1.)
+        self.assertTrue(math.isclose(moving["x2_m"], t**3 / 6, rel_tol=1e-13))
+        lc = mutual_inductance_lc_state(t)
+        self.assertTrue(math.isclose(lc["q2_c"], 5*t*t / 6, rel_tol=1e-13))
+        for t in (0., 0.23, 1., 1e3):
+            single = mp.harmonic_state(1e-20, -2e-20, 4., t)
+            uncoupled = coupled_modes_state(t, coupling_k=0., x2_0_m=1e-20, v2_0_mps=-2e-20)
+            self.assertEqual((uncoupled["x2_m"], uncoupled["v2_mps"]), single)
+            lc = mutual_inductance_lc_state(t, mutual_m_h=0., q2_0_c=1e-20)
+            self.assertEqual(lc["q2_c"], 1e-20 * math.cos(2 * t))
+
+    def test_mutual_inductance_energy_at_strong_coupling(self):
+        from ssislib.mutual_inductance_reference import mutual_inductance_lc_state
+
+        for inductance in (1., 1.5):
+            mutual = math.nextafter(inductance, 0.)
+            quarter = math.pi * math.sqrt((inductance - mutual) * 0.25) / 2
+            for t in (0., quarter, 0.123, 1., 10.):
+                state = mutual_inductance_lc_state(t, inductance_h=inductance, mutual_m_h=mutual)
+                self.assertAlmostEqual(state["total_energy_j"], 8., delta=1e-13)
+            with self.assertRaises(ValueError):
+                mutual_inductance_lc_state(0., inductance_h=inductance, mutual_m_h=inductance)
+
+    def test_rotation_with_constant_forcing(self):
+        from ssislib.charged_particle_em_reference import charged_particle_cyclotron_drift
+
+        self.assertEqual(mp.integrate_clockwise_rotation_2d(1., 2., 0., 3., ax=2., ay=-4.),
+                         (12., -12., 7., -10.))
+        for b in (-1e-20, 1e-20):
+            particle = charged_particle_cyclotron_drift(1., bz_tesla=b)
+            self.assertEqual((particle["x_m"], particle["vx_mps"]), (1., 1.))
+            self.assertEqual((particle["y_m"], particle["vy_mps"]), (0.5, 1.))
+            self.assertAlmostEqual(particle["kinetic_energy_j"] - 0.625, particle["electric_work_j"])
+            x, y, vx, vy = mp.integrate_clockwise_rotation_2d(0., 0., b, 1., ay=1.)
+            self.assertTrue(math.isclose(x, b / 6, rel_tol=1e-14))
+            self.assertEqual((y, vx, vy), (0.5, b / 2, 1.))
+        for omega in (-2., 2.):
+            args = (0.75, -0.3, omega)
+            x, y, vx, vy = mp.integrate_clockwise_rotation_2d(*args, 0.7, ax=0.2, ay=1.3)
+            a, b, u, v = mp.integrate_clockwise_rotation_2d(*args, 0.3, ax=0.2, ay=1.3)
+            dx, dy, du, dv = mp.integrate_clockwise_rotation_2d(u, v, omega, 0.4, ax=0.2, ay=1.3)
+            for actual, expected in zip((a + dx, b + dy, du, dv), (x, y, vx, vy), strict=True):
+                self.assertAlmostEqual(actual, expected, places=14)
+        with self.assertRaises(ValueError):
+            mp.integrate_clockwise_rotation_2d(1., 0., 1., 1., ay=math.nan)
+        with self.assertRaises(ValueError):
+            charged_particle_cyclotron_drift(1., bz_tesla=0.)
+
+    def test_normalized_pair_and_scale_invariance(self):
+        from ssislib.exam_science_catalog import diatomic_harmonic_vibrations
+        from ssislib.two_body_spring_reference import two_body_spring_state
+        from ssislib.two_body_thermal_reference import two_body_thermal_state
+
+        self.assertEqual(mp.normalized_pair(1e200, 1e-200), (1., 0., 1e-200))
+        self.assertEqual(mp.normalized_pair(1e-200, 1e200), (0., 1., 1e-200))
+        self.assertEqual(mp.normalized_pair(1e308, 1e308), (0.5, 0.5, 5e307))
+        for bad in (0., -1., math.inf, math.nan, True):
+            with self.assertRaises(ValueError):
+                mp.normalized_pair(bad, 1.)
+            with self.assertRaises(ValueError):
+                mp.normalized_pair(1., bad)
+        for scale in (1e-200, 1., 1e200):
+            state = two_body_spring_state(0.5, m1_kg=scale, m2_kg=2*scale, spring_k=18*scale)
+            ref = two_body_spring_state(0.5)
+            for key, value in ref.items():
+                factor = scale if key == "total_energy_j" else 1.
+                self.assertAlmostEqual(state[key] / factor, value, places=12)
+            atom = diatomic_harmonic_vibrations(mass1_amu=scale, mass2_amu=scale)
+            self.assertTrue(math.isclose(atom["reduced_mass_kg"] / scale, 0.5 * 1.66053906660e-27))
+            thermal = two_body_thermal_state(1., c1_j_per_k=scale, c2_j_per_k=2*scale,
+                                             conductance_w_per_k=0.15*scale)
+            self.assertAlmostEqual(thermal["tau_s"], 40 / 9)
+            self.assertAlmostEqual(thermal["t1_k"] + 2*thermal["t2_k"], 960., places=11)
+
+    def test_entropy_near_equilibrium_and_isothermal_pressure(self):
+        from decimal import Decimal as D, localcontext
+        from ssislib.atmospheric_profile_reference import atmospheric_pressure_profile
+        from ssislib.two_body_thermal_reference import two_body_thermal_state
+
+        with localcontext() as ctx:
+            ctx.prec = 90
+            for u in (0.00999, -0.00999):
+                expected_ramp = D(u) - (1 + D(u)).ln()
+                self.assertTrue(math.isclose(mp.log1p_ramp(u), float(expected_ramp), rel_tol=1e-15))
+            for initial in (300., math.nextafter(300., math.inf), 300.0000001, 299.9999999, 360., 2000.):
+                a, b = D(initial), D(300)
+                for t in (0., 1e-12, 1., 1e4):
+                    q = (a - b) * D(200) / 3 * (1 - (-D(t) * 9 / 40).exp())
+                    expected = 100 * (1 - q / (100*a)).ln() + 200 * (1 + q / (200*b)).ln()
+                    actual = two_body_thermal_state(t, t1_0_k=initial)["entropy_production_j_per_k"]
+                    self.assertGreaterEqual(actual, 0.)
+                    self.assertTrue(math.isclose(actual, float(expected), rel_tol=1e-12),
+                                    (initial, t, actual, expected))
+
+        for z in (0., 1000.):
+            for lapse in (0., 1e-320):
+                state = atmospheric_pressure_profile(z, lapse_rate_k_per_m=lapse)
+                expected = 101325. * math.exp(-z / state["scale_height_m"])
+                self.assertTrue(math.isclose(state["pressure_pa"], expected, rel_tol=1e-14))
+        with self.assertRaises(ValueError):
+            atmospheric_pressure_profile(300., t0_k=300., lapse_rate_k_per_m=1.)
+
     def test_slow_pole_survives_strong_damping(self):
         from ssislib.rlc_circuit_reference import rlc_natural_response
         from ssislib.torsion_pendulum_reference import torsion_pendulum_state
