@@ -9,6 +9,60 @@ from ssislib.pendulum_wall_reference import impact_speed
 
 
 class MathPrimitivesTests(unittest.TestCase):
+    def test_slow_pole_survives_strong_damping(self):
+        from ssislib.rlc_circuit_reference import rlc_natural_response
+        from ssislib.torsion_pendulum_reference import torsion_pendulum_state
+
+        # At gamma=1e10, gamma - sqrt(gamma**2 - 1) rounds to zero.
+        # The slow rate is 1/(2*gamma) to relative error below 1e-20.
+        t = 2e10
+        circuit = rlc_natural_response(t, resistance_ohm=t, capacitance_f=1., q0_c=1.)
+        rod = torsion_pendulum_state(t, inertia_kg_m2=1., torsion_k_nm_per_rad=1.,
+                                     damping_c=t, theta0_rad=1.)
+        for state, pos, speed in ((circuit, "charge_c", "current_a"),
+                                  (rod, "theta_rad", "omega_rad_s")):
+            self.assertEqual(state["regime"], "overdamped")
+            self.assertTrue(math.isclose(state[pos], math.exp(-1.), rel_tol=1e-14))
+            self.assertTrue(math.isclose(state[speed], -math.exp(-1.) / t, rel_tol=1e-14))
+            self.assertAlmostEqual(state["dissipated_energy_j"], -0.5 * math.expm1(-2.), places=14)
+        x, v, _ = mp.damped_second_order_state(0., 1., 1e10, 1., t)
+        self.assertTrue(math.isclose(x, math.exp(-1.) / t, rel_tol=1e-14))
+        self.assertTrue(math.isclose(v, -math.exp(-1.) / t**2, rel_tol=1e-14))
+        self.assertEqual(mp.damped_second_order_state(1., 1., 1e20, 1e20, 0.)[:2], (1., 1.))
+
+    def test_signed_harmonic_basis_and_rotation(self):
+        self.assertEqual(mp.harmonic_basis(0., 3.), (1., 0., 3.))
+        for omega in (-2., -1e-16, 0., 1e-16, 2.):
+            x, y, vx, vy = mp.integrate_clockwise_rotation_2d(1., 0., omega, 0.5)
+            self.assertAlmostEqual(math.hypot(vx, vy), 1.)
+            self.assertEqual((x, vx), mp.harmonic_state(0., 1., abs(omega), 0.5))
+            if omega:
+                expected = -2 * math.sin(omega / 4)**2 / omega
+                self.assertTrue(math.isclose(y, expected, rel_tol=1e-14))
+        for omega, t in ((True, 1.), (math.inf, 1.), (1., -1.), (1., math.nan)):
+            with self.assertRaises(ValueError):
+                mp.harmonic_basis(omega, t)
+
+    def test_two_phase_stop_observations(self):
+        from ssislib.inverted_pendulum_reference import pendulum_stop_trajectory
+
+        for n in (2, 17, 40):
+            result = pendulum_stop_trajectory(0.125, 2., g=10., half_period=0.3, steps_per_phase=n)
+            self.assertEqual(len(result["t"]), 2 * n + 1)
+            self.assertTrue(all(a < b for a, b in zip(result["t"], result["t"][1:])))
+            self.assertEqual(result["theta"][n], -0.0625)
+            self.assertEqual(result["final_theta"], 0.)
+            self.assertEqual(result["final_cart_vel"], 0.)
+            for i, t in enumerate(result["t"]):
+                center, amp, dt, v0 = ((1/32, 3/32, t, 0.) if i <= n else
+                                       (-1/32, -1/32, t - 0.3, 3/32))
+                w = math.pi / 0.3
+                q = amp * math.cos(w * dt)
+                self.assertAlmostEqual(result["theta"][i], center + q, places=14)
+                self.assertAlmostEqual(result["cart_accel"][i], 10 * (center + q) + 2 * w*w*q, places=12)
+                expected = v0 + 10 * center * dt + amp * (10 / w + 2 * w) * math.sin(w * dt)
+                self.assertAlmostEqual(result["cart_vel"][i], expected, places=13)
+
     def test_relaxation_weights_and_integrals(self):
         from decimal import Decimal, localcontext
 

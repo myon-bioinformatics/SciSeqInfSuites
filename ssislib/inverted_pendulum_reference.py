@@ -8,7 +8,7 @@ cosine trajectory that brings both rod and cart to rest simultaneously.
 
 import math
 
-from ssislib.math_primitives import hill_saturation
+from ssislib.math_primitives import harmonic_basis, hill_saturation
 from ssislib.vacuum_validation import _finite
 
 
@@ -32,35 +32,25 @@ def pendulum_stop_trajectory(theta0, length, *, g=9.80665, half_period=0.5, step
     omega = math.pi / half_period
     t_vals, th_vals, a_vals, v_vals = [], [], [], []
 
-    # Phase 1: theta0 -> -theta1
-    c1 = 0.5 * (theta0 - theta1)
-    amp1 = 0.5 * (theta0 + theta1)
-    for i in range(steps_per_phase + 1):
-        t = half_period * i / steps_per_phase
-        th = c1 + amp1 * math.cos(omega * t)
-        th_dd = -amp1 * (omega ** 2) * math.cos(omega * t)
-        a = g * th - length * th_dd
-        v = g * c1 * t + (g * amp1 / omega + length * amp1 * omega) * math.sin(omega * t)
-        t_vals.append(t)
-        th_vals.append(th)
-        a_vals.append(a)
-        v_vals.append(v)
-
-    v_mid = g * c1 * half_period
-    # Phase 2: -theta1 -> 0
-    c2 = -0.5 * theta1
-    amp2 = -0.5 * theta1
-    for i in range(1, steps_per_phase + 1):
-        dt = half_period * i / steps_per_phase
-        t = half_period + dt
-        th = c2 + amp2 * math.cos(omega * dt)
-        th_dd = -amp2 * (omega ** 2) * math.cos(omega * dt)
-        a = g * th - length * th_dd
-        v = v_mid + g * c2 * dt + (g * amp2 / omega + length * amp2 * omega) * math.sin(omega * dt)
-        t_vals.append(t)
-        th_vals.append(th)
-        a_vals.append(a)
-        v_vals.append(v)
+    # Each phase starts at rest in angle. Sample the shared boundary once.
+    v_start = 0.0
+    for phase, (start, end) in enumerate(((theta0, -theta1), (-theta1, 0.0))):
+        center = 0.5 * (start + end)
+        amplitude = 0.5 * (start - end)
+        for i in range(1 if phase else 0, steps_per_phase + 1):
+            dt = half_period * (i / steps_per_phase)
+            cosine, sine, integral = harmonic_basis(omega, dt)
+            if i == steps_per_phase:
+                # sin(pi) is exactly zero at a prescribed half-period boundary.
+                cosine, sine, integral = -1.0, 0.0, 0.0
+            offset = amplitude * cosine
+            theta = end if i == steps_per_phase else center + offset
+            t_vals.append(phase * half_period + dt)
+            th_vals.append(theta)
+            a_vals.append(g * theta + length * omega**2 * offset)
+            v_vals.append(v_start + g * center * dt
+                          + amplitude * (g * integral + length * omega * sine))
+        v_start = v_vals[-1]
 
     return {
         "theta1": theta1,
