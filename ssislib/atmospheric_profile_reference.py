@@ -2,6 +2,7 @@
 
 import math
 
+from ssislib.math_primitives import log_ratio_over_diff
 from ssislib.vacuum_validation import _finite
 
 R_GAS = 8.314462618
@@ -26,15 +27,12 @@ def atmospheric_pressure_profile(
 
     scale_height = (R_GAS * t0) / (m_mol * g)
 
-    if gamma == 0.0:
-        temp = t0
-        pressure = p0 * math.exp(-z / scale_height)
-    else:
-        temp = t0 - gamma * z
-        if temp <= 0.0:
-            raise ValueError("altitude_m exceeds top of linear-lapse atmosphere (temperature <= 0 K)")
-        exponent = (g * m_mol) / (R_GAS * gamma)
-        pressure = p0 * math.exp(exponent * math.log1p(-(gamma * z) / t0))
+    temp = t0 - gamma * z
+    if temp <= 0.0:
+        raise ValueError("altitude_m exceeds top of linear-lapse atmosphere (temperature <= 0 K)")
+    # Integral of 1/T over altitude, including the isothermal limit.
+    integral = z * log_ratio_over_diff(t0, temp)
+    pressure = p0 * math.exp(-(g * m_mol / R_GAS) * integral)
 
     density = (pressure * m_mol) / (R_GAS * temp)
     return {

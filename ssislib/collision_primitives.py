@@ -6,7 +6,7 @@ import math
 from collections.abc import Sequence
 from typing import Any
 
-from ssislib.math_primitives import _tolerance, balance_residual, MACHINE_EPS
+from ssislib.math_primitives import _tolerance, balance_residual, MACHINE_EPS, normalized_pair
 from ssislib.vacuum_validation import _finite
 
 __all__ = (
@@ -177,13 +177,8 @@ def collide_spheres(
             "dissipated_energy": 0.0,
         }
 
-    m_max = max(m1, m2)
-    s1 = m1 / m_max
-    s2 = m2 / m_max
-    s_sum = s1 + s2
-    w1 = s2 / s_sum
-    w2 = s1 / s_sum
-    mu = m1 * w1
+    # Each velocity change uses the other body's mass fraction.
+    w2, w1, mu = normalized_pair(m1, m2)
 
     j = (1.0 + e) * mu * v_rel_n
     dv1 = (1.0 + e) * w1 * v_rel_n
