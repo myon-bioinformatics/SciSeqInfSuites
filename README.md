@@ -62,6 +62,34 @@ Complementary view of sequence readers, matching/candidate tools, and result sum
 - `ssislib/`: the helper modules (`sequence_readers.py`, `sequence_service.py`, matchers, comparison, summaries, and `ssislib/protein/`). Import them as `from ssislib.sequence_readers import ...`, `from ssislib.sequence_service import ...`, and `from ssislib.protein.features import ...`.
 - `tests/`, `docs/`, `scripts/`, `examples/` and `vendor/` hold the rest.
 
+### Renderer-independent spatial paths
+
+`ssislib.spatial_paths.spatial_paths` is a standalone standard-library geometry
+provider. It resolves named 2D/3D coordinates and relative offsets, then
+returns point paths for lines, polylines, polygons, Bézier curves, and 2D
+circles/ellipses in the original units. For example:
+
+```python
+from ssislib.spatial_paths import spatial_paths
+
+geometry = spatial_paths(
+    {"O": [0, 0], "A": [4, 0], "B": [4, 3]},
+    [
+        {"type": "polygon", "points": ["O", "A", "B"]},
+        {"type": "bezier", "points": ["O", [1, 3], "B"], "steps": 16},
+        {"type": "circle", "center": "A", "rx": 1},
+    ],
+)
+# geometry["anchors"] and geometry["paths"] retain input order.
+```
+
+Polygon and ellipse closure is exact; curve step counts refer to segments
+and include both endpoints. Coordinates are geometry, not pixels: adapters
+such as DRAgoWing and ascii_artist own colors, labels, axes and rendering.
+No Plotly, SVG, HTML, display or physics dependency is needed. Sampling a
+defined curve does not interpolate missing observations or infer a
+simulation trajectory.
+
 ### Migrating helper imports
 
 The helper-module move is an intentional Python import-path change. Replace
