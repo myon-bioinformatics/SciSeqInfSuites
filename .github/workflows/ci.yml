@@ -267,12 +267,12 @@ jobs:
             talkcompress.py
             RulePeerCodec/snapshot_delta.py
             RulePeerCodec/numeric_rows.py
-      - name: Stage CaChereCyCle structure provider (verified rename candidate)
+      - name: Stage CaChereCyCle structure provider (merged #85)
         if: matrix.os == 'ubuntu-latest' && matrix.python-version == '3.15'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: myon-bioinformatics/CaChereCyCle
-          ref: f3631a0c16f9802d6e4546a114e4851b7d4c6ee6 # CaChereCyCle #85 candidate; update to merged SHA before integration
+          ref: 86750ac63c02e170b60da8f1bccf861fdc23b49f # CaChereCyCle #85
           path: .test-deps/structure/CaChereCyCle
           persist-credentials: false
           sparse-checkout-cone-mode: false
