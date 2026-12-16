@@ -133,7 +133,8 @@ class UnifiedCIProducerTests(unittest.TestCase):
 
     def test_native_junit_is_preserved_beside_independent_stdlib_gate(self):
         # 🧵 pytest and stdlib share one native parallel group; receipts survive
-        # failure of either member. The 3.12 stdlib lane owns the pinned exam floor check.
+        # failure of either member. Keep one native candidate cross-check at the Python
+        # floor; Aoi C004 exercises the pinned provider grid on both Python versions.
         job = fleet.workflow_job(ROOT, "test", "ci.yml")
         self.assertEqual(job.count("      - parallel:\n"), 1)
         group = job.index("      - parallel:\n")
@@ -150,16 +151,15 @@ class UnifiedCIProducerTests(unittest.TestCase):
         self.assertEqual(members.count("          - name: "), 3)
         native = members.split("- name: Record native pytest outcomes and JUnit", 1)[1].split("          - name: ", 1)[0]
         self.assertIn("SSIS_EXAM_PROVIDER_ROOT: ${{ matrix.os == 'ubuntu-latest' && "
-                      "format('{0}/.test-deps/exam/FluidFullSpeedSimulation', github.workspace) || '' }}", native)
+                      "matrix.python-version == '3.12' && format('{0}/.test-deps/exam/FluidFullSpeedSimulation', github.workspace) || '' }}", native)
         stdlib = members.split("- name: Run unit tests without site-packages", 1)[1].split("          - name: ", 1)[0]
-        self.assertIn("SSIS_EXAM_PROVIDER_ROOT: ${{ matrix.python-version == '3.12' && "
-                      "format('{0}/.test-deps/exam/FluidFullSpeedSimulation', github.workspace) || '' }}", stdlib)
+        self.assertNotIn("SSIS_EXAM_PROVIDER_ROOT:", stdlib)
         self.assertIn('--log "${RUNNER_TEMP}/unittest.log"', members)
         self.assertNotIn("reports/", members.split("- name: Run unit tests without site-packages")[1])
         # Ensure future pin bumps still stage both the shared engine and all
-        # wave modules before either consumer; reject a suite-only sparse list.
+        # wave modules before the native candidate test; reject a suite-only sparse list.
         exam_step = job.split("- name: Stage pinned FFSS exam simulation provider", 1)[1].split("\n      - name:", 1)[0]
-        self.assertIn("if: matrix.os == 'ubuntu-latest'", exam_step)
+        self.assertIn("if: matrix.os == 'ubuntu-latest' && matrix.python-version == '3.12'", exam_step)
         self.assertRegex(job, r"(?m)^      SSIS_EXAM_PROVIDER_SHA: [0-9a-f]{40}(?: |$)")
         self.assertIn("ref: ${{ env.SSIS_EXAM_PROVIDER_SHA }}", exam_step)
         self.assertIn("path: .test-deps/exam/FluidFullSpeedSimulation", exam_step)
