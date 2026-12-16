@@ -57,6 +57,11 @@ def _dot(a: Sequence[float], b: Sequence[float]) -> float:
     return math.fsum(x * y for x, y in zip(a, b, strict=True))
 
 
+def _energy_balance_residual(before: float, after: float, work: float, dissipated: float) -> float:
+    """Signed laboratory-frame residual, without clipping or inferring work from energy."""
+    return math.fsum((after, -before, -work, dissipated))
+
+
 def reflect_vector(
     vector: Sequence[float],
     normal: Sequence[float],
@@ -84,7 +89,7 @@ def collide_rigid_boundary(
     mass: float = 1.0,
     boundary_velocity: Sequence[float] | None = None,
 ) -> dict[str, Any]:
-    """Resolve unilateral rigid-boundary impact with restitution, impulse, and energy accounting."""
+    """Resolve unilateral rigid-boundary impact with signed external work in the laboratory frame."""
     v = _vector(velocity, "velocity")
     dim = len(v)
     n = _unit_vector(normal, "normal", dim=dim)
@@ -101,12 +106,15 @@ def collide_rigid_boundary(
             "collided": False,
             "normal": n,
             "normal_speed_before": 0.0,
+            "boundary_velocity": vb,
             "velocity_after": v,
             "impulse": (0.0,) * dim,
             "impulse_magnitude": 0.0,
             "kinetic_energy_before": ke_before,
             "kinetic_energy_after": ke_before,
             "dissipated_energy": 0.0,
+            "external_work": 0.0,
+            "energy_balance_residual": 0.0,
         }
 
     u_tan = tuple(ui - v_n * ni for ui, ni in zip(u, n, strict=True))
@@ -115,17 +123,21 @@ def collide_rigid_boundary(
     impulse = tuple(j_n * ni for ni in n)
     ke_after = 0.5 * m * _dot(v_after, v_after)
     dissipated = 0.5 * m * (1.0 - e) * (1.0 + e) * (v_n * v_n)
+    work = _dot(impulse, vb)
 
     return {
         "collided": True,
         "normal": n,
         "normal_speed_before": -v_n,
+        "boundary_velocity": vb,
         "velocity_after": v_after,
         "impulse": impulse,
         "impulse_magnitude": j_n,
         "kinetic_energy_before": ke_before,
         "kinetic_energy_after": ke_after,
         "dissipated_energy": dissipated,
+        "external_work": work,
+        "energy_balance_residual": _energy_balance_residual(ke_before, ke_after, work, dissipated),
     }
 
 
@@ -698,6 +710,9 @@ def trace_bounces(
     Each independent contact counts toward max_bounces. Simultaneous orthogonal
     impacts are processed together, even at max_time. Non-orthogonal impacts
     and sustained sliding along the inside of a cavity raise ValueError.
+    Each event records signed boundary work, dissipation and laboratory-frame
+    kinetic energies. Same-time contacts retain their sequential observations.
+    Totals cover only executed events, not unobserved future flight.
     """
     pos = _vector(position, "position")
     dim = len(pos)
@@ -725,7 +740,6 @@ def trace_bounces(
     ke_initial = 0.5 * m * _dot(vel, vel)
     t = 0.0
     path_length = 0.0
-    total_dissipated = 0.0
     waypoints: list[tuple[float, ...]] = [pos]
     waypoint_times: list[float] = [0.0]
     events: list[dict[str, Any]] = []
@@ -856,7 +870,12 @@ def trace_bounces(
             if (obs["kind"] == "spherical_cavity" and obs["restitution"] == 0.0
                     and math.hypot(*vel) <= EPS_NORMAL_APPROACH * math.hypot(*vel_before)):
                 vel = zero_vel  # Radial impact, up to roundoff in the unit normal.
-            total_dissipated += outcome["dissipated_energy"]
+            # Use the actual emitted velocity after any radial-cavity roundoff snap.
+            ke_before = outcome["kinetic_energy_before"]
+            ke_after = (outcome["kinetic_energy_after"] if vel == outcome["velocity_after"]
+                        else 0.5 * m * _dot(vel, vel))
+            work = outcome["external_work"]
+            dissipated = outcome["dissipated_energy"]
 
             events.append(
                 {
@@ -870,11 +889,18 @@ def trace_bounces(
                     "velocity_before": vel_before,
                     "velocity_after": vel,
                     "impulse": outcome["impulse"],
-                    "dissipated_energy": outcome["dissipated_energy"],
+                    "boundary_velocity": outcome["boundary_velocity"],
+                    "kinetic_energy_before": ke_before,
+                    "kinetic_energy_after": ke_after,
+                    "external_work": work,
+                    "dissipated_energy": dissipated,
+                    "energy_balance_residual": _energy_balance_residual(ke_before, ke_after, work, dissipated),
                 }
             )
 
     ke_final = 0.5 * m * _dot(vel, vel)
+    total_work = math.fsum(event["external_work"] for event in events)
+    total_dissipated = math.fsum(event["dissipated_energy"] for event in events)
     return {
         "initial_position": initial_pos,
         "initial_velocity": initial_vel,
@@ -887,6 +913,8 @@ def trace_bounces(
         "initial_kinetic_energy": ke_initial,
         "final_kinetic_energy": ke_final,
         "total_dissipated_energy": total_dissipated,
+        "total_external_work": total_work,
+        "energy_balance_residual": _energy_balance_residual(ke_initial, ke_final, total_work, total_dissipated),
         "waypoints": waypoints,
         "waypoint_times": waypoint_times,
         "events": events,

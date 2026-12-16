@@ -10,7 +10,7 @@ import subprocess
 import sys
 import unittest
 
-from ssislib import collision_primitives as cp
+from ssislib import collision_primitives as cp, load_vendored
 from ssislib.exam_science_catalog import elastic_head_on_collision
 from ssislib.pendulum_wall_reference import string_post_impact_trajectory
 
@@ -44,6 +44,8 @@ class CollisionPrimitivesTests(unittest.TestCase):
         self.assertEqual(no_hit["velocity_after"], (1.0, 2.0))
         self.assertEqual(no_hit["impulse"], (0.0, 0.0))
         self.assertEqual(no_hit["dissipated_energy"], 0.0)
+        self.assertEqual(no_hit["external_work"], 0.0)
+        self.assertEqual(no_hit["energy_balance_residual"], 0.0)
 
         # Moving-boundary Galilean work-energy balance: K' - K == J . v_b - dissipated.
         for e in (0.0, 0.45, 1.0):
@@ -58,6 +60,9 @@ class CollisionPrimitivesTests(unittest.TestCase):
             dk = res["kinetic_energy_after"] - res["kinetic_energy_before"]
             work = _dot(res["impulse"], (-0.5, 1.25, 0.75))
             self.assertAlmostEqual(dk, work - res["dissipated_energy"], places=12)
+            self.assertEqual(res["boundary_velocity"], (-0.5, 1.25, 0.75))
+            self.assertAlmostEqual(res["external_work"], work, places=12)
+            self.assertAlmostEqual(res["energy_balance_residual"], 0.0, places=12)
 
         # Cancellation-free dissipated energy at grazing 1e-8 angle.
         grazing = cp.collide_rigid_boundary((1.0, -1e-8), (0.0, 1.0), restitution=0.5, mass=2.0)
@@ -248,6 +253,164 @@ class CollisionPrimitivesTests(unittest.TestCase):
         restarted = cp.trace_bounces((1, 1), (-1, 0), walls, max_time=4)
         self.assertEqual(restarted["waypoint_times"], [0, 1, 3, 4])
         self.assertEqual(restarted["final_position"], (0, 3))
+
+    def assert_energy_trace(self, trace, mass=1.0):
+        # Independently recompute work from impulse and laboratory-frame
+        # kinetic energy from actual emitted velocities, not residual fields.
+        provider = load_vendored("ssis_pythdragoras", "vendor/pythdragoras.py")
+        previous = trace["initial_kinetic_energy"]
+        self.assertAlmostEqual(previous, 0.5 * mass * _dot(trace["initial_velocity"], trace["initial_velocity"]))
+        works, losses, residuals = [], [], []
+        for event in trace["events"]:
+            before = 0.5 * mass * _dot(event["velocity_before"], event["velocity_before"])
+            after = 0.5 * mass * _dot(event["velocity_after"], event["velocity_after"])
+            work = _dot(event["impulse"], event["boundary_velocity"])
+            loss = event["dissipated_energy"]
+            residual = math.fsum((after, -before, -work, loss))
+            self.assertAlmostEqual(before, previous, places=12)
+            self.assertAlmostEqual(event["kinetic_energy_before"], before, places=12)
+            self.assertAlmostEqual(event["kinetic_energy_after"], after, places=12)
+            self.assertAlmostEqual(event["external_work"], work, places=12)
+            self.assertGreaterEqual(loss, 0.0)
+            self.assertAlmostEqual(event["energy_balance_residual"], residual, places=12)
+            works.append(work)
+            losses.append(loss)
+            residuals.extend((residual, event["energy_balance_residual"]))
+            previous = after
+        final = 0.5 * mass * _dot(trace["final_velocity"], trace["final_velocity"])
+        self.assertAlmostEqual(final, previous, places=12)
+        self.assertAlmostEqual(trace["final_kinetic_energy"], final, places=12)
+        self.assertAlmostEqual(trace["total_external_work"], math.fsum(works), places=12)
+        self.assertAlmostEqual(trace["total_dissipated_energy"], math.fsum(losses), places=12)
+        total_residual = math.fsum((final, -trace["initial_kinetic_energy"], -math.fsum(works), math.fsum(losses)))
+        self.assertAlmostEqual(trace["energy_balance_residual"], total_residual, places=12)
+        residuals.extend((total_residual, trace["energy_balance_residual"]))
+        limit = 1e-12 * max(1.0, abs(final), abs(trace["initial_kinetic_energy"]),
+                            math.fsum(abs(w) for w in works), math.fsum(losses))
+        rules = [{"id": "collision-energy-balance", "unit": "J", "kind": "hard",
+                  "source": "Delta K = impulse dot boundary_velocity - dissipation",
+                  "lower": -limit, "upper": limit}]
+        result = provider.range_screen([*residuals, -2 * limit, 2 * limit], rules, unit="J")
+        self.assertEqual([row["status"] for row in result["candidates"]],
+                         ["not_excluded"] * len(residuals) + ["rejected", "rejected"])
+
+    def test_signed_boundary_work_and_energy_balance(self):
+        # (initial velocity, wall velocity, restitution, work, loss, final K)
+        for v, vb, e, w, d, k in (
+            (-2, 0, 0.5, 0, 1.5, 0.5),
+            (0, 1, 1, 2, 0, 2),
+            (-3, -1, 1, -4, 0, 0.5),
+            (0, 1, 0.5, 1.5, 0.375, 1.125),
+            (0, 1, 0, 1, 0.5, 0.5),
+        ):
+            for kind in ("hyperplane", "sphere"):
+                with self.subTest(v=v, vb=vb, e=e, kind=kind):
+                    geometry = ({"point": (0,), "normal": (1,)} if kind == "hyperplane"
+                                else {"center": (-1,), "radius": 1})
+                    wall = {"kind": kind, **geometry, "velocity": (vb,)}
+                    trace = cp.trace_bounces((1,), (v,), [wall], restitution=e, max_time=2)
+                    self.assertEqual(trace["bounce_count"], 1)
+                    self.assertEqual(trace["total_external_work"], w)
+                    self.assertEqual(trace["total_dissipated_energy"], d)
+                    self.assertEqual(trace["final_kinetic_energy"], k)
+                    self.assert_energy_trace(trace)
+        away = {"kind": "hyperplane", "point": (0,), "normal": (1,), "velocity": (-1,)}
+        for trace in (cp.trace_bounces((1,), (0,), [away], max_time=2),
+                      cp.trace_bounces((1,), (2,), [], max_time=2),
+                      cp.trace_bounces((1,), (-2,), [away], max_bounces=0)):
+            self.assertEqual(trace["bounce_count"], 0)
+            self.assertEqual(trace["total_external_work"], 0.0)
+            self.assertEqual(trace["total_dissipated_energy"], 0.0)
+            self.assertEqual(trace["energy_balance_residual"], 0.0)
+            self.assert_energy_trace(trace)
+
+    def test_energy_balance_multiple_and_simultaneous_contacts(self):
+        walls = [
+            {"kind": "hyperplane", "id": "x", "point": (0, 0), "normal": (1, 0), "velocity": (1, 0)},
+            {"kind": "hyperplane", "id": "y", "point": (0, 0), "normal": (0, 1),
+             "velocity": (0, 2), "restitution": 0.5},
+        ]
+        for order in (walls, walls[::-1]):
+            trace = cp.trace_bounces((1, 2), (0, 0), order, max_time=1)
+            self.assertEqual([event["time"] for event in trace["events"]], [1, 1])
+            self.assertEqual(trace["waypoint_times"], [0, 1])
+            self.assertEqual(trace["total_external_work"], 8)
+            self.assertEqual(trace["total_dissipated_energy"], 1.5)
+            self.assertEqual(trace["final_kinetic_energy"], 6.5)
+            self.assertEqual({event["obstacle_id"]: event["external_work"] for event in trace["events"]},
+                             {"x": 2, "y": 6})
+            self.assert_energy_trace(trace)
+            limited = cp.trace_bounces((1, 2), (0, 0), order, max_bounces=1)
+            self.assertEqual(limited["bounce_count"], 0)
+            self.assert_energy_trace(limited)
+        walls = [
+            {"kind": "hyperplane", "point": (0,), "normal": (1,), "velocity": (1,)},
+            {"kind": "hyperplane", "point": (5,), "normal": (-1,)},
+        ]
+        trace = cp.trace_bounces((1,), (0,), walls, max_bounces=3)
+        self.assertEqual([event["external_work"] for event in trace["events"]], [2, 0, 6])
+        for event, expected in zip(trace["events"], (1, 3, 11 / 3), strict=True):
+            self.assertAlmostEqual(event["time"], expected, places=12)
+        self.assertEqual(trace["total_external_work"], 8)
+        self.assertEqual(trace["final_kinetic_energy"], 8)
+        self.assert_energy_trace(trace)
+        radial = cp.trace_bounces((0, 0), (1, 1),
+                                  [{"kind": "spherical_cavity", "center": (0, 0), "radius": 1}],
+                                  restitution=0, max_time=2)
+        self.assertEqual(radial["events"][0]["kinetic_energy_after"], 0)
+        self.assert_energy_trace(radial)
+
+    @unittest.skipUnless(os.getenv("SSIS_STRUCTURE_PROVIDER_ROOT"), "DRAgoWing provider not staged")
+    def test_dragowing_energy_observations_in_rich_markdown(self):
+        root = Path(os.environ["SSIS_STRUCTURE_PROVIDER_ROOT"]) / "DRAgoWing"
+        walls = [
+            {"kind": "hyperplane", "point": (0, 0), "normal": (1, 0), "velocity": (1, 0)},
+            {"kind": "hyperplane", "point": (0, 0), "normal": (0, 1),
+             "velocity": (0, 2), "restitution": 0.5},
+        ]
+        trace = cp.trace_bounces((1, 2), (0, 0), walls, max_time=1)
+        times = [0.0, *(event["time"] for event in trace["events"])]
+        work, loss = [0.0], [0.0]
+        for event in trace["events"]:
+            work.append(math.fsum((work[-1], event["external_work"])))
+            loss.append(math.fsum((loss[-1], event["dissipated_energy"])))
+        payload = {"title": "衝突エネルギー収支", "x_title": "時刻 (s)", "y_title": "エネルギー (J)",
+                   "series": [{"x": times, "y": values, "name": name, "mode": "markers"}
+                              for name, values in (
+                                  ("運動エネルギー", [trace["initial_kinetic_energy"],
+                                                  *(event["kinetic_energy_after"] for event in trace["events"])]),
+                                  ("累積外部仕事", work), ("累積散逸", loss),
+                                  ("衝突収支残差", [0.0, *(event["energy_balance_residual"]
+                                                        for event in trace["events"])]))]}
+        subprocess.run(
+            [sys.executable, "-I", "-S", "-c", """
+import json, sys
+from pathlib import Path
+root = Path(sys.argv[1])
+sys.path.insert(0, str(root))
+sys.path.insert(0, str(root / "vendor/markdown"))
+import dragowing
+import markdown
+payload = json.load(sys.stdin)
+fence = dragowing.figure_markdown("multi-series", **payload)
+body = "\\n".join(fence.splitlines()[1:-1])
+spec = dragowing.figure_fence_spec(body)
+for expected, actual in zip(payload["series"], spec["data"], strict=True):
+    assert actual["x"] == expected["x"] == [0.0, 1.0, 1.0]
+    assert actual["y"] == expected["y"]
+    assert actual["name"] == expected["name"]
+assert spec["layout"]["xaxis"]["title"]["text"] == "時刻 (s)"
+assert spec["layout"]["yaxis"]["title"]["text"] == "エネルギー (J)"
+html = markdown.markdown_to_html(fence, fence_renderers={"dragowing-figure": dragowing.figure_fence_html})
+assert "data:image/svg+xml;base64," in html and "衝突エネルギー収支" in html
+for color in (False, True):
+    text = markdown.markdown_to_terminal(fence, color=color, width=100,
+                                         fence_renderers={"dragowing-figure": dragowing.figure_fence_text})
+    assert all(series["name"] in text for series in payload["series"])
+    assert "6.5" in text and "1.5" in text and "8.0" in text
+""", str(root.resolve())],
+            input=json.dumps(payload, ensure_ascii=False, allow_nan=False), text=True, check=True, timeout=30,
+        )
 
     def test_orthogonal_contacts_share_the_same_instant(self):
         square = cp.polygon_segments([(0, 0), (2, 0), (2, 2), (0, 2)])
