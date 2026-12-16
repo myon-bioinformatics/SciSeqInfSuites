@@ -9,6 +9,17 @@ from ssislib.pendulum_wall_reference import impact_speed
 
 
 class MathPrimitivesTests(unittest.TestCase):
+    def test_balance_residual_signed_increments(self):
+        # Stock counts, including a return, and both signs of discrepancy.
+        self.assertEqual(mp.balance_residual(10, 14, 7, -4, 1), 0)
+        self.assertEqual(mp.balance_residual(10, 13, 7, -4, 1), -1)
+        self.assertEqual(mp.balance_residual(-2, -1), 1)
+        self.assertEqual(mp.balance_residual(1e20, 1, -1e20, 1), 0)
+        for bad in (True, math.nan, math.inf, -math.inf):
+            for args in ((bad, 0), (0, bad), (0, 0, bad)):
+                with self.assertRaises(ValueError):
+                    mp.balance_residual(*args)
+
     def test_versine_and_cos_diff_avoid_cancellation_near_zero(self):
         theta = 1e-8
         # True versine ~ theta^2 / 2 = 5e-17 (naive 1 - cos(theta) rounds to 0.0 in float64)

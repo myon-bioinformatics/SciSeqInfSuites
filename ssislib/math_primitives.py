@@ -34,6 +34,12 @@ TOLERANCES: dict[str, float] = {
 }
 
 
+def balance_residual(initial: float, final: float, *changes: float) -> float:
+    """Observed change minus signed increments in the same unit, accumulated once."""
+    return math.fsum((_finite(final, "final"), -_finite(initial, "initial"),
+                      *(-_finite(value, "change") for value in changes)))
+
+
 @cache
 def _metrics():
     return load_vendored("ssis_saka_metrics", "vendor/saka_metrics.py")

@@ -6,7 +6,7 @@ import math
 from collections.abc import Sequence
 from typing import Any
 
-from ssislib.math_primitives import _tolerance, MACHINE_EPS
+from ssislib.math_primitives import _tolerance, balance_residual, MACHINE_EPS
 from ssislib.vacuum_validation import _finite
 
 __all__ = (
@@ -53,15 +53,6 @@ def _restitution(value: Any, name: str = "restitution") -> float:
     return e
 
 
-def _dot(a: Sequence[float], b: Sequence[float]) -> float:
-    return math.fsum(x * y for x, y in zip(a, b, strict=True))
-
-
-def _energy_balance_residual(before: float, after: float, work: float, dissipated: float) -> float:
-    """Signed laboratory-frame residual, without clipping or inferring work from energy."""
-    return math.fsum((after, -before, -work, dissipated))
-
-
 def reflect_vector(
     vector: Sequence[float],
     normal: Sequence[float],
@@ -76,7 +67,7 @@ def reflect_vector(
     v = _vector(vector, "vector")
     n = _unit_vector(normal, "normal", dim=len(v))
     e = _restitution(restitution)
-    v_n = _dot(v, n)
+    v_n = math.sumprod(v, n)
     v_tan = tuple(vi - v_n * ni for vi, ni in zip(v, n, strict=True))
     return tuple(vt - e * v_n * ni for vt, ni in zip(v_tan, n, strict=True))
 
@@ -98,8 +89,8 @@ def collide_rigid_boundary(
     vb = (0.0,) * dim if boundary_velocity is None else _vector(boundary_velocity, "boundary_velocity", dim=dim)
 
     u = tuple(vi - vbi for vi, vbi in zip(v, vb, strict=True))
-    v_n = _dot(u, n)
-    ke_before = 0.5 * m * _dot(v, v)
+    v_n = math.sumprod(u, n)
+    ke_before = 0.5 * m * math.sumprod(v, v)
 
     if v_n >= 0.0:
         return {
@@ -121,9 +112,9 @@ def collide_rigid_boundary(
     v_after = tuple(vbi + uti - e * v_n * ni for vbi, uti, ni in zip(vb, u_tan, n, strict=True))
     j_n = -(1.0 + e) * m * v_n
     impulse = tuple(j_n * ni for ni in n)
-    ke_after = 0.5 * m * _dot(v_after, v_after)
+    ke_after = 0.5 * m * math.sumprod(v_after, v_after)
     dissipated = 0.5 * m * (1.0 - e) * (1.0 + e) * (v_n * v_n)
-    work = _dot(impulse, vb)
+    work = math.sumprod(impulse, vb)
 
     return {
         "collided": True,
@@ -137,7 +128,7 @@ def collide_rigid_boundary(
         "kinetic_energy_after": ke_after,
         "dissipated_energy": dissipated,
         "external_work": work,
-        "energy_balance_residual": _energy_balance_residual(ke_before, ke_after, work, dissipated),
+        "energy_balance_residual": balance_residual(ke_before, ke_after, work, -dissipated),
     }
 
 
@@ -168,8 +159,8 @@ def collide_spheres(
         n = _unit_vector(tuple(b - a for a, b in zip(p1, p2, strict=True)), "pos2 - pos1")
 
     v_rel = tuple(a - b for a, b in zip(v1, v2, strict=True))
-    v_rel_n = _dot(v_rel, n)
-    ke_before = 0.5 * m1 * _dot(v1, v1) + 0.5 * m2 * _dot(v2, v2)
+    v_rel_n = math.sumprod(v_rel, n)
+    ke_before = 0.5 * m1 * math.sumprod(v1, v1) + 0.5 * m2 * math.sumprod(v2, v2)
 
     if v_rel_n <= 0.0:
         return {
@@ -199,7 +190,7 @@ def collide_spheres(
     dv2 = (1.0 + e) * w2 * v_rel_n
     v1_after = tuple(vi - dv1 * ni for vi, ni in zip(v1, n, strict=True))
     v2_after = tuple(vi + dv2 * ni for vi, ni in zip(v2, n, strict=True))
-    ke_after = 0.5 * m1 * _dot(v1_after, v1_after) + 0.5 * m2 * _dot(v2_after, v2_after)
+    ke_after = 0.5 * m1 * math.sumprod(v1_after, v1_after) + 0.5 * m2 * math.sumprod(v2_after, v2_after)
     dissipated = 0.5 * mu * (1.0 - e) * (1.0 + e) * (v_rel_n * v_rel_n)
 
     return {
@@ -235,7 +226,7 @@ def toi_sphere_hyperplane(
     n = _unit_vector(plane_normal, "plane_normal", dim=dim)
     tol = _tolerance(contact_tol, "contact_tol")
 
-    d = _dot(tuple(ci - pi for ci, pi in zip(c, p0, strict=True)), n)
+    d = math.sumprod(tuple(ci - pi for ci, pi in zip(c, p0, strict=True)), n)
     scale = max(1.0, r, math.hypot(*c), math.hypot(*p0))
     if d < r - tol * scale:
         raise ValueError("sphere initially penetrates hyperplane")
@@ -244,7 +235,7 @@ def toi_sphere_hyperplane(
     if v_mag == 0.0:
         return None
 
-    v_n = _dot(v, n)
+    v_n = math.sumprod(v, n)
     if d - r <= tol * scale:
         if -v_n <= EPS_NORMAL_APPROACH * v_mag:
             return None
@@ -254,7 +245,7 @@ def toi_sphere_hyperplane(
     gap = max(0.0, d - r)
     t_hit = gap / (-v_n)
     c_hit = tuple(ci + t_hit * vi for ci, vi in zip(c, v, strict=True))
-    err = r - _dot(tuple(ci - pi for ci, pi in zip(c_hit, p0, strict=True)), n)
+    err = r - math.sumprod(tuple(ci - pi for ci, pi in zip(c_hit, p0, strict=True)), n)
     if err > 0.0:
         c_hit = tuple(ci + err * ni for ci, ni in zip(c_hit, n, strict=True))
     contact = tuple(ci - r * ni for ci, ni in zip(c_hit, n, strict=True))
@@ -295,8 +286,8 @@ def toi_moving_spheres(
     if v_mag == 0.0:
         return None
 
-    a = _dot(v, v)
-    h = _dot(d, v)
+    a = math.sumprod(v, v)
+    h = math.sumprod(d, v)
     if dist - r_eff <= tol * scale:
         if -h <= EPS_NORMAL_APPROACH * max(dist, r_eff) * v_mag:
             return None
@@ -357,23 +348,23 @@ def toi_sphere_segment(
             raise ValueError("zero-radius ray-segment intersection requires a non-degenerate 2D segment")
         d0 = (c[0] - a_pt[0], c[1] - a_pt[1])
         n = (-u[1] / seg_len, u[0] / seg_len)
-        signed_d = _dot(d0, n)
+        signed_d = math.sumprod(d0, n)
         if signed_d < 0.0:
             n = (-n[0], -n[1])
             signed_d = -signed_d
         scale = max(1.0, seg_len, math.hypot(*c), math.hypot(*a_pt))
-        proj0 = _dot(d0, u) / (seg_len * seg_len)
+        proj0 = math.sumprod(d0, u) / (seg_len * seg_len)
         if signed_d <= tol * scale and -tol <= proj0 <= 1.0 + tol:
             return None
         v_mag = math.hypot(*v)
         if v_mag == 0.0:
             return None
-        v_n = _dot(v, n)
+        v_n = math.sumprod(v, n)
         if v_n >= 0.0:
             return None
         t_hit = signed_d / (-v_n)
         hit_pt = (c[0] + t_hit * v[0], c[1] + t_hit * v[1])
-        s_param = _dot((hit_pt[0] - a_pt[0], hit_pt[1] - a_pt[1]), u) / (seg_len * seg_len)
+        s_param = math.sumprod((hit_pt[0] - a_pt[0], hit_pt[1] - a_pt[1]), u) / (seg_len * seg_len)
         if not -tol <= s_param <= 1.0 + tol:
             return None
         s_clamped = max(0.0, min(1.0, s_param))
@@ -400,7 +391,7 @@ def toi_sphere_segment(
 
     u_hat = tuple(ui / seg_len for ui in u)
     d0 = tuple(ci - ai for ci, ai in zip(c, a_pt, strict=True))
-    d0_u = _dot(d0, u_hat)
+    d0_u = math.sumprod(d0, u_hat)
     ell0 = max(0.0, min(seg_len, d0_u))
     q0 = tuple(ai + ell0 * ui for ai, ui in zip(a_pt, u_hat, strict=True))
     dist0 = math.hypot(*(ci - qi for ci, qi in zip(c, q0, strict=True)))
@@ -412,7 +403,7 @@ def toi_sphere_segment(
         return None
 
     candidates: list[dict[str, Any]] = []
-    v_u = _dot(v, u_hat)
+    v_u = math.sumprod(v, u_hat)
     d_perp = tuple(di - d0_u * ui for di, ui in zip(d0, u_hat, strict=True))
     v_perp = tuple(vi - v_u * ui for vi, ui in zip(v, u_hat, strict=True))
     d_perp_norm = math.hypot(*d_perp)
@@ -492,8 +483,8 @@ def toi_sphere_cavity(
     if v_mag == 0.0:
         return None
 
-    a = _dot(v, v)
-    h = _dot(d, v)
+    a = math.sumprod(v, v)
+    h = math.sumprod(d, v)
     if r_in - dist <= min(tol, EPS_CONTACT_GAP) * scale and abs(h) <= EPS_NORMAL_APPROACH * r_in * v_mag:
         return None
 
@@ -737,7 +728,7 @@ def trace_bounces(
 
     initial_pos = pos
     initial_vel = vel
-    ke_initial = 0.5 * m * _dot(vel, vel)
+    ke_initial = 0.5 * m * math.sumprod(vel, vel)
     t = 0.0
     path_length = 0.0
     waypoints: list[tuple[float, ...]] = [pos]
@@ -767,7 +758,7 @@ def trace_bounces(
                 dt = raw_hit["time"]
                 c_hit = tuple(pi + dt * vi for pi, vi in zip(pos, vel, strict=True))
                 p_hit = tuple(pi + (t + dt) * vbi for pi, vbi in zip(obs["point"], vb, strict=True))
-                err = r - _dot(tuple(ci - pi for ci, pi in zip(c_hit, p_hit, strict=True)), obs["normal"])
+                err = r - math.sumprod(tuple(ci - pi for ci, pi in zip(c_hit, p_hit, strict=True)), obs["normal"])
                 if err > 0.0:
                     c_hit = tuple(ci + err * ni for ci, ni in zip(c_hit, obs["normal"], strict=True))
                 contact = tuple(ci - r * ni for ci, ni in zip(c_hit, obs["normal"], strict=True))
@@ -801,7 +792,7 @@ def trace_bounces(
             # Tangency to an external obstacle has a TOI but no impulse.
             vb = obs.get("velocity", zero_vel)
             relative = tuple(vi - vbi for vi, vbi in zip(vel, vb, strict=True))
-            if _dot(relative, hit["normal"]) < 0.0:
+            if math.sumprod(relative, hit["normal"]) < 0.0:
                 candidates.append((obs_idx, hit))
 
         # A moving obstacle can accelerate a stationary particle.
@@ -832,10 +823,10 @@ def trace_bounces(
                 continue
             obs = parsed[obs_idx]
             n = hit["normal"]
-            law = (obs["restitution"], _dot(obs.get("velocity", zero_vel), n))
+            law = (obs["restitution"], math.sumprod(obs.get("velocity", zero_vel), n))
             if laws.get(n) == law:
                 continue  # Adjacent capsules can share the same rounded end.
-            if any(abs(_dot(n, other)) > EPS_CONTACT_GAP for other in laws):
+            if any(abs(math.sumprod(n, other)) > EPS_CONTACT_GAP for other in laws):
                 raise ValueError("simultaneous non-orthogonal impacts require a coupled contact model")
             laws[n] = law
             contacts.append((obs_idx, hit))
@@ -873,7 +864,7 @@ def trace_bounces(
             # Use the actual emitted velocity after any radial-cavity roundoff snap.
             ke_before = outcome["kinetic_energy_before"]
             ke_after = (outcome["kinetic_energy_after"] if vel == outcome["velocity_after"]
-                        else 0.5 * m * _dot(vel, vel))
+                        else 0.5 * m * math.sumprod(vel, vel))
             work = outcome["external_work"]
             dissipated = outcome["dissipated_energy"]
 
@@ -894,11 +885,11 @@ def trace_bounces(
                     "kinetic_energy_after": ke_after,
                     "external_work": work,
                     "dissipated_energy": dissipated,
-                    "energy_balance_residual": _energy_balance_residual(ke_before, ke_after, work, dissipated),
+                    "energy_balance_residual": balance_residual(ke_before, ke_after, work, -dissipated),
                 }
             )
 
-    ke_final = 0.5 * m * _dot(vel, vel)
+    ke_final = 0.5 * m * math.sumprod(vel, vel)
     total_work = math.fsum(event["external_work"] for event in events)
     total_dissipated = math.fsum(event["dissipated_energy"] for event in events)
     return {
@@ -914,7 +905,7 @@ def trace_bounces(
         "final_kinetic_energy": ke_final,
         "total_dissipated_energy": total_dissipated,
         "total_external_work": total_work,
-        "energy_balance_residual": _energy_balance_residual(ke_initial, ke_final, total_work, total_dissipated),
+        "energy_balance_residual": balance_residual(ke_initial, ke_final, total_work, -total_dissipated),
         "waypoints": waypoints,
         "waypoint_times": waypoint_times,
         "events": events,
