@@ -2,7 +2,7 @@
 
 import math
 
-from ssislib.math_primitives import harmonic_state
+from ssislib.math_primitives import symmetric_harmonic_state
 from ssislib.vacuum_validation import _finite
 
 
@@ -31,21 +31,11 @@ def coupled_modes_state(
     omega_anti = math.sqrt((kw + 2.0 * kc) / m)
     beat_period = (math.pi * m * (omega_anti + omega_sym)) / kc if kc > 0.0 else math.inf
 
-    q_sym_0 = 0.5 * (x1_0 + x2_0)
-    dq_sym_0 = 0.5 * (v1_0 + v2_0)
-    q_anti_0 = 0.5 * (x1_0 - x2_0)
-    dq_anti_0 = 0.5 * (v1_0 - v2_0)
-
-    q_sym, dq_sym = harmonic_state(q_sym_0, dq_sym_0, omega_sym, t)
-    q_anti, dq_anti = harmonic_state(q_anti_0, dq_anti_0, omega_anti, t)
-
-    x1 = q_sym + q_anti
-    x2 = q_sym - q_anti
-    v1 = dq_sym + dq_anti
-    v2 = dq_sym - dq_anti
+    (x1, x2), (v1, v2), (v_sym, v_anti) = symmetric_harmonic_state(
+        x1_0, x2_0, v1_0, v2_0, omega_sym, omega_anti, t)
 
     total_e = (
-        0.5 * m * (v1 * v1 + v2 * v2)
+        m * (v_sym * v_sym + v_anti * v_anti)
         + 0.5 * kw * (x1 * x1 + x2 * x2)
         + 0.5 * kc * ((x1 - x2) ** 2)
     )

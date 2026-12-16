@@ -2,7 +2,7 @@
 
 import math
 
-from ssislib.math_primitives import harmonic_state
+from ssislib.math_primitives import symmetric_harmonic_state
 from ssislib.vacuum_validation import _finite
 
 
@@ -28,19 +28,12 @@ def mutual_inductance_lc_state(
     omega_plus = 1.0 / math.sqrt((l + m) * c)
     omega_minus = 1.0 / math.sqrt((l - m) * c)
 
-    q_plus_0 = 0.5 * (q1_0 + q2_0)
-    q_minus_0 = 0.5 * (q1_0 - q2_0)
-
-    q_plus, i_plus = harmonic_state(q_plus_0, 0.0, omega_plus, t)
-    q_minus, i_minus = harmonic_state(q_minus_0, 0.0, omega_minus, t)
-
-    q1 = q_plus + q_minus
-    q2 = q_plus - q_minus
-    i1 = i_plus + i_minus
-    i2 = i_plus - i_minus
+    (q1, q2), (i1, i2), (i_plus, i_minus) = symmetric_harmonic_state(
+        q1_0, q2_0, 0.0, 0.0, omega_plus, omega_minus, t)
 
     cap_e = 0.5 * (q1 * q1 + q2 * q2) / c
-    mag_e = 0.5 * l * (i1 * i1 + i2 * i2) + m * i1 * i2
+    # Positive terms avoid cancellation when opposing currents are large.
+    mag_e = (l + m) * i_plus * i_plus + (l - m) * i_minus * i_minus
 
     return {
         "time_s": t,
