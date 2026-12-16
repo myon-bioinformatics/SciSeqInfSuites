@@ -4,6 +4,11 @@ version = "0.0.0"
 requires-python = ">=3.12"
 dependencies = []
 
+
+# Source-checkout entry points for OLNM; does not install or package this repository.
+[project.entry-points."olnm.checkout"]
+ssis = "ssis:main"
+
 [dependency-groups]
 dev = ["pytest>=9.1.1"]
 
