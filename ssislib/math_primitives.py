@@ -225,11 +225,51 @@ def harmonic_basis(omega: float, t: float) -> tuple[float, float, float]:
     u = omega * t
     sine = math.sin(u)
     if abs(u) < EPS_TAYLOR_TRIG:
-        u2 = u * u
-        integral = t * (1.0 - u2 / 6.0 + u2 * u2 / 120.0)
+        integral = t * (1.0 - u * _integrated_sine_weight(u))
     else:
         integral = sine / omega
     return math.cos(u), sine, integral
+
+
+def _integrated_sine_weight(u: float) -> float:
+    """Second integral of sin(omega*t) divided by t², with u = omega*t."""
+    if abs(u) < EPS_RAMP_SMALL:
+        z = u * u
+        return u * (1.0 / 6.0 - z * (1.0 / 120.0 - z / 5040.0))
+    return (1.0 - math.sin(u) / u) / u
+
+
+def symmetric_harmonic_state(
+    x1: float, x2: float, v1: float, v2: float,
+    omega_plus: float, omega_minus: float, t: float,
+) -> tuple[tuple[float, float], tuple[float, float], tuple[float, float]]:
+    """Return positions, velocities and modal half-sum/half-difference velocities.
+
+    Keep the modal velocities for quadratic forms: recovering a small mode
+    by adding large opposing velocities would lose significant digits.
+
+    Apply the sum-mode propagator to each input, then correct only their
+    difference. Equal frequencies keep even very small independent signals.
+    """
+    x1, x2 = _finite(x1, "x1"), _finite(x2, "x2")
+    v1, v2 = _finite(v1, "v1"), _finite(v2, "v2")
+    a = _finite(omega_plus, "omega_plus", nonnegative=True)
+    b = _finite(omega_minus, "omega_minus", nonnegative=True)
+    ca, sa, ia = harmonic_basis(a, t)
+    cb, sb, ib = harmonic_basis(b, t)
+    u, v = a * t, b * t
+    dc = cos_diff(v, u) if max(u, v) < 1.0 else cb - ca
+    di = ib - ia
+    if max(u, v) < EPS_RAMP_SMALL:
+        di = t * (u * _integrated_sine_weight(u) - v * _integrated_sine_weight(v))
+    dx, dv = 0.5 * (x1 - x2), 0.5 * (v1 - v2)
+    shift_x = dx * dc + dv * di
+    shift_v = dx * (a * sa - b * sb) + dv * dc
+    positions = (x1 * ca + v1 * ia + shift_x, x2 * ca + v2 * ia - shift_x)
+    velocities = (v1 * ca - x1 * a * sa + shift_v, v2 * ca - x2 * a * sa - shift_v)
+    plus = 0.5 * ((v1 + v2) * ca - (x1 + x2) * a * sa)
+    minus = dv * cb - dx * b * sb
+    return positions, velocities, (plus, minus)
 
 
 def integrate_clockwise_rotation_2d(
@@ -237,25 +277,39 @@ def integrate_clockwise_rotation_2d(
     vy0: float,
     omega: float,
     t: float,
+    *,
+    ax: float = 0.0,
+    ay: float = 0.0,
 ) -> tuple[float, float, float, float]:
-    """Return ``(x, y, vx, vy)`` for clockwise rotation ``v'(t) = omega * (vy, -vx)`` over ``[0, t]``.
+    """Return (x, y, vx, vy) for v' = omega * (vy, -vx) + (ax, ay) over [0, t].
 
     Uses ``versine`` and small-angle Taylor series for ``sin(u)/u`` and ``(1 - cos(u))/u``
     so neither ``omega == 0`` nor ``omega * t -> 0`` suffers cancellation or division by zero.
     """
     vx0 = _finite(vx0, "vx0")
     vy0 = _finite(vy0, "vy0")
+    ax, ay = _finite(ax, "ax"), _finite(ay, "ay")
     cos_u, sin_u, integral_cos = harmonic_basis(omega, t)
     vx = vx0 * cos_u + vy0 * sin_u
     vy = -vx0 * sin_u + vy0 * cos_u
     u = omega * t
     if abs(u) < EPS_TAYLOR_TRIG:
         u2 = u * u
-        integral_sin = t * u * (0.5 - u2 / 24.0 + u2 * u2 / 720.0)
+        weight = 0.5 - u2 / 24.0 + u2 * u2 / 720.0
+        integral_sin = t * u * weight
+        cos2 = t * t * weight
     else:
         integral_sin = versine(u) / omega
+        cos2 = integral_sin / omega
     x = vx0 * integral_cos + vy0 * integral_sin
     y = -vx0 * integral_sin + vy0 * integral_cos
+    if ax or ay:
+        # Integrate the rotation a second time, without subtracting a large drift.
+        sin2 = t * (t * _integrated_sine_weight(u))
+        x += ax * cos2 + ay * sin2
+        y += ay * cos2 - ax * sin2
+        vx += ax * integral_cos + ay * integral_sin
+        vy += ay * integral_cos - ax * integral_sin
     return x, y, vx, vy
 
 
@@ -307,7 +361,9 @@ def log1p_ramp(u: float) -> float:
     if u <= -1.0:
         raise ValueError("u must be > -1")
     if abs(u) < EPS_RAMP_SMALL:
-        return u * u * (0.5 + u * (-1.0 / 3.0 + u * (0.25 + u * (-0.2 + u / 6.0))))
+        # Keep the relative truncation error below one ulp at |u| = 0.01.
+        tail = 1.0 / 6.0 - u * (1.0 / 7.0 - u * (1.0 / 8.0 - u / 9.0))
+        return u * u * (0.5 - u * (1.0 / 3.0 - u * (0.25 - u * (0.2 - u * tail))))
     return u - math.log1p(u)
 
 
