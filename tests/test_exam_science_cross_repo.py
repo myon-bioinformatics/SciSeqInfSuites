@@ -311,6 +311,7 @@ class ExamScienceCrossRepo(ExamProvider, unittest.TestCase):
             "atmospheric_profile": ({"lapse_rate_k_per_m": 0.0},),
             "mutual_inductance": ({"mutual_m_h": 0.0},),
             "coupled_modes": ({"coupling_k": 0.0},),
+            "charged_particle_em": ({"bz_tesla": 1e-20}, {"bz_tesla": -1e-20}),
             "reversible_reaction": ({"a0": 0.0, "b0": 1.0},),
         }
         for model, ref_name, sim_name, keys, order in EXACT:
@@ -324,6 +325,20 @@ class ExamScienceCrossRepo(ExamProvider, unittest.TestCase):
                     reference_rows = [ref(end * i / (SAMPLES - 1), **options)
                                       for i in range(SAMPLES)]
                     self.trajectory(runs, reference_rows, fields, order)
+
+    def test_mutual_inductance_fast_quarter_period(self):
+        sim = self.simulator("mutual_inductance", "simulate_mutual_inductance_lc")
+        ref = self.reference("mutual_inductance", "mutual_inductance_lc_state")
+        fields = "q1_c q2_c i1_a i2_a total_energy_j".split()
+        for inductance in (1., 1.5):
+            mutual = math.nextafter(inductance, 0.)
+            options = dict(inductance_h=inductance, mutual_m_h=mutual, capacitance_f=0.25)
+            end = math.pi * math.sqrt((inductance - mutual) * 0.25) / 2
+            runs, _ = self.runs(sim, fields, options, duration=end, levels=(128, 256, 512))
+            rows = [ref(end * i / (SAMPLES - 1), **options) for i in range(SAMPLES)]
+            self.trajectory(runs, rows, fields, 4, tolerance=1e-10)
+            for row in rows:
+                self.assertAlmostEqual(row["total_energy_j"], 8., delta=1e-13)
 
     def test_shared_rk4_rl_and_henry_analytic_trajectories(self):
         cases = (
