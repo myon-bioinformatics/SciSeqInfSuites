@@ -18,7 +18,7 @@ from pathlib import Path
 from ssislib import load_vendored
 from ssislib.exam_science_catalog import (ac_rlc_resonance, acoustic_pipe_resonance,
                                           diffraction_grating_orders, fabry_perot_etalon,
-                                          planck_blackbody_radiation)
+                                          planck_blackbody_radiation, solve_exam_reference)
 from ssislib.waveform_compare import compare_waveforms
 
 _cli = load_vendored("ssis_cli_args", "vendor/cli_args.py")
@@ -780,6 +780,40 @@ class ExamScienceCrossRepo(ExamProvider, unittest.TestCase):
             observed.append(rms)
         for edge in (observed[0], observed[2]):
             self.assertAlmostEqual((edge / observed[1])**2, 0.5, delta=2e-4)
+
+    def test_rayleigh_to_shockley_every_observation(self):
+        # Check the grid independently before comparing every measured column.
+        cases = (
+            ("rayleigh_wavelength_sweep", "rayleigh_scattering_extinction",
+             "wavelength_m", 4e-7, 7e-7, ("optical_depth", "transmittance")),
+            ("physical_pendulum_pivot_sweep", "physical_pendulum_steiner",
+             "pivot_distance_m", .05, .8, ("period_s", "moment_of_inertia_kg_m2")),
+            ("langmuir_hinshelwood_pressure_sweep", "langmuir_hinshelwood_catalysis",
+             "pressure_a_pa", 0, 12, ("reaction_rate", "coverage_a")),
+            ("starling_capillary_length_sweep", "starling_capillary_filtration",
+             "axial_fraction", 0, 1, ("net_filtration_pressure_mmhg", "filtration_flux")),
+            ("dupuit_aquifer_profile_sweep", "dupuit_unconfined_aquifer",
+             "x_m", 0, 100, ("water_table_head_m",)),
+            ("shockley_diode_voltage_sweep", "shockley_diode_iv",
+             "bias_voltage_v", -2, .5, ("diode_current_a", "dynamic_conductance_s")),
+        )
+        for sweep, model, axis, start, end, fields in cases:
+            with self.subTest(model=model):
+                options = {"v_min_v": start} if axis == "bias_voltage_v" else {}
+                rows = self.generalized(sweep, duration_s=end, steps=100,
+                                        sample_count=101, **options)["samples"]
+                self.assertEqual(len(rows), 101)
+                for i, row in enumerate(rows):
+                    x = start + (end - start) * i / 100
+                    self.assertEqual(set(row), {axis, *fields})
+                    self.assertTrue(math.isclose(row[axis], x, rel_tol=1e-13), (i, row))
+                    expected = solve_exam_reference(model, **{axis: x})
+                    if axis == "bias_voltage_v":
+                        expected["dynamic_conductance_s"] = 1 / expected["dynamic_resistance_ohm"]
+                    for field in fields:
+                        self.assertTrue(math.isfinite(row[field]) and math.isclose(
+                            row[field], expected[field], rel_tol=1e-12),
+                            (i, field, row[field], expected[field]))
 
     def test_domain_and_sampling_boundaries(self):
         # Each of the 19 models has at least one common invalid physical input.
