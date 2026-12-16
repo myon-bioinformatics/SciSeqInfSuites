@@ -147,6 +147,28 @@ Boundaries are treated as rigid, frictionless, spin-free surfaces moving along u
 
 In `trace_bounces`, a moving plane or sphere can strike a stationary particle. A grazing contact with no impulse uses no bounce. Simultaneous impacts with perpendicular normals share one waypoint and count once per normal, including at `max_time`. If the remaining `max_bounces` budget cannot fit the whole group, the trace stops at the preceding waypoint.
 
+Each rigid-boundary result and trace event reports `external_work` (signed impulse dot boundary velocity), `dissipated_energy` (nonnegative), `kinetic_energy_before`, `kinetic_energy_after`, `boundary_velocity`, and the signed `energy_balance_residual = K_after - K_before - external_work + dissipated_energy`, all energies in joules for SI inputs. A stationary boundary has zero work; a retreating boundary can absorb energy (negative work). The trace reports `total_external_work`, `total_dissipated_energy`, and the independent endpoint residual `K_final - K_initial - total_external_work + total_dissipated_energy`. Zero events give zero work and dissipation. Same-time events retain their individual pre/post energies in event order; do not zip them with unique waypoint times or deduplicate event times.
+
+For Rich Markdown, use the existing DRAgoWing `multi-series` constructor with the initial state followed by each event, including repeated times. Markers avoid implying continuous energy transfer between impacts:
+
+```python
+from itertools import accumulate
+
+events = pit["events"]
+times = [0.0, *(ev["time"] for ev in events)]
+args = dict(title="Collision energy", x_title="Time (s)", y_title="Energy (J)",
+            series=[dict(x=times, y=values, name=name, mode="markers")
+                    for name, values in (
+                        ("K", [pit["initial_kinetic_energy"], *(ev["kinetic_energy_after"] for ev in events)]),
+                        ("W", list(accumulate((ev["external_work"] for ev in events), initial=0.0))),
+                        ("D", list(accumulate((ev["dissipated_energy"] for ev in events), initial=0.0))),
+                        ("Residual", [0.0, *(ev["energy_balance_residual"] for ev in events)]),
+                    )])
+markdown = dragowing.figure_markdown("multi-series", **args)
+```
+
+The same `{"multi-series": args}` record can be serialized with the existing `toon_format.dumps` and supplied to the `toon` fence in PSWB RenderMarket. No new renderer or simulation is required. The residual is a numerical observation, not a value forced to zero.
+
 The solver raises `ValueError` for simultaneous non-orthogonal impacts and for continued tangential motion against the inside of a spherical cavity, including after an oblique impact with zero restitution. These cases require coupled impulses or sustained contact forces.
 
 ## Optimization and congestion-aware routing primitives
