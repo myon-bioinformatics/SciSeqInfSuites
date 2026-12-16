@@ -435,7 +435,7 @@ def main():
             from ssislib.protein_templates import read_template_bank
             bank=read_template_bank(args.ccd_bank)
         elif args.fetch_ccd:
-            from cacherecycle import BinaryCache
+            from cccc import BinaryCache
             from ssislib.protein_templates import acquire_template_bank, MAX_CCD_BYTES
             bank=acquire_template_bank(cache=BinaryCache(args.cache/'ccd',max_bytes=MAX_CCD_BYTES),
                                        offline=args.offline)
@@ -454,7 +454,7 @@ def main():
     else:
         parsed_cache = None
         if args.pdb:
-            from cacherecycle import BinaryCache
+            from cccc import BinaryCache
             parsed_cache = BinaryCache(args.cache / 'parsed', max_bytes=16*1024*1024)
             record = acquire_pdb(args.pdb, BinaryCache(args.cache, max_bytes=8*1024*1024),
                                  offline=args.offline, format=args.format)
@@ -481,7 +481,7 @@ def main():
         save(name,value)
     save('littlebit.json',littlebit)
     if preview is not None:
-        from cacherecycle import BinaryCache
+        from cccc import BinaryCache
         manifest, packet, preview_figure = preview
         cache = BinaryCache(args.cache/'preview')
         cache[manifest['packet_sha256']] = packet
