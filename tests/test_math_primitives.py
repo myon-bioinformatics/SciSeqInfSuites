@@ -100,6 +100,9 @@ class MathPrimitivesTests(unittest.TestCase):
 
         with localcontext() as ctx:
             ctx.prec = 90
+            for u in (0.00999, -0.00999):
+                expected_ramp = D(u) - (1 + D(u)).ln()
+                self.assertTrue(math.isclose(mp.log1p_ramp(u), float(expected_ramp), rel_tol=1e-15))
             for initial in (300., math.nextafter(300., math.inf), 300.0000001, 299.9999999, 360., 2000.):
                 a, b = D(initial), D(300)
                 for t in (0., 1e-12, 1., 1e4):

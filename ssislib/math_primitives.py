@@ -361,7 +361,9 @@ def log1p_ramp(u: float) -> float:
     if u <= -1.0:
         raise ValueError("u must be > -1")
     if abs(u) < EPS_RAMP_SMALL:
-        return u * u * (0.5 + u * (-1.0 / 3.0 + u * (0.25 + u * (-0.2 + u / 6.0))))
+        # Keep the relative truncation error below one ulp at |u| = 0.01.
+        tail = 1.0 / 6.0 - u * (1.0 / 7.0 - u * (1.0 / 8.0 - u / 9.0))
+        return u * u * (0.5 - u * (1.0 / 3.0 - u * (0.25 - u * (0.2 - u * tail))))
     return u - math.log1p(u)
 
 
