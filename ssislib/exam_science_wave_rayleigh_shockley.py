@@ -113,13 +113,23 @@ def starling_capillary_filtration(
     oncotic_pull = sigma * (pi_c - pi_i)
     nfp = (pc_x - p_i) - oncotic_pull
     flux = kf * nfp
-    zero_frac = (pc_a - p_i - oncotic_pull) / (pc_a - pc_v) if pc_a > pc_v else 0.5
-    return {
+    # A point is defined only for a unique root in the observed interval.
+    # Preserve the catalog's finite numeric output contract (no NaN/None).
+    offset = (pc_a - p_i) - oncotic_pull
+    drop = pc_a - pc_v
+    result = {
         "capillary_pressure_mmhg": pc_x,
         "net_filtration_pressure_mmhg": nfp,
         "filtration_flux": flux,
-        "zero_filtration_fraction": zero_frac,
+        "zero_filtration_fraction_defined": float(drop > 0.0 and 0.0 <= offset <= drop),
+        "zero_filtration_everywhere": float(drop == 0.0 and offset == 0.0),
+        "zero_filtration_root_outside_domain": float(drop > 0.0 and not 0.0 <= offset <= drop),
     }
+    if not all(math.isfinite(value) for value in (offset, *result.values())):
+        raise ValueError("filtration outputs are outside representable range")
+    if result["zero_filtration_fraction_defined"]:
+        result["zero_filtration_fraction"] = offset / drop
+    return result
 
 
 def dupuit_unconfined_aquifer(
@@ -163,16 +173,26 @@ def shockley_diode_iv(
     temp = _finite(temperature_k, "temperature_k", positive=True)
     kb = 1.380649e-23
     v_t = (n_id * kb * temp) / E_CHARGE
+    if not math.isfinite(v_t) or v_t <= 0.0:
+        raise ValueError("thermal voltage is outside representable range")
     arg = v / v_t
-    if arg > 100.0:
+    if not math.isfinite(arg) or arg > 100.0:
         raise ValueError("bias_voltage_v exceeds safe exponential range")
     current = i_s * math.expm1(arg)
-    dyn_res = v_t / (current + i_s)
+    # Recover the derivative directly instead of adding two nearly equal
+    # opposite currents (expm1 can already have rounded to -1).
+    conductance = (i_s / v_t) * math.exp(arg)
+    if not math.isfinite(conductance) or conductance <= 0.0:
+        raise ValueError("dynamic conductance is outside representable range")
+    dyn_res = 1.0 / conductance
+    power = current * v
+    if not all(math.isfinite(value) for value in (current, dyn_res, power)):
+        raise ValueError("diode outputs are outside representable range")
     return {
         "thermal_voltage_v": v_t,
         "diode_current_a": current,
         "dynamic_resistance_ohm": dyn_res,
-        "power_dissipation_w": current * v,
+        "power_dissipation_w": power,
     }
 
 
