@@ -1,8 +1,6 @@
 """Closed-form Stokes viscous settling reference (gravity - buoyancy - Stokes drag)."""
 
-import math
-
-from ssislib.math_primitives import exp1_ramp
+from ssislib.math_primitives import integrated_relaxation_weights
 from ssislib.vacuum_validation import _finite
 
 
@@ -27,8 +25,9 @@ def stokes_settling_state(
     v_term = (2.0 * a * a * (rho_p - rho_f) * g) / (9.0 * eta)
     u = t / tau
 
-    v = v_term * (-math.expm1(-u))
-    z = v_term * tau * exp1_ramp(u)
+    rise, ramp = integrated_relaxation_weights(u)
+    v = v_term * rise
+    z = v_term * tau * ramp
     reynolds = (2.0 * rho_f * a * abs(v_term)) / eta
 
     return {

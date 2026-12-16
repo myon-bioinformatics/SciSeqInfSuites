@@ -2,6 +2,7 @@
 
 import math
 
+from ssislib.math_primitives import relaxation_weights
 from ssislib.vacuum_validation import _finite
 
 
@@ -24,11 +25,10 @@ def two_body_thermal_state(
 
     t_eq = (c1 * t1_0 + c2 * t2_0) / (c1 + c2)
     tau = (c1 * c2) / (cond * (c1 + c2))
-    exp_t = math.exp(-t / tau)
-    rise = -math.expm1(-t / tau)
-
-    t1 = t_eq + (t1_0 - t_eq) * exp_t
-    t2 = t_eq + (t2_0 - t_eq) * exp_t
+    weights = relaxation_weights(t / tau)
+    rise = weights[1]
+    t1 = math.sumprod((t1_0, t_eq), weights)
+    t2 = math.sumprod((t2_0, t_eq), weights)
     entropy_prod = c1 * math.log1p(((t_eq - t1_0) / t1_0) * rise) + c2 * math.log1p(((t_eq - t2_0) / t2_0) * rise)
 
     return {

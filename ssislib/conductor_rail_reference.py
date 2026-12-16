@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import math
 
+from ssislib.math_primitives import integrated_relaxation_square, relaxation_weights
 from ssislib.vacuum_validation import _finite
 
 
@@ -33,8 +34,8 @@ def conductor_rail_resistor(
     decay = math.exp(-t / tau)
     v = v0 * decay
     i_curr = (bl * v) / r
-    e0 = 0.5 * m * v0 * v0
-    joule_heat = e0 * (-math.expm1(-2.0 * t / tau))
+    i0 = (bl * v0) / r
+    joule_heat = r * tau * integrated_relaxation_square(i0, 0.0, t / tau)
     return {
         "time_s": t,
         "tau_s": tau,
@@ -68,17 +69,15 @@ def conductor_rail_capacitor(
     c_bl2 = c * bl * bl
     v_inf = (m / (m + c_bl2)) * v0
     tau_c = (m * c * r) / (m + c_bl2)
-    decay = math.exp(-t / tau_c)
-    rise = -math.expm1(-t / tau_c)
-
-    v = v_inf + (v0 - v_inf) * decay
+    decay, rise = relaxation_weights(t / tau_c)
+    v = math.sumprod((v0, v_inf), (decay, rise))
     q = c * bl * v_inf * rise
     # Ohm's law: I=(BL*v-Q/C)/R; the capacitor is initially uncharged.
     i0 = (bl * v0) / r
     i_curr = i0 * decay
     ke = 0.5 * m * v * v
     cap_e = (q * q) / (2.0 * c)
-    joule_heat = 0.5 * r * i0 * i0 * tau_c * (-math.expm1(-2.0 * t / tau_c))
+    joule_heat = r * tau_c * integrated_relaxation_square(i0, 0.0, t / tau_c)
     return {
         "time_s": t,
         "tau_s": tau_c,
