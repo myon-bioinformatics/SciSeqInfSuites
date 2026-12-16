@@ -100,8 +100,10 @@ def quadratic_positive_roots(b: float, c: float) -> tuple[float, float]:
     """
     b = _finite(b, "b", positive=True)
     c = _finite(c, "c", nonnegative=True)
-    disc = math.sqrt(max(0.0, b * b - 4.0 * c))
-    large = 0.5 * (b + disc)
+    if c == 0.0:
+        return 0.0, b
+    half = 0.5 * b
+    large = half + math.sqrt(max(0.0, half * half - c))
     small = c / large if large > 0.0 else 0.0
     return small, large
 
@@ -183,27 +185,37 @@ def damped_second_order_state(
         regime = "underdamped"
         wd = math.sqrt(-disc)
         exp_t = math.exp(-gamma * t)
-        cos_t = math.cos(wd * t)
-        sin_t = math.sin(wd * t)
-        b_coef = (v0 + gamma * x0) / wd
-        x = exp_t * (x0 * cos_t + b_coef * sin_t)
-        v = exp_t * (v0 * cos_t - (gamma * v0 + w_sq * x0) / wd * sin_t)
+        cos_t, _, integral = harmonic_basis(wd, t)
+        x = exp_t * (x0 * cos_t + (v0 + gamma * x0) * integral)
+        v = exp_t * (v0 * cos_t - (gamma * v0 + w_sq * x0) * integral)
     elif near_zero(disc, scale, rel_tol=EPS_ODE_REGIME):
         regime = "critically_damped"
         b_coef = v0 + gamma * x0
         exp_t = math.exp(-gamma * t)
         x = exp_t * (x0 + b_coef * t)
-        v = exp_t * (b_coef - gamma * (x0 + b_coef * t))
+        v = exp_t * (v0 - gamma * (b_coef * t))
     else:
         regime = "overdamped"
-        s = math.sqrt(disc)
-        r_slow = gamma - s
-        r_fast = gamma + s
-        avg_exp = 0.5 * (math.exp(-r_slow * t) + math.exp(-r_fast * t))
+        # Vieta preserves the slow pole even if sqrt(disc) rounds to gamma.
+        r_slow, r_fast = quadratic_positive_roots(2.0 * gamma, w_sq)
         diff_exp = exp_diff_ratio(r_slow, r_fast, t)
-        x = x0 * avg_exp + (v0 + gamma * x0) * diff_exp
-        v = v0 * avg_exp - (gamma * v0 + w_sq * x0) * diff_exp
+        x = x0 * math.exp(-r_slow * t) + (v0 + r_slow * x0) * diff_exp
+        v = v0 * math.exp(-r_fast * t) - (r_slow * v0 + w_sq * x0) * diff_exp
     return x, v, regime
+
+
+def harmonic_basis(omega: float, t: float) -> tuple[float, float, float]:
+    """Return cosine, sine and the definite integral of cosine from 0 to t."""
+    omega = _finite(omega, "omega")
+    t = _finite(t, "t", nonnegative=True)
+    u = omega * t
+    sine = math.sin(u)
+    if abs(u) < EPS_TAYLOR_TRIG:
+        u2 = u * u
+        integral = t * (1.0 - u2 / 6.0 + u2 * u2 / 120.0)
+    else:
+        integral = sine / omega
+    return math.cos(u), sine, integral
 
 
 def integrate_clockwise_rotation_2d(
@@ -219,25 +231,17 @@ def integrate_clockwise_rotation_2d(
     """
     vx0 = _finite(vx0, "vx0")
     vy0 = _finite(vy0, "vy0")
-    omega = _finite(omega, "omega")
-    t = _finite(t, "t", nonnegative=True)
-
-    u = omega * t
-    cos_u = math.cos(u)
-    sin_u = math.sin(u)
+    cos_u, sin_u, integral_cos = harmonic_basis(omega, t)
     vx = vx0 * cos_u + vy0 * sin_u
     vy = -vx0 * sin_u + vy0 * cos_u
-
+    u = omega * t
     if abs(u) < EPS_TAYLOR_TRIG:
         u2 = u * u
-        sinc_u = 1.0 - u2 / 6.0 + (u2 * u2) / 120.0
-        versinc_u = 0.5 * u - (u * u2) / 24.0 + (u * u2 * u2) / 720.0
+        integral_sin = t * u * (0.5 - u2 / 24.0 + u2 * u2 / 720.0)
     else:
-        sinc_u = sin_u / u
-        versinc_u = versine(u) / u
-
-    x = t * (vx0 * sinc_u + vy0 * versinc_u)
-    y = t * (-vx0 * versinc_u + vy0 * sinc_u)
+        integral_sin = versine(u) / omega
+    x = vx0 * integral_cos + vy0 * integral_sin
+    y = -vx0 * integral_sin + vy0 * integral_cos
     return x, y, vx, vy
 
 
@@ -277,17 +281,7 @@ def harmonic_state(x0: float, v0: float, omega: float, t: float) -> tuple[float,
     x0 = _finite(x0, "x0")
     v0 = _finite(v0, "v0")
     omega = _finite(omega, "omega", nonnegative=True)
-    t = _finite(t, "t", nonnegative=True)
-
-    u = omega * t
-    c = math.cos(u)
-    s = math.sin(u)
-    if abs(u) < EPS_TAYLOR_TRIG:
-        u2 = u * u
-        sinc_u = 1.0 - u2 / 6.0 + (u2 * u2) / 120.0
-        disp_v = t * sinc_u
-    else:
-        disp_v = s / omega
+    c, s, disp_v = harmonic_basis(omega, t)
     x = x0 * c + v0 * disp_v
     v = -x0 * omega * s + v0 * c
     return x, v
