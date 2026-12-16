@@ -662,7 +662,7 @@ def run_protein_templates(args):
         bank=local_template_bank(args.ccd_dir)
     else:
         try:
-            from cacherecycle import BinaryCache
+            from cccc import BinaryCache
         except ImportError as error:
             raise ValueError('CCD acquisition requires the pinned CCCC BinaryCache provider') from error
         bank=acquire_template_bank(cache=BinaryCache(args.cache,max_bytes=256*1024),
