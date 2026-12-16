@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import math
 
-from ssislib.math_primitives import harmonic_state
+from ssislib.math_primitives import harmonic_state, normalized_pair
 from ssislib.vacuum_validation import _finite
 
 
@@ -35,12 +35,11 @@ def two_body_spring_state(
     v1_0 = _finite(v1_0_mps, "v1_0_mps")
     v2_0 = _finite(v2_0_mps, "v2_0_mps")
 
-    total_m = m1 + m2
-    mu = (m1 * m2) / total_m
+    w1, w2, mu = normalized_pair(m1, m2)
     omega = math.sqrt(k / mu)
 
-    x_cm_0 = (m1 * x1_0 + m2 * x2_0) / total_m
-    v_cm = (m1 * v1_0 + m2 * v2_0) / total_m
+    x_cm_0 = math.sumprod((w1, w2), (x1_0, x2_0))
+    v_cm = math.sumprod((w1, w2), (v1_0, v2_0))
     x_cm = x_cm_0 + v_cm * t
 
     xi_0 = (x2_0 - x1_0) - l0
@@ -49,13 +48,13 @@ def two_body_spring_state(
     xi, v_rel = harmonic_state(xi_0, v_rel_0, omega, t)
 
     sep = l0 + xi
-    x1 = x_cm - (m2 / total_m) * sep
-    x2 = x_cm + (m1 / total_m) * sep
-    v1 = v_cm - (m2 / total_m) * v_rel
-    v2 = v_cm + (m1 / total_m) * v_rel
+    x1 = x_cm - w2 * sep
+    x2 = x_cm + w1 * sep
+    v1 = v_cm - w2 * v_rel
+    v2 = v_cm + w1 * v_rel
 
     max_ext = math.hypot(xi_0, v_rel_0 / omega)
-    total_energy = 0.5 * total_m * v_cm * v_cm + 0.5 * k * max_ext * max_ext
+    total_energy = (0.5 * m1 + 0.5 * m2) * v_cm * v_cm + 0.5 * k * max_ext * max_ext
     return {
         "time_s": t,
         "x1_m": x1,

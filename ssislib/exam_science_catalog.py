@@ -26,7 +26,7 @@ from ssislib.exam_science_common import (
     RYDBERG_EV,
     _positive_int,
 )
-from ssislib.math_primitives import EPS_ODE_REGIME, near_zero
+from ssislib.math_primitives import EPS_ODE_REGIME, near_zero, normalized_pair
 from ssislib.vacuum_validation import _finite
 
 
@@ -1016,7 +1016,8 @@ def diatomic_harmonic_vibrations(
     m2 = _finite(mass2_amu, "mass2_amu", positive=True)
     k = _finite(spring_k_n_per_m, "spring_k_n_per_m", positive=True)
     amu_kg = 1.66053906660e-27
-    mu_kg = ((m1 * m2) / (m1 + m2)) * amu_kg
+    _, _, mu_amu = normalized_pair(m1, m2)
+    mu_kg = mu_amu * amu_kg
     omega = math.sqrt(k / mu_kg)
     freq_hz = omega / (2.0 * math.pi)
     zpe_j = 0.5 * H_PLANCK * freq_hz

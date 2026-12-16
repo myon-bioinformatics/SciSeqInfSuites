@@ -9,6 +9,57 @@ from ssislib.pendulum_wall_reference import impact_speed
 
 
 class MathPrimitivesTests(unittest.TestCase):
+    def test_normalized_pair_and_scale_invariance(self):
+        from ssislib.exam_science_catalog import diatomic_harmonic_vibrations
+        from ssislib.two_body_spring_reference import two_body_spring_state
+        from ssislib.two_body_thermal_reference import two_body_thermal_state
+
+        self.assertEqual(mp.normalized_pair(1e200, 1e-200), (1., 0., 1e-200))
+        self.assertEqual(mp.normalized_pair(1e-200, 1e200), (0., 1., 1e-200))
+        self.assertEqual(mp.normalized_pair(1e308, 1e308), (0.5, 0.5, 5e307))
+        for bad in (0., -1., math.inf, math.nan, True):
+            with self.assertRaises(ValueError):
+                mp.normalized_pair(bad, 1.)
+            with self.assertRaises(ValueError):
+                mp.normalized_pair(1., bad)
+        for scale in (1e-200, 1., 1e200):
+            state = two_body_spring_state(0.5, m1_kg=scale, m2_kg=2*scale, spring_k=18*scale)
+            ref = two_body_spring_state(0.5)
+            for key, value in ref.items():
+                factor = scale if key == "total_energy_j" else 1.
+                self.assertAlmostEqual(state[key] / factor, value, places=12)
+            atom = diatomic_harmonic_vibrations(mass1_amu=scale, mass2_amu=scale)
+            self.assertTrue(math.isclose(atom["reduced_mass_kg"] / scale, 0.5 * 1.66053906660e-27))
+            thermal = two_body_thermal_state(1., c1_j_per_k=scale, c2_j_per_k=2*scale,
+                                             conductance_w_per_k=0.15*scale)
+            self.assertAlmostEqual(thermal["tau_s"], 40 / 9)
+            self.assertAlmostEqual(thermal["t1_k"] + 2*thermal["t2_k"], 960., places=11)
+
+    def test_entropy_near_equilibrium_and_isothermal_pressure(self):
+        from decimal import Decimal as D, localcontext
+        from ssislib.atmospheric_profile_reference import atmospheric_pressure_profile
+        from ssislib.two_body_thermal_reference import two_body_thermal_state
+
+        with localcontext() as ctx:
+            ctx.prec = 90
+            for initial in (300., math.nextafter(300., math.inf), 300.0000001, 299.9999999, 360., 2000.):
+                a, b = D(initial), D(300)
+                for t in (0., 1e-12, 1., 1e4):
+                    q = (a - b) * D(200) / 3 * (1 - (-D(t) * 9 / 40).exp())
+                    expected = 100 * (1 - q / (100*a)).ln() + 200 * (1 + q / (200*b)).ln()
+                    actual = two_body_thermal_state(t, t1_0_k=initial)["entropy_production_j_per_k"]
+                    self.assertGreaterEqual(actual, 0.)
+                    self.assertTrue(math.isclose(actual, float(expected), rel_tol=1e-12),
+                                    (initial, t, actual, expected))
+
+        for z in (0., 1000.):
+            for lapse in (0., 1e-320):
+                state = atmospheric_pressure_profile(z, lapse_rate_k_per_m=lapse)
+                expected = 101325. * math.exp(-z / state["scale_height_m"])
+                self.assertTrue(math.isclose(state["pressure_pa"], expected, rel_tol=1e-14))
+        with self.assertRaises(ValueError):
+            atmospheric_pressure_profile(300., t0_k=300., lapse_rate_k_per_m=1.)
+
     def test_slow_pole_survives_strong_damping(self):
         from ssislib.rlc_circuit_reference import rlc_natural_response
         from ssislib.torsion_pendulum_reference import torsion_pendulum_state

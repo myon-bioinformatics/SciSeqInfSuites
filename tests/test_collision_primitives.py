@@ -69,6 +69,12 @@ class CollisionPrimitivesTests(unittest.TestCase):
         self.assertTrue(grazing["collided"])
         self.assertAlmostEqual(grazing["dissipated_energy"], 0.75e-16, places=28)
 
+    def test_impulse_survives_extreme_mass_ratio_in_either_order(self):
+        for a, b in ((1e200, 1e-200), (1e-200, 1e200)):
+            hit = cp.collide_spheres((0.,), (1.,), a, (1.,), (0.,), b, restitution=0.)
+            self.assertEqual(hit["impulse_magnitude"], 1e-200)
+            self.assertEqual(hit["dissipated_energy"], 5e-201)
+
     def test_two_sphere_oblique_collision_laws(self):
         # Extreme mass ratio 1e12 : 1 conserves linear momentum.
         m1, m2 = 1e12, 1.0

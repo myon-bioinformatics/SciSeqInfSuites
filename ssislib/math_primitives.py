@@ -34,6 +34,20 @@ TOLERANCES: dict[str, float] = {
 }
 
 
+def normalized_pair(a: float, b: float) -> tuple[float, float, float]:
+    """Return a/(a+b), b/(a+b) and the parallel sum ab/(a+b) for positive inputs.
+
+    Scale before adding. The parallel sum stays representable even when the
+    smaller normalized weight rounds to zero.
+    """
+    a = _finite(a, "a", positive=True)
+    b = _finite(b, "b", positive=True)
+    scale = max(a, b)
+    left, right = a / scale, b / scale
+    total = left + right
+    return left / total, right / total, min(a, b) / total
+
+
 def balance_residual(initial: float, final: float, *changes: float) -> float:
     """Observed change minus signed increments in the same unit, accumulated once."""
     return math.fsum((_finite(final, "final"), -_finite(initial, "initial"),
