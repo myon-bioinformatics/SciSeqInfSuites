@@ -178,10 +178,13 @@ class WaveSignalIntegration(unittest.TestCase):
             root = Path(directory)
             for name, content in declared.items():
                 (root / name).write_bytes(content)
-            for layout, changes, status, paths_changed, contents_changed in cases:
+            receipts = probe.relocation_probe_batch(
+                root, [{"files": layout, **changes} for layout, changes, *_ in cases],
+                observe=observe, max_bytes=256 * 1024)
+            self.assertEqual([r["baseline_reused"] for r in receipts], [False, True, True])
+            self.assertEqual(len({r["baseline_sha256"] for r in receipts}), 1)
+            for (_, changes, status, paths_changed, contents_changed), receipt in zip(cases, receipts, strict=True):
                 with self.subTest(changes=changes, paths_changed=paths_changed):
-                    receipt = probe.relocation_probe(root, layout, observe=observe,
-                                                     max_bytes=256 * 1024, **changes)
                     self.assertEqual(receipt["status"], status)
                     self.assertTrue(receipt["candidate_attempted"])
                     self.assertIsNotNone(receipt["baseline_sha256"])
@@ -190,7 +193,7 @@ class WaveSignalIntegration(unittest.TestCase):
                     self.assertEqual(receipt["mutation_plan"]["contents_changed"], contents_changed)
                     self.assertEqual(receipt["error_type"], "CalledProcessError" if status == "deletion_failed" else None)
             self.assertEqual({name: (root / name).read_bytes() for name in declared}, declared)
-        self.assertEqual(len(observations), 6)
+        self.assertEqual(len(observations), 4)
         self.assertEqual(len(failures), 1)
         self.assertIn(b"NameError: name '_fft_parts'", failures[0])
         self.assertTrue(all(not workspace.exists() for workspace in observations))
