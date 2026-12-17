@@ -178,15 +178,31 @@ class UnifiedCIProducerTests(unittest.TestCase):
         collector = fleet.workflow_job(ROOT, "failure-identity", "ci.yml")
         matrix_line = next(line for line in job.splitlines() if "include: ${{" in line)
         report_line = next(line for line in collector.splitlines() if "expected-reports:" in line)
-        pr, full = map(json.loads, re.findall(r"'(\[.*?\])'", matrix_line))
-        pr_reports, full_reports = map(json.loads, re.findall(r"'(\[.*?\])'", report_line))
+        # The three alternatives are ordered PR, daily full, routine push.
+        selector = "github.event_name == 'pull_request' &&"
+        daily = "(github.event_name == 'schedule' && github.event.schedule == '47 21 * * *') &&"
+        for line in (matrix_line, report_line):
+            self.assertIn(selector, line)
+            self.assertIn(daily, line)
+            self.assertLess(line.index(selector), line.index(daily))
+        pr, full, push = map(json.loads, re.findall(r"'(\[.*?\])'", matrix_line))
+        pr_reports, full_reports, push_reports = map(json.loads, re.findall(r"'(\[.*?\])'", report_line))
         self.assertCountEqual([(row["os"], row["python-version"]) for row in pr],
                               [("ubuntu-latest", "3.12"), ("ubuntu-latest", "3.15")])
         self.assertCountEqual([(row["os"], row["python-version"]) for row in full],
                               [("ubuntu-latest", "3.12"),
                                ("ubuntu-latest", "3.15"), ("windows-latest", "3.15"),
                                ("macos-latest", "3.15")])
-        for rows, reports in ((pr, pr_reports), (full, full_reports)):
+        self.assertEqual(push, [row for row in full if row["os"] != "macos-latest"])
+        runtime = fleet.workflow_job(ROOT, "runtime", "ci.yml")
+        extra_line = next(line for line in runtime.splitlines() if "extra-runners:" in line)
+        self.assertIn("github.event_name == 'schedule' && github.event.schedule == '47 21 * * *' &&", extra_line)
+        scheduled_extra, push_extra = map(json.loads, re.findall(r"'(\[.*?\])'", extra_line))
+        self.assertEqual(scheduled_extra, [
+            {"os": "windows-latest", "python": "3.12"}, {"os": "macos-latest", "python": "3.12"},
+        ])
+        self.assertEqual(push_extra, scheduled_extra[:1])
+        for rows, reports in ((pr, pr_reports), (full, full_reports), (push, push_reports)):
             self.assertEqual(len({row["artifact"] for row in rows}), len(rows))
             self.assertCountEqual([f'junit-{row["artifact"]}/{row["report"]}' for row in rows], reports)
         self.assertIn('artifact-pattern: "junit-*"', collector)
