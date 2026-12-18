@@ -7,6 +7,10 @@ delegate RK4 stages to the pinned FluidFullSpeedSimulation numerical provider.
 
 from __future__ import annotations
 
+import math
+from collections.abc import Callable, Iterable, Sequence
+from typing import Any
+
 from ssislib import load_vendored
 from ssislib.vacuum_validation import _finite
 
@@ -57,6 +61,97 @@ def integrate_simpson(fn, a, b, *, steps=200):
         weight = 4.0 if i % 2 == 1 else 2.0
         total += weight * _finite(fn(lo + i * h), f"f(x[{i}])")
     return total * h / 3.0
+
+
+def split_interval(a: float, b: float, breakpoints: Sequence[float] = ()) -> list[tuple[float, float]]:
+    """Split ``[a, b]`` at strictly interior ``breakpoints``, preserving orientation ``a -> b``."""
+    start = _finite(a, "a")
+    end = _finite(b, "b")
+    if isinstance(breakpoints, (str, bytes, bytearray)) or not isinstance(breakpoints, Sequence):
+        raise ValueError("breakpoints must be a sequence of finite numbers")
+    pts = [_finite(p, f"breakpoints[{i}]") for i, p in enumerate(breakpoints)]
+    if start == end:
+        return [(start, end)]
+    lo, hi = (start, end) if start < end else (end, start)
+    interior = sorted({p for p in pts if lo < p < hi}, reverse=(start > end))
+    bounds = [start, *interior, end]
+    return list(zip(bounds, bounds[1:]))
+
+
+def map_reduce_domain(
+    tasks: Sequence[Any],
+    worker_fn: Callable[[Any], Any],
+    *,
+    reducer: Callable[[list[Any]], Any] = math.fsum,
+    map_fn: Callable[[Callable[[Any], Any], Iterable[Any]], Iterable[Any]] | None = None,
+) -> dict[str, Any]:
+    """Evaluate independent sub-domain ``tasks`` via ``map_fn`` (e.g. NagoyAction parallel_map) and reduce."""
+    if isinstance(tasks, (str, bytes, bytearray)) or not isinstance(tasks, Sequence) or not tasks:
+        raise ValueError("tasks must be a non-empty sequence")
+    if not callable(worker_fn) or not callable(reducer):
+        raise ValueError("worker_fn and reducer must be callable")
+    mapper = map if map_fn is None else map_fn
+    if not callable(mapper):
+        raise ValueError("map_fn must be callable")
+    task_list = list(tasks)
+    partial_results = list(mapper(worker_fn, task_list))
+    if len(partial_results) != len(task_list):
+        raise ValueError("map_fn returned a mismatched number of results")
+    return {
+        "tasks": task_list,
+        "partial_results": partial_results,
+        "total": reducer(partial_results),
+    }
+
+
+def integrate_piecewise(
+    fn_or_branches: Callable[[float], float] | Sequence[Callable[[float], float] | float],
+    a: float,
+    b: float,
+    *,
+    breakpoints: Sequence[float] = (),
+    method: str = "simpson",
+    steps_per_interval: int = 200,
+    map_fn: Callable[[Callable[[Any], Any], Iterable[Any]], Iterable[Any]] | None = None,
+) -> dict[str, Any]:
+    """Decompose ``[a, b]`` at ``breakpoints``, integrate each sub-interval independently, and sum."""
+    if method not in ("simpson", "trapezoid"):
+        raise ValueError("method must be 'simpson' or 'trapezoid'")
+    if type(steps_per_interval) is not int or steps_per_interval < (2 if method == "simpson" else 1):
+        raise ValueError("invalid steps_per_interval for chosen method")
+    if method == "simpson" and steps_per_interval % 2 != 0:
+        raise ValueError("steps_per_interval must be even for simpson")
+
+    intervals = split_interval(a, b, breakpoints)
+    if callable(fn_or_branches):
+        branches: list[Callable[[float], float] | float] = [fn_or_branches] * len(intervals)
+    elif isinstance(fn_or_branches, Sequence) and not isinstance(fn_or_branches, (str, bytes, bytearray)):
+        if len(fn_or_branches) != len(intervals):
+            raise ValueError(f"expected {len(intervals)} branch specs, got {len(fn_or_branches)}")
+        branches = list(fn_or_branches)
+    else:
+        raise ValueError("fn_or_branches must be a callable or a sequence of callables/constants")
+
+    for idx, br in enumerate(branches):
+        if not callable(br):
+            _finite(br, f"branches[{idx}]")
+
+    integrator = integrate_simpson if method == "simpson" else integrate_trapezoid
+
+    def _eval_pair(pair: tuple[tuple[float, float], Callable[[float], float] | float]) -> float:
+        (sub_a, sub_b), branch = pair
+        if sub_a == sub_b:
+            return 0.0
+        if not callable(branch):
+            return float(branch) * (sub_b - sub_a)
+        return integrator(branch, sub_a, sub_b, steps=steps_per_interval)
+
+    reduced = map_reduce_domain(list(zip(intervals, branches)), _eval_pair, reducer=math.fsum, map_fn=map_fn)
+    return {
+        "intervals": intervals,
+        "partial_results": reduced["partial_results"],
+        "total": reduced["total"],
+    }
 
 
 def cumulative_integral(xs, ys):
