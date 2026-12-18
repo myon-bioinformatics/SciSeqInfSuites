@@ -27,6 +27,20 @@ class EinsteinGrReferenceTests(unittest.TestCase):
         self.assertAlmostEqual(proper_time(10.0, 0.6), 8.0, places=15)
         self.assertAlmostEqual(proper_time(0.0, 0.99), 0.0, places=15)
 
+    def test_calculus_matches_closed_forms(self):
+        # Physics closed forms may freely use SSIS calculus (not entrance-exam limited).
+        from ssislib import calculus
+
+        beta = 0.6
+        factor = lorentz_time_factor(beta)
+        integrated = calculus.integrate_simpson(
+            lambda _t: lorentz_time_factor(beta), 0.0, 10.0, steps=64
+        )
+        self.assertAlmostEqual(integrated, proper_time(10.0, beta), places=12)
+        numeric = calculus.derivative(lorentz_time_factor, beta, h=1e-7)
+        analytic = -beta / factor
+        self.assertAlmostEqual(numeric, analytic, places=6)
+
     def test_schwarzschild_sun_scale_and_shadow_ratio(self):
         # Solar mass ≈ 1.98847e30 kg → r_s ≈ 2.95 km.
         m_sun = 1.98847e30
