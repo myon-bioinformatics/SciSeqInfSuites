@@ -90,6 +90,35 @@ class CalculusTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, r"k2 state"):
             calc.solve_ode_rk4(lambda t, y: [1e308], 0.0, [1e308], 2.0, steps=1)
 
+    def test_piecewise_jump_boundary_contract(self):
+        for method, weight in (("simpson", 3), ("trapezoid", 2)):
+            for steps in (2, 200):
+                for a, b, sign, branches in (
+                    (-1.0, 1.0, 1, [0.0, 1.0]),
+                    (1.0, -1.0, -1, [1.0, 0.0]),
+                ):
+                    with self.subTest(method=method, steps=steps, a=a):
+                        kwargs = dict(breakpoints=[0.0], method=method,
+                                      steps_per_interval=steps)
+                        raw = calc.integrate_piecewise(
+                            lambda x: float(x >= 0), a, b, **kwargs)
+                        self.assertAlmostEqual(
+                            raw["total"], sign * (1 + 1 / (weight * steps)))
+                        exact = calc.integrate_piecewise(branches, a, b, **kwargs)
+                        self.assertEqual(exact["total"], float(sign))
+                        calls = [0, 0]
+
+                        def branch(i):
+                            def evaluate(x):
+                                calls[i] += 1
+                                return branches[i] + x
+                            return evaluate
+
+                        smooth = calc.integrate_piecewise(
+                            [branch(0), branch(1)], a, b, **kwargs)
+                        self.assertAlmostEqual(smooth["total"], float(sign))
+                        self.assertEqual(calls, [steps + 1, steps + 1])
+
     def test_split_interval_and_piecewise_integration(self):
         # Forward, reversed, duplicate/out-of-range breakpoints, and zero-length interval.
         self.assertEqual(calc.split_interval(-1.0, 1.0, [2.0, 0.0, -0.5, 0.0, -5.0]), [(-1.0, -0.5), (-0.5, 0.0), (0.0, 1.0)])
