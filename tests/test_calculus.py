@@ -90,6 +90,72 @@ class CalculusTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, r"k2 state"):
             calc.solve_ode_rk4(lambda t, y: [1e308], 0.0, [1e308], 2.0, steps=1)
 
+    def test_split_interval_and_piecewise_integration(self):
+        # Forward, reversed, duplicate/out-of-range breakpoints, and zero-length interval.
+        self.assertEqual(calc.split_interval(-1.0, 1.0, [2.0, 0.0, -0.5, 0.0, -5.0]), [(-1.0, -0.5), (-0.5, 0.0), (0.0, 1.0)])
+        self.assertEqual(calc.split_interval(1.0, -1.0, [0.0, -0.5]), [(1.0, 0.0), (0.0, -0.5), (-0.5, -1.0)])
+        self.assertEqual(calc.split_interval(3.0, 3.0, [1.0, 3.0]), [(3.0, 3.0)])
+
+        # MIT Integration Bee 2026-nested |x| decomposition: [-1, 0] -> 0.0, [0, 1] -> 2026*x -> 1013.0.
+        res = calc.integrate_piecewise(
+            [0.0, lambda x: 2026.0 * x],
+            -1.0,
+            1.0,
+            breakpoints=[0.0],
+            steps_per_interval=4,
+        )
+        self.assertEqual(res["intervals"], [(-1.0, 0.0), (0.0, 1.0)])
+        self.assertEqual(res["partial_results"][0], 0.0)
+        self.assertAlmostEqual(res["partial_results"][1], 1013.0, places=12)
+        self.assertAlmostEqual(res["total"], 1013.0, places=12)
+
+        # Single non-smooth function split at kink x=0 gives exact Simpson result even with 2 steps.
+        abs_res = calc.integrate_piecewise(abs, -1.0, 1.0, breakpoints=[0.0], steps_per_interval=2)
+        self.assertAlmostEqual(abs_res["total"], 1.0, places=14)
+
+        # Custom map_fn & map_reduce_domain.
+        seen = []
+
+        def tracking_map(fn, items):
+            items_list = list(items)
+            seen.append(len(items_list))
+            return [fn(item) for item in items_list]
+
+        mr = calc.map_reduce_domain([(0.0, 1.0), (1.0, 3.0)], lambda iv: iv[1] - iv[0], map_fn=tracking_map)
+        self.assertEqual(seen, [2])
+        self.assertEqual(mr["partial_results"], [1.0, 2.0])
+        self.assertEqual(mr["total"], 3.0)
+
+        # Optional NagoyAction parallel_map integration on Python 3.15+ when sibling checkout exists.
+        import sys
+        from pathlib import Path
+        nagoya_root = Path(__file__).resolve().parents[3] / "NagoyAction"
+        if sys.version_info >= (3, 15) and (nagoya_root / "nagoyalib" / "parallel.py").is_file():
+            sys.path.insert(0, str(nagoya_root))
+            from functools import partial
+            from nagoyalib.parallel import parallel_map  # type: ignore
+
+            par = calc.integrate_piecewise(
+                [0.0, lambda x: 2026.0 * x],
+                -1.0,
+                1.0,
+                breakpoints=[0.0],
+                steps_per_interval=4,
+                map_fn=partial(parallel_map, mode="thread", workers=2),
+            )
+            self.assertAlmostEqual(par["total"], 1013.0, places=12)
+
+        # Negative cases.
+        for bad in ("0.0", b"0", 1):
+            with self.assertRaises(ValueError):
+                calc.split_interval(0.0, 1.0, bad)
+        with self.assertRaises(ValueError):
+            calc.integrate_piecewise([lambda x: x], 0.0, 1.0, breakpoints=[0.5])
+        with self.assertRaises(ValueError):
+            calc.integrate_piecewise(abs, 0.0, 1.0, method="simpson", steps_per_interval=3)
+        with self.assertRaises(ValueError):
+            calc.map_reduce_domain([], lambda x: x)
+
 
 if __name__ == "__main__":
     unittest.main()

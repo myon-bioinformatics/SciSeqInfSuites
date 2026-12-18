@@ -263,6 +263,12 @@ including exact RC eigenmode trajectories built from those poles. Conservation
 and numerical convergence are separate checks: a preserved mass or energy
 balance alone does not establish agreement with an analytic trajectory.
 
+`ssislib.calculus` also provides `split_interval`, `map_reduce_domain`, and
+`integrate_piecewise` to decompose integration or evaluation domains at branch
+points, simplify each sub-domain independently, and optionally delegate
+parallel execution via `map_fn` (such as `NagoyAction`'s `nagoyalib.parallel.parallel_map`
+on Python 3.15+).
+
 ## Protein sequence tools (in development)
 Standard library only. CI uses Python 3.12 and 3.15. Values are sequence-derived hints, not structure.
 
