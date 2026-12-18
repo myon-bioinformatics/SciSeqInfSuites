@@ -6,6 +6,7 @@ import math
 import unittest
 
 from ssislib.music_network import (
+    expression_from_sensor,
     midi_note_name,
     probe_link,
     probe_tone_link,
@@ -101,6 +102,30 @@ class MusicNetworkTests(unittest.TestCase):
                 [{"button": 0, "midi": 60}, {"button": 0, "midi": 61}],
                 [{"ref": 0, "start_us": 0, "duration_us": 1000}],
             )
+
+    def test_expression_from_sensor_maps_dwell_hits_and_proximity(self) -> None:
+        quiet = expression_from_sensor(dwell_s=0.0, hit_count=0, proximity=0.0, approach=0.0)
+        self.assertTrue(0.0 < quiet["velocity"] < 0.5)
+        self.assertFalse(quiet["gate"])
+        self.assertEqual(quiet["aftertouch"], 0)
+
+        hot = expression_from_sensor(dwell_s=2.0, hit_count=8, proximity=1.0, approach=0.5)
+        self.assertGreater(hot["velocity"], 0.9)
+        self.assertTrue(hot["gate"])
+        self.assertEqual(hot["aftertouch"], 127)
+        self.assertEqual(hot["cc"]["11"], 127)
+
+        mid = expression_from_sensor(dwell_s=0.5, hit_count=0, proximity=0.5, approach=0.1)
+        self.assertAlmostEqual(mid["velocity"], 0.5, delta=0.05)
+        self.assertEqual(mid["aftertouch"], 64)
+
+    def test_expression_from_sensor_rejects_bad_inputs(self) -> None:
+        with self.assertRaises(ValueError):
+            expression_from_sensor(dwell_s=-1)
+        with self.assertRaises(ValueError):
+            expression_from_sensor(proximity=1.5)
+        with self.assertRaises(ValueError):
+            expression_from_sensor(hit_count=-1)
 
 
 if __name__ == "__main__":
