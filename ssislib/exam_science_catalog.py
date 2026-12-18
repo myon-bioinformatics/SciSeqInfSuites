@@ -113,16 +113,18 @@ def planetary_escape_orbit(*, central_mass_kg: float = 5.972e24, radius_m: float
 
 def wheatstone_bridge_balance(*, r1_ohm: float = 100.0, r2_ohm: float = 200.0, r3_ohm: float = 150.0, r4_ohm: float = 300.0, v_supply_v: float = 10.0) -> dict[str, float]:
     """Open-circuit bridge potential difference V_BD and balance condition."""
-    r1 = _finite(r1_ohm, "r1_ohm", positive=True)
-    r2 = _finite(r2_ohm, "r2_ohm", positive=True)
-    r3 = _finite(r3_ohm, "r3_ohm", positive=True)
-    r4 = _finite(r4_ohm, "r4_ohm", positive=True)
-    v = _finite(v_supply_v, "v_supply_v")
-    v_b = v * r2 / (r1 + r2)
-    v_d = v * r4 / (r3 + r4)
+    from ssislib.wheatstone_bridge_reference import wheatstone_bridge_state
+
+    state = wheatstone_bridge_state(
+        r1_ohm=r1_ohm,
+        r2_ohm=r2_ohm,
+        r3_ohm=r3_ohm,
+        r4_ohm=r4_ohm,
+        v_supply_v=v_supply_v,
+    )
     return {
-        "v_bridge_v": v_b - v_d,
-        "is_balanced": 1.0 if abs(r1 * r4 - r2 * r3) < 1e-12 * max(r1 * r4, 1.0) else 0.0,
+        "v_bridge_v": state["v_bridge_v"],
+        "is_balanced": state["is_balanced"],
     }
 
 
