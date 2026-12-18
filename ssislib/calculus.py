@@ -114,7 +114,14 @@ def integrate_piecewise(
     steps_per_interval: int = 200,
     map_fn: Callable[[Callable[[Any], Any], Iterable[Any]], Iterable[Any]] | None = None,
 ) -> dict[str, Any]:
-    """Decompose ``[a, b]`` at ``breakpoints``, integrate each sub-interval independently, and sum."""
+    """Decompose ``[a, b]`` at ``breakpoints`` and sum independent integrals.
+
+    For jumps, supply one callable or constant per interval in traversal order.
+    Each callable must extend its own branch to both endpoints (one-sided
+    limits at internal boundaries). A single callable is evaluated unchanged,
+    including at shared endpoints; splitting alone does not resolve jumps.
+    Constants are integrated exactly without sampling the callable grid.
+    """
     if method not in ("simpson", "trapezoid"):
         raise ValueError("method must be 'simpson' or 'trapezoid'")
     if type(steps_per_interval) is not int or steps_per_interval < (2 if method == "simpson" else 1):
