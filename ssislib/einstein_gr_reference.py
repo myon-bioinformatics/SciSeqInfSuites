@@ -79,3 +79,18 @@ def schwarzschild_shadow_radius_m(
 def shadow_over_horizon_ratio() -> float:
     """Return the constant ratio r_sh / r_s = √27 / 2."""
     return math.sqrt(27.0) / 2.0
+
+
+def prediction_catalog() -> list[dict[str, str]]:
+    """Named Einstein predictions with observation status labels only.
+
+    Numeric GR solvers, waveform templates and ray tracers are not provided.
+    """
+    return [
+        {"id": "gravitational_lensing", "status": "confirmed"},
+        {"id": "gravitational_waves", "status": "confirmed"},
+        {"id": "time_dilation", "status": "confirmed"},
+        {"id": "black_hole_shadow", "status": "confirmed"},
+        {"id": WHITE_HOLE_FLAG + "s", "status": "unconfirmed"},
+        {"id": WORMHOLE_FLAG + "s", "status": "unconfirmed"},
+    ]

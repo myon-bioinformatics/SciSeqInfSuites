@@ -9,6 +9,7 @@ from ssislib.einstein_gr_reference import (
     WHITE_HOLE_FLAG,
     WORMHOLE_FLAG,
     lorentz_time_factor,
+    prediction_catalog,
     proper_time,
     schwarzschild_radius_m,
     schwarzschild_shadow_radius_m,
@@ -52,6 +53,14 @@ class EinsteinGrReferenceTests(unittest.TestCase):
     def test_topology_flags_are_names_only(self):
         self.assertEqual(WHITE_HOLE_FLAG, "white_hole")
         self.assertEqual(WORMHOLE_FLAG, "wormhole")
+
+    def test_prediction_catalog_four_confirmed(self):
+        rows = prediction_catalog()
+        self.assertEqual(len(rows), 6)
+        confirmed = [row["id"] for row in rows if row["status"] == "confirmed"]
+        unconfirmed = [row["id"] for row in rows if row["status"] == "unconfirmed"]
+        self.assertEqual(len(confirmed), 4)
+        self.assertEqual(set(unconfirmed), {"white_holes", "wormholes"})
 
     def test_invalid_domains(self):
         with self.assertRaises(ValueError):
