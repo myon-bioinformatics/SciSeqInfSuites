@@ -4,6 +4,9 @@ import math
 import unittest
 
 from ssislib.bernoulli_potential_flow_reference import (
+    bernoulli_gripper_lift,
+    bernoulli_gripper_pressure_drop,
+    bernoulli_gripper_radius_samples,
     bernoulli_head,
     cylinder_force_coefficients,
     cylinder_surface_cp,
@@ -12,6 +15,7 @@ from ssislib.bernoulli_potential_flow_reference import (
     kutta_joukowski_lift,
     pressure_coefficient,
     pressure_from_bernoulli,
+    radial_gap_speed,
     streamline_head_residual,
 )
 
@@ -74,6 +78,38 @@ class BernoulliPotentialFlowReferenceTests(unittest.TestCase):
             self.assertAlmostEqual(row["x_m"] ** 2 + row["y_m"] ** 2, 4.0, places=12)
             self.assertAlmostEqual(row["cp"], pressure_coefficient(row["speed_mps"], 1.0), places=12)
 
+    def test_bernoulli_gripper_radial_film(self):
+        q = 0.02
+        r0 = 0.01
+        r1 = 0.05
+        h = 0.001
+        rho = 1.225
+        v = radial_gap_speed(q, r0, h)
+        self.assertAlmostEqual(v, q / (2.0 * math.pi * r0 * h), places=12)
+        drop = bernoulli_gripper_pressure_drop(q, r0, h, density_kg_m3=rho)
+        self.assertAlmostEqual(drop, 0.5 * rho * v * v, places=12)
+        lift = bernoulli_gripper_lift(
+            q,
+            outer_radius_m=r1,
+            inner_radius_m=r0,
+            gap_m=h,
+            density_kg_m3=rho,
+        )
+        expected = (rho * q * q / (4.0 * math.pi * h * h)) * math.log(r1 / r0)
+        self.assertAlmostEqual(lift, expected, places=12)
+        rows = bernoulli_gripper_radius_samples(
+            q,
+            outer_radius_m=r1,
+            inner_radius_m=r0,
+            gap_m=h,
+            density_kg_m3=rho,
+            samples=5,
+        )
+        self.assertEqual(len(rows), 5)
+        self.assertAlmostEqual(rows[0]["radius_m"], r0, places=12)
+        self.assertAlmostEqual(rows[-1]["radius_m"], r1, places=12)
+        self.assertGreater(rows[0]["pressure_drop_pa"], rows[-1]["pressure_drop_pa"])
+
     def test_invalid_domains(self):
         with self.assertRaises(ValueError):
             bernoulli_head(0.0, -1.0)
@@ -85,6 +121,12 @@ class BernoulliPotentialFlowReferenceTests(unittest.TestCase):
             cylinder_force_coefficients(samples=4)
         with self.assertRaises(ValueError):
             streamline_head_residual([])
+        with self.assertRaises(ValueError):
+            bernoulli_gripper_lift(
+                0.01, outer_radius_m=0.01, inner_radius_m=0.02, gap_m=0.001
+            )
+        with self.assertRaises(ValueError):
+            radial_gap_speed(0.01, 0.0, 0.001)
 
 
 if __name__ == "__main__":
