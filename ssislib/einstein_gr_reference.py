@@ -4,6 +4,9 @@ Closed-form identities for Lorentz time dilation and the Schwarzschild horizon /
 photon-sphere shadow radii. These functions do not run, fit or validate a
 particular simulation engine. White-hole and wormhole metrics are named only as
 out-of-scope topology flags for Aoi; no numeric spacetime solvers live here.
+
+Callers that need derivatives or path integrals of these closed forms should use
+``ssislib.calculus`` rather than reimplementing elementary calculus locally.
 """
 
 from __future__ import annotations
