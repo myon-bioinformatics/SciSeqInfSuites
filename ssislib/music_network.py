@@ -204,3 +204,66 @@ def probe_tone_link(
         max_rmse=max_rmse,
         min_cosine=min_cosine,
     )
+
+
+def _sigmoid(z: float) -> float:
+    if z >= 0:
+        return 1.0 / (1.0 + math.exp(-z))
+    ez = math.exp(z)
+    return ez / (1.0 + ez)
+
+
+def _softshrink(x: float, lam: float) -> float:
+    if x > lam:
+        return x - lam
+    if x < -lam:
+        return x + lam
+    return 0.0
+
+
+def expression_from_sensor(
+    *,
+    dwell_s: float = 0.0,
+    hit_count: int = 0,
+    proximity: float = 0.0,
+    approach: float = 0.0,
+    shrink_lambda: float = 0.05,
+) -> dict[str, Any]:
+    """Map sensory-face-style pointer metrics to MIDI expression fields.
+
+    Aligns with Aoi music-network Transfer propositions (σ→velocity, SoftShrink
+    gate, unipolar pressure) without importing Aoi. Does not schedule notes.
+
+    - dwell_s / hit_count → velocity in (0, 1] via σ
+    - proximity in [0, 1] → aftertouch 0..127 and CC11 expression
+    - approach (signed; positive nearer) → SoftShrink gate
+    """
+    for name, value in (("dwell_s", dwell_s), ("proximity", proximity), ("approach", approach),
+                        ("shrink_lambda", shrink_lambda)):
+        if type(value) not in (int, float) or not math.isfinite(float(value)):
+            raise ValueError(f"{name} must be finite")
+    if type(hit_count) is not int or hit_count < 0 or hit_count > 10_000:
+        raise ValueError("hit_count must be an int from 0 to 10000")
+    if float(dwell_s) < 0:
+        raise ValueError("dwell_s must be nonnegative")
+    if not 0.0 <= float(proximity) <= 1.0:
+        raise ValueError("proximity must be in [0, 1]")
+    if float(shrink_lambda) < 0:
+        raise ValueError("shrink_lambda must be nonnegative")
+
+    # σ mid at dwell≈0.5s or a few hits; matches Aoi M8 mid-point spirit.
+    z = float(dwell_s) * 2.0 + float(hit_count) * 0.35 - 1.0
+    velocity = max(1e-6, min(1.0, _sigmoid(z)))
+    pressure = float(proximity) if float(proximity) > 0 else 0.0  # M13 unipolar
+    aftertouch = int(round(pressure * 127))
+    expression_cc = aftertouch  # CC11
+    gate = _softshrink(float(approach), float(shrink_lambda)) != 0.0
+    return {
+        "schema": "ssis-music-expression/1",
+        "velocity": velocity,
+        "gate": gate,
+        "aftertouch": aftertouch,
+        "cc": {"11": expression_cc},
+        "transfer": {"dwell_s": float(dwell_s), "hit_count": hit_count,
+                     "proximity": float(proximity), "approach": float(approach)},
+    }
