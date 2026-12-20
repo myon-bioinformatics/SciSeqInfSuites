@@ -1,8 +1,7 @@
 """Closed-form 1-layer greenhouse planetary radiative equilibrium reference."""
 
+from ssislib.blackbody_reference import STEFAN_BOLTZMANN
 from ssislib.vacuum_validation import _finite
-
-STEFAN_BOLTZMANN = 5.670374419e-8
 
 
 def planetary_equilibrium_temperature(

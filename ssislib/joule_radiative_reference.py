@@ -2,9 +2,8 @@
 
 import math
 
+from ssislib.blackbody_reference import STEFAN_BOLTZMANN
 from ssislib.vacuum_validation import _finite
-
-STEFAN_BOLTZMANN = 5.670374419e-8
 
 
 def joule_radiative_steady(

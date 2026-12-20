@@ -104,11 +104,12 @@ def elastic_head_on_collision(*, m1_kg: float = 2.0, m2_kg: float = 3.0, v1_mps:
 
 def planetary_escape_orbit(*, central_mass_kg: float = 5.972e24, radius_m: float = 6.371e6) -> dict[str, float]:
     """First and second cosmic speeds for a spherical planet."""
-    m = _finite(central_mass_kg, "central_mass_kg", positive=True)
-    r = _finite(radius_m, "radius_m", positive=True)
-    v1 = math.sqrt(G_GRAV * m / r)
-    v2 = math.sqrt(2.0) * v1
-    return {"first_cosmic_mps": v1, "second_cosmic_mps": v2}
+    from ssislib.orbital_speed_reference import circular_orbit_speed, escape_speed
+
+    return {
+        "first_cosmic_mps": circular_orbit_speed(central_mass_kg, radius_m),
+        "second_cosmic_mps": escape_speed(central_mass_kg, radius_m),
+    }
 
 
 def wheatstone_bridge_balance(*, r1_ohm: float = 100.0, r2_ohm: float = 200.0, r3_ohm: float = 150.0, r4_ohm: float = 300.0, v_supply_v: float = 10.0) -> dict[str, float]:
@@ -143,45 +144,24 @@ def lorentz_velocity_selector(*, e_field_v_per_m: float = 1.0e4, b_field_t: floa
 
 def thin_lens_optics(*, object_dist_m: float = 0.3, focal_length_m: float = 0.1) -> dict[str, float]:
     """Thin-lens image distance b and magnification m = -b/a."""
-    a = _finite(object_dist_m, "object_dist_m", positive=True)
-    f = _finite(focal_length_m, "focal_length_m")
-    if f == 0.0:
-        raise ValueError("focal_length_m must be non-zero")
-    inv_b = 1.0 / f - 1.0 / a
-    if abs(inv_b) < 1e-15:
-        raise ValueError("object at focal point produces image at infinity")
-    b = 1.0 / inv_b
-    return {"image_dist_m": b, "magnification": -b / a, "is_real_image": 1.0 if b > 0.0 else 0.0}
+    from ssislib.thin_lens_reference import thin_lens_image
+
+    return thin_lens_image(object_dist_m, focal_length_m)
 
 
 def compton_scattering(*, wavelength_m: float = 1.0e-10, angle_deg: float = 90.0) -> dict[str, float]:
     """Compton wavelength shift and scattered photon energy."""
-    lam = _finite(wavelength_m, "wavelength_m", positive=True)
-    ang = _finite(angle_deg, "angle_deg", nonnegative=True)
-    if ang > 180.0:
-        raise ValueError("angle_deg must be <= 180")
-    compton_len = H_PLANCK / (M_ELECTRON * C_LIGHT)
-    delta_lam = compton_len * (1.0 - math.cos(math.radians(ang)))
-    lam_after = lam + delta_lam
-    e_in = (H_PLANCK * C_LIGHT) / lam
-    e_out = (H_PLANCK * C_LIGHT) / lam_after
-    return {
-        "delta_wavelength_m": delta_lam,
-        "scattered_wavelength_m": lam_after,
-        "recoil_electron_energy_j": e_in - e_out,
-    }
+    from ssislib.compton_scattering_reference import compton_scattering_state
+
+    return compton_scattering_state(wavelength_m, angle_deg)
 
 
 def bohr_hydrogen_transition(*, n_initial: int = 3, n_final: int = 2) -> dict[str, float]:
     """Bohr hydrogen transition energy (eV) and emitted/absorbed wavelength."""
-    ni = _positive_int(n_initial, "n_initial")
-    nf = _positive_int(n_final, "n_final")
-    if ni == nf:
-        raise ValueError("n_initial and n_final must differ")
-    delta_e_ev = RYDBERG_EV * abs(1.0 / (nf * nf) - 1.0 / (ni * ni))
-    delta_e_j = delta_e_ev * E_CHARGE
-    wavelength_m = (H_PLANCK * C_LIGHT) / delta_e_j
-    return {"photon_energy_ev": delta_e_ev, "wavelength_m": wavelength_m}
+    from ssislib.bohr_hydrogen_reference import bohr_transition
+
+    state = bohr_transition(n_initial, n_final)
+    return {"photon_energy_ev": state["photon_energy_ev"], "wavelength_m": state["wavelength_m"]}
 
 
 def arrhenius_kinetics(*, k1: float = 1.0e-3, t1_k: float = 300.0, k2: float = 4.0e-3, t2_k: float = 320.0) -> dict[str, float]:
@@ -825,20 +805,16 @@ def planck_blackbody_radiation(
     wavelength_m: float = 5.0e-7,
 ) -> dict[str, float]:
     """Wien's peak wavelength, Stefan-Boltzmann exitance, and Planck spectral radiance."""
-    temp = _finite(temperature_k, "temperature_k", positive=True)
-    lam = _finite(wavelength_m, "wavelength_m", positive=True)
-    k_b = 1.380649e-23
-    sigma = 5.670374419e-8
-    wien_b = 2.897771955e-3
-    exponent = (H_PLANCK * C_LIGHT) / (lam * k_b * temp)
-    if exponent > 700.0:
-        b_lam = 0.0
-    else:
-        b_lam = (2.0 * H_PLANCK * C_LIGHT * C_LIGHT) / ((lam**5) * math.expm1(exponent))
+    from ssislib.blackbody_reference import (
+        planck_spectral_radiance,
+        stefan_boltzmann_exitance,
+        wien_peak_wavelength,
+    )
+
     return {
-        "wien_peak_wavelength_m": wien_b / temp,
-        "total_exitance_w_m2": sigma * (temp**4),
-        "spectral_radiance_w_m3_sr": b_lam,
+        "wien_peak_wavelength_m": wien_peak_wavelength(temperature_k),
+        "total_exitance_w_m2": stefan_boltzmann_exitance(temperature_k),
+        "spectral_radiance_w_m3_sr": planck_spectral_radiance(temperature_k, wavelength_m),
     }
 
 
@@ -1326,8 +1302,9 @@ def stefan_boltzmann_cooling(
         raise ValueError("emissivity must be <= 1.0")
     if t0 <= t_target or t_target <= t_env:
         raise ValueError("must satisfy temp_initial_k > temp_target_k > temp_env_k")
-    sigma = 5.670374419e-8
-    k_rad = eps * sigma * area
+    from ssislib.blackbody_reference import STEFAN_BOLTZMANN
+
+    k_rad = eps * STEFAN_BOLTZMANN * area
     if t_env == 0.0:
         cooling_time = (c_th / (3.0 * k_rad)) * ((t_target ** -3) - (t0 ** -3))
     else:
