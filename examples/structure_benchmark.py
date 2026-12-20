@@ -24,6 +24,17 @@ def _json_bytes(value):
 
 def measure_structure_selection(text, *, format='cif', model=None, cutoff=4.0,
                                 top=300, distance_bin=0.1, samples=6):
+    """Measure standalone selection with one fresh pre-measurement observation."""
+    from tools.benchmark_evaluation import environment
+
+    conditions = environment()
+    result = _measure_structure_selection(text, format=format, model=model, cutoff=cutoff,
+                                          top=top, distance_bin=distance_bin, samples=samples)
+    return dict(result, environment=conditions)
+
+
+def _measure_structure_selection(text, *, format='cif', model=None, cutoff=4.0,
+                                 top=300, distance_bin=0.1, samples=6):
     """Compare stateless graph queries with retaining one parsed structure.
 
     Timings exclude allocation tracing, transport and rendering. Memory is
@@ -37,7 +48,7 @@ def measure_structure_selection(text, *, format='cif', model=None, cutoff=4.0,
     from ssislib.result_summary import integer
     from ssislib.structure_tools import geometry, parse_structure
     from ssislib import load_vendored
-    from tools.benchmark_evaluation import environment, summarize_comparison
+    from tools.benchmark_evaluation import summarize_comparison
 
     probe = load_vendored("ssis_xprobe", "vendor/xprobe.py")
 
@@ -88,7 +99,7 @@ def measure_structure_selection(text, *, format='cif', model=None, cutoff=4.0,
                 source_sha256=parsed['source_sha256'], atom_count=len(parsed['atoms']),
                 source_utf8_bytes=len(text.encode('utf-8')), source_python_bytes=sys.getsizeof(text),
                 options=options, parsed_structure_memory=parsing, selections=selections,
-                samples_per_selection=samples, environment=environment(),
+                samples_per_selection=samples,
                 timing_scope='untraced native calls; no transport, rendering or parse-cache setup',
                 memory_scope='new Python allocations only; retained bytes after gc with result alive; '
                              'input string and imports excluded; cached parsed structure measured separately; '
@@ -331,6 +342,9 @@ def benchmark(identifier, output, *, format='cif', step=.01, max_error=.01):
     parsed_cache = BinaryCache(parsed_dir, max_bytes=16*1024*1024)
     preview_cache = BinaryCache(preview_dir)
     seconds, packet_sizes = {}, {}
+    from tools.benchmark_evaluation import environment
+
+    conditions = environment()
 
     def timed(name, operation):
         start = perf_counter()
@@ -385,8 +399,7 @@ def benchmark(identifier, output, *, format='cif', step=.01, max_error=.01):
                     omitted_contacts=report_geometry['omitted_contacts'],
                     source_sha256=record['sha256'])
     del separate, shared, report_geometry
-    selection = measure_structure_selection(record['text'], format=format)
-    conditions = selection.pop('environment')
+    selection = _measure_structure_selection(record['text'], format=format)
 
     exact = timed('report_exact_warm', lambda: build_report(record, parsed_cache=parsed_cache))
     report = timed('report_with_preview_warm', lambda: build_report(

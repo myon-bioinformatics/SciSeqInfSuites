@@ -28,9 +28,11 @@ class StructureReportTest(unittest.TestCase):
         probe = load_vendored('ssis_xprobe', 'vendor/xprobe.py')
         timed_call = probe.timed_call
         timing = False
+        observed_before_timing = False
 
         def timed(call):
             nonlocal timing
+            self.assertTrue(observed_before_timing)
             timing = True
             try:
                 return timed_call(call)
@@ -38,8 +40,10 @@ class StructureReportTest(unittest.TestCase):
                 timing = False
 
         def observe():
+            nonlocal observed_before_timing
             self.assertFalse(timing)
             self.assertFalse(tracemalloc.is_tracing())
+            observed_before_timing = True
             return observed
 
         text = '\n'.join([pdb_line(1, 'CA', 'ALA', 'A', 1, 0., 0.),
@@ -602,10 +606,17 @@ class StructureBenchmarkTest(unittest.TestCase):
             kwargs.setdefault('transport', transport)
             return Client(**kwargs)
 
+        from time import perf_counter
+
         with TemporaryDirectory() as root, patch('ssislib.acquisition.Client', side_effect=client):
             out = Path(root)/'benchmark'
             with patch.object(benchmark_evaluation, 'environment', return_value=observed) as observation:
-                result = benchmark('0SYN',out,format='pdb')
+                def clock():
+                    observation.assert_called_once_with()
+                    return perf_counter()
+
+                with patch('structure_benchmark.perf_counter', side_effect=clock):
+                    result = benchmark('0SYN',out,format='pdb')
             observation.assert_called_once_with()
             self.assertIs(result['environment'], observed)
             self.assertNotIn('environment', result['selection'])
