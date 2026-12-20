@@ -454,7 +454,7 @@ def structure_analysis(structure, *, format=None, max_atoms=None, model=None, in
     if records is not None:
         report['connections'] = _connection_report(records, format=parsed['format'],
                                                    source_sha256=parsed['source_sha256'],
-                                                   atoms=parsed['atoms'])
+                                                   atoms=_select_structure(parsed, model=model)['atoms'])
     return report
 
 
