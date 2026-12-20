@@ -4,6 +4,8 @@ import math
 import unittest
 
 from ssislib.magnetostatic_source_reference import (
+    circular_loop_axis_field,
+    circular_loop_center_field,
     infinite_straight_wire_field,
     long_solenoid_interior_field,
 )
@@ -44,6 +46,16 @@ class MagnetostaticSourceReferenceTests(unittest.TestCase):
             places=18,
         )
 
+    def test_circular_loop_center_and_axis(self):
+        current, radius = 2.0, 0.1
+        center = circular_loop_center_field(current, radius)
+        self.assertAlmostEqual(center, MU_0 * current / (2.0 * radius), places=18)
+        self.assertAlmostEqual(circular_loop_axis_field(current, radius, 0.0), center, places=18)
+        axis = circular_loop_axis_field(current, radius, radius)
+        expected = MU_0 * current * radius * radius / (2.0 * (2.0 * radius * radius) ** 1.5)
+        self.assertAlmostEqual(axis, expected, places=18)
+        self.assertLess(abs(axis), abs(center))
+
     def test_invalid_inputs_rejected(self):
         with self.assertRaises(ValueError):
             infinite_straight_wire_field(1.0, 0.0)
@@ -57,6 +69,10 @@ class MagnetostaticSourceReferenceTests(unittest.TestCase):
             long_solenoid_interior_field(0.0, 1.0)
         with self.assertRaises(ValueError):
             long_solenoid_interior_field(100.0, float("inf"))
+        with self.assertRaises(ValueError):
+            circular_loop_center_field(1.0, 0.0)
+        with self.assertRaises(ValueError):
+            circular_loop_axis_field(1.0, 0.1, float("nan"))
 
 
 if __name__ == "__main__":

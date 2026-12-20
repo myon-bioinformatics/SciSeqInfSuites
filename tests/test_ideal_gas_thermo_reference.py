@@ -8,10 +8,14 @@ from ssislib.ideal_gas_thermo_reference import (
     adiabatic_pressure,
     adiabatic_temperature,
     first_law_internal_energy_change,
+    ideal_gas_internal_energy,
+    ideal_gas_molar_cp,
+    ideal_gas_molar_cv,
     ideal_gas_moles,
     ideal_gas_pressure,
     ideal_gas_temperature,
     ideal_gas_volume,
+    mayer_cp_minus_cv,
     reversible_adiabatic_ideal_gas,
     reversible_isothermal_ideal_gas,
 )
@@ -79,6 +83,15 @@ class IdealGasThermoReferenceTests(unittest.TestCase):
         self.assertLess(state["delta_u_j"], 0.0)
         self.assertGreater(state["work_by_system_j"], 0.0)
 
+    def test_mayer_and_equipartition(self):
+        gamma = 1.4
+        cv = ideal_gas_molar_cv(gamma)
+        cp = ideal_gas_molar_cp(gamma)
+        self.assertAlmostEqual(cv, R_GAS / (gamma - 1.0), places=12)
+        self.assertAlmostEqual(cp, gamma * cv, places=12)
+        self.assertAlmostEqual(mayer_cp_minus_cv(gamma), R_GAS, places=12)
+        self.assertAlmostEqual(ideal_gas_internal_energy(1.0, 300.0, 3.0), 1.5 * R_GAS * 300.0, places=9)
+
     def test_invalid_inputs_rejected(self):
         with self.assertRaises(ValueError):
             ideal_gas_pressure(1.0, 300.0, 0.0)
@@ -96,6 +109,10 @@ class IdealGasThermoReferenceTests(unittest.TestCase):
             adiabatic_pressure(1.0e5, 0.02, 0.04, 0.9)
         with self.assertRaises(ValueError):
             reversible_adiabatic_ideal_gas(1.0, 300.0, 0.02, 0.04, 1.0)
+        with self.assertRaises(ValueError):
+            ideal_gas_molar_cv(1.0)
+        with self.assertRaises(ValueError):
+            ideal_gas_internal_energy(1.0, 300.0, 0.0)
 
 
 if __name__ == "__main__":

@@ -16,6 +16,9 @@ Sign conventions
 - Long solenoid interior: ``B = μ₀ n I`` with ``n`` turns per metre. Positive
   current gives positive B along the solenoid axis in the right-hand sense
   of the winding.
+- Circular loop axis: ``B = μ₀ I R² / (2 (R² + z²)^(3/2))``. At the centre
+  this is ``μ₀ I / (2 R)``. Positive current gives positive B along the
+  right-hand axis. The axial coordinate ``z`` may be signed.
 """
 
 from __future__ import annotations
@@ -26,6 +29,8 @@ from ssislib.maxwell_vacuum_reference import MU_0
 from ssislib.vacuum_validation import _finite
 
 __all__ = (
+    "circular_loop_axis_field",
+    "circular_loop_center_field",
     "infinite_straight_wire_field",
     "long_solenoid_interior_field",
 )
@@ -61,3 +66,29 @@ def long_solenoid_interior_field(
     mu = _finite(mu0, "mu0", positive=True)
     field = mu * density * current
     return _finite_result(field, "long_solenoid_interior_field")
+
+
+def circular_loop_axis_field(
+    current_a: float,
+    radius_m: float,
+    axial_m: float,
+    mu0: float = MU_0,
+) -> float:
+    """Return the circular-loop axis field [T]."""
+    current = _finite(current_a, "current_a")
+    radius = _finite(radius_m, "radius_m", positive=True)
+    axial = _finite(axial_m, "axial_m")
+    mu = _finite(mu0, "mu0", positive=True)
+    field = mu * current * radius * radius / (
+        2.0 * (radius * radius + axial * axial) ** 1.5
+    )
+    return _finite_result(field, "circular_loop_axis_field")
+
+
+def circular_loop_center_field(
+    current_a: float,
+    radius_m: float,
+    mu0: float = MU_0,
+) -> float:
+    """Return the loop-centre field ``B = μ₀ I / (2 R)`` [T]."""
+    return circular_loop_axis_field(current_a, radius_m, 0.0, mu0=mu0)

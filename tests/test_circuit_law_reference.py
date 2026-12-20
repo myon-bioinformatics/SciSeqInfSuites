@@ -3,6 +3,9 @@
 import unittest
 
 from ssislib.circuit_law_reference import (
+    electric_power,
+    electric_power_from_current,
+    electric_power_from_voltage,
     kcl_residual,
     kvl_residual,
     ohm_current,
@@ -46,6 +49,11 @@ class CircuitLawReferenceTests(unittest.TestCase):
         voltage = ohm_voltage(2.0, 3.0)
         self.assertAlmostEqual(kvl_residual((6.0, -voltage)), 0.0, places=15)
 
+    def test_electric_power_matches_ohm(self):
+        self.assertAlmostEqual(electric_power(2.0, 0.25), 0.5, places=15)
+        self.assertAlmostEqual(electric_power_from_current(0.25, 8.0), 0.5, places=15)
+        self.assertAlmostEqual(electric_power_from_voltage(2.0, 8.0), 0.5, places=15)
+
     def test_invalid_inputs_rejected(self):
         with self.assertRaises(ValueError):
             ohm_voltage(1.0, 0.0)
@@ -67,6 +75,10 @@ class CircuitLawReferenceTests(unittest.TestCase):
             kcl_residual([])
         with self.assertRaises(ValueError):
             kvl_residual((1.0, float("inf")))
+        with self.assertRaises(ValueError):
+            electric_power_from_current(1.0, 0.0)
+        with self.assertRaises(ValueError):
+            electric_power_from_voltage(1.0, -2.0)
 
 
 if __name__ == "__main__":
