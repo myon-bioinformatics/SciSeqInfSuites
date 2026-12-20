@@ -1,0 +1,109 @@
+"""Independent closed-form circuit-law reference (stdlib only).
+
+SI units: volt (V), ampere (A), ohm (Ω). This module exposes Ohm's law, series
+and parallel resistance of positive resistors, and junction/loop residuals.
+
+It is not a network solver, field solver, or SPICE engine. Wheatstone balance
+already lives in ``wheatstone_bridge_reference`` and the exam catalog. Aoi
+``research/kirchhoff-linear`` owns Kirchhoff linear-algebra identities on a
+tiny network, Wheatstone, the op-amp limit, and the RC ODE.
+
+Sign conventions
+----------------
+- Ohm: ``V = I R``. Signed current and voltage share the passive-sign
+  convention on a positive resistance: positive current enters the positive
+  voltage terminal.
+- KCL residual: sum of signed currents into a junction. A conserved junction
+  has residual 0. Current into the junction is positive.
+- KVL residual: sum of signed voltage rises around a directed loop. A
+  conserved loop has residual 0. A voltage rise in the loop direction is
+  positive.
+"""
+
+from __future__ import annotations
+
+import math
+
+from ssislib.vacuum_validation import _finite
+
+__all__ = (
+    "kcl_residual",
+    "kvl_residual",
+    "ohm_current",
+    "ohm_resistance",
+    "ohm_voltage",
+    "parallel_resistance",
+    "series_resistance",
+)
+
+
+def _finite_result(value: float, name: str) -> float:
+    if not math.isfinite(value):
+        raise ValueError(f"{name} must be a finite number")
+    return float(value)
+
+
+def _positive_resistances(resistances_ohm, name: str) -> tuple[float, ...]:
+    if type(resistances_ohm) not in (list, tuple) or not resistances_ohm:
+        raise ValueError(f"{name} must be a nonempty list or tuple")
+    return tuple(
+        _finite(value, f"{name}[{index}]", positive=True)
+        for index, value in enumerate(resistances_ohm)
+    )
+
+
+def _signed_terms(values, name: str) -> tuple[float, ...]:
+    if type(values) not in (list, tuple) or not values:
+        raise ValueError(f"{name} must be a nonempty list or tuple")
+    return tuple(_finite(value, f"{name}[{index}]") for index, value in enumerate(values))
+
+
+def ohm_voltage(current_a: float, resistance_ohm: float) -> float:
+    """Return Ohm voltage ``V = I R`` [V]."""
+    current = _finite(current_a, "current_a")
+    resistance = _finite(resistance_ohm, "resistance_ohm", positive=True)
+    return _finite_result(current * resistance, "ohm_voltage")
+
+
+def ohm_current(voltage_v: float, resistance_ohm: float) -> float:
+    """Return Ohm current ``I = V / R`` [A]."""
+    voltage = _finite(voltage_v, "voltage_v")
+    resistance = _finite(resistance_ohm, "resistance_ohm", positive=True)
+    return _finite_result(voltage / resistance, "ohm_current")
+
+
+def ohm_resistance(voltage_v: float, current_a: float) -> float:
+    """Return Ohm resistance ``R = V / I`` [Ω] for nonzero current."""
+    voltage = _finite(voltage_v, "voltage_v")
+    current = _finite(current_a, "current_a")
+    if current == 0.0:
+        raise ValueError("current_a must be nonzero")
+    resistance = voltage / current
+    if resistance <= 0.0:
+        raise ValueError("voltage_v / current_a must be a positive resistance")
+    return _finite_result(resistance, "ohm_resistance")
+
+
+def series_resistance(resistances_ohm) -> float:
+    """Return series resistance as the sum of positive resistances [Ω]."""
+    values = _positive_resistances(resistances_ohm, "resistances_ohm")
+    return _finite_result(math.fsum(values), "series_resistance")
+
+
+def parallel_resistance(resistances_ohm) -> float:
+    """Return parallel resistance ``1 / Σ(1/R_i)`` for positive resistances [Ω]."""
+    values = _positive_resistances(resistances_ohm, "resistances_ohm")
+    conductance = math.fsum(1.0 / value for value in values)
+    return _finite_result(1.0 / conductance, "parallel_resistance")
+
+
+def kcl_residual(currents_into_junction_a) -> float:
+    """Return the KCL residual: sum of signed currents into a junction [A]."""
+    values = _signed_terms(currents_into_junction_a, "currents_into_junction_a")
+    return _finite_result(math.fsum(values), "kcl_residual")
+
+
+def kvl_residual(voltage_rises_v) -> float:
+    """Return the KVL residual: sum of signed voltage rises around a loop [V]."""
+    values = _signed_terms(voltage_rises_v, "voltage_rises_v")
+    return _finite_result(math.fsum(values), "kvl_residual")
