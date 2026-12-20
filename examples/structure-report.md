@@ -279,10 +279,11 @@ python -S examples/structure_benchmark.py --pdb 3KMD --preview-step 0.01 --previ
 wall-clock seconds and file byte counts. Its single `environment` record comes
 from the existing `tools.benchmark_evaluation.environment()` adapter: Yourself
 supplies structured OS/Python facts and resource conditions. The observation
-occurs outside timing and allocation tracing; unknown values stay null and
-measured zero stays zero. Standalone selection measurements carry this record
-themselves; a complete benchmark promotes the same observation to the top level
-instead of observing again or repeating it in `selection`. The former separate
+occurs before the first measured operation, outside timing and allocation
+tracing; unknown values stay null and measured zero stays zero. Standalone
+selection measurements carry this record themselves; a complete benchmark
+records its own single observation before cold acquisition and reuses that
+context for selection without observing again or repeating it in `selection`. The former separate
 `python` and `platform` metadata fields are removed. This auxiliary metadata is
 outside the scientific verifier's coordinate/cache contract; its `/1` schema
 and historical evidence remain unchanged. TNR1/parsed CCZ1 cover all parsed
