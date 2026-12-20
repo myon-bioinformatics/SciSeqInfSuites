@@ -1,0 +1,102 @@
+"""Scientific acceptance of ideal-gas thermodynamic closed forms."""
+
+import math
+import unittest
+
+from ssislib.exam_science_common import R_GAS
+from ssislib.ideal_gas_thermo_reference import (
+    adiabatic_pressure,
+    adiabatic_temperature,
+    first_law_internal_energy_change,
+    ideal_gas_moles,
+    ideal_gas_pressure,
+    ideal_gas_temperature,
+    ideal_gas_volume,
+    reversible_adiabatic_ideal_gas,
+    reversible_isothermal_ideal_gas,
+)
+
+
+class IdealGasThermoReferenceTests(unittest.TestCase):
+    def test_ideal_gas_solvers_recover_each_variable(self):
+        n, temperature, volume = 2.0, 300.0, 0.05
+        pressure = ideal_gas_pressure(n, temperature, volume)
+        self.assertAlmostEqual(pressure, n * R_GAS * temperature / volume, places=12)
+        self.assertAlmostEqual(ideal_gas_volume(n, temperature, pressure), volume, places=12)
+        self.assertAlmostEqual(ideal_gas_moles(pressure, volume, temperature), n, places=12)
+        self.assertAlmostEqual(ideal_gas_temperature(pressure, volume, n), temperature, places=12)
+
+    def test_first_law_convention_q_minus_w(self):
+        self.assertAlmostEqual(first_law_internal_energy_change(10.0, 4.0), 6.0, places=15)
+        self.assertAlmostEqual(first_law_internal_energy_change(-3.0, -5.0), 2.0, places=15)
+        # Heat absorbed and work done by the system of equal size leave ΔU = 0.
+        self.assertEqual(first_law_internal_energy_change(7.0, 7.0), 0.0)
+
+    def test_isothermal_q_equals_w_and_delta_u_zero(self):
+        n, temperature, volume1, volume2 = 1.0, 300.0, 0.02, 0.04
+        state = reversible_isothermal_ideal_gas(n, temperature, volume1, volume2)
+        expected_w = n * R_GAS * temperature * math.log(volume2 / volume1)
+        self.assertEqual(state["delta_u_j"], 0.0)
+        self.assertAlmostEqual(state["work_by_system_j"], expected_w, places=12)
+        self.assertAlmostEqual(state["heat_j"], state["work_by_system_j"], places=15)
+        self.assertGreater(state["work_by_system_j"], 0.0)
+        compression = reversible_isothermal_ideal_gas(n, temperature, volume2, volume1)
+        self.assertLess(compression["work_by_system_j"], 0.0)
+        self.assertAlmostEqual(
+            first_law_internal_energy_change(state["heat_j"], state["work_by_system_j"]),
+            0.0,
+            places=15,
+        )
+
+    def test_adiabatic_invariants_and_first_law_work(self):
+        n, temperature1, volume1, volume2, gamma = 1.0, 300.0, 0.02, 0.04, 1.4
+        state = reversible_adiabatic_ideal_gas(n, temperature1, volume1, volume2, gamma)
+        self.assertEqual(state["heat_j"], 0.0)
+        temperature2 = adiabatic_temperature(temperature1, volume1, volume2, gamma)
+        self.assertAlmostEqual(state["temperature2_k"], temperature2, places=12)
+        self.assertAlmostEqual(
+            temperature1 * volume1 ** (gamma - 1.0),
+            temperature2 * volume2 ** (gamma - 1.0),
+            places=10,
+        )
+        pressure2 = adiabatic_pressure(state["pressure1_pa"], volume1, volume2, gamma)
+        self.assertAlmostEqual(state["pressure2_pa"], pressure2, places=10)
+        self.assertAlmostEqual(
+            state["pressure1_pa"] * volume1 ** gamma,
+            state["pressure2_pa"] * volume2 ** gamma,
+            places=8,
+        )
+        self.assertAlmostEqual(
+            state["work_by_system_j"],
+            -state["delta_u_j"],
+            places=12,
+        )
+        self.assertAlmostEqual(
+            first_law_internal_energy_change(0.0, state["work_by_system_j"]),
+            state["delta_u_j"],
+            places=12,
+        )
+        self.assertLess(state["delta_u_j"], 0.0)
+        self.assertGreater(state["work_by_system_j"], 0.0)
+
+    def test_invalid_inputs_rejected(self):
+        with self.assertRaises(ValueError):
+            ideal_gas_pressure(1.0, 300.0, 0.0)
+        with self.assertRaises(ValueError):
+            ideal_gas_volume(1.0, -300.0, 1.0e5)
+        with self.assertRaises(ValueError):
+            ideal_gas_moles(1.0e5, 0.02, 0.0)
+        with self.assertRaises(ValueError):
+            first_law_internal_energy_change(float("nan"), 1.0)
+        with self.assertRaises(ValueError):
+            reversible_isothermal_ideal_gas(1.0, 300.0, 0.02, True)  # type: ignore[arg-type]
+        with self.assertRaises(ValueError):
+            adiabatic_temperature(300.0, 0.02, 0.04, 1.0)
+        with self.assertRaises(ValueError):
+            adiabatic_pressure(1.0e5, 0.02, 0.04, 0.9)
+        with self.assertRaises(ValueError):
+            reversible_adiabatic_ideal_gas(1.0, 300.0, 0.02, 0.04, 1.0)
+
+
+if __name__ == "__main__":
+    unittest.main()
