@@ -1,5 +1,7 @@
 """Regression contracts for SSIS evidence, not machine-dependent speed thresholds."""
 import io, json, unittest
+from hashlib import sha256
+from tempfile import TemporaryDirectory
 from contextlib import redirect_stdout; from pathlib import Path; from types import SimpleNamespace; from unittest.mock import patch
 
 from tools import benchmark_evaluation as evaluation
@@ -7,6 +9,30 @@ from scripts import benchmark_iupac_masks as iupac
 
 
 class BenchmarkEvaluationTests(unittest.TestCase):
+    def test_environment_records_fresh_provider_source_without_repeat_observation(self):
+        with TemporaryDirectory() as directory:
+            source = Path(directory) / "yourself.py"
+            with (patch.object(evaluation._yourself, "__file__", str(source)),
+                  patch.object(evaluation._yourself, "collect", return_value={"schema_version": 1}) as facts,
+                  patch.object(evaluation._yourself, "resource_facts", return_value={"memory_available_bytes": None}) as resources):
+                for payload in (b"original", b"changed"):
+                    source.write_bytes(payload)
+                    result = evaluation.environment()
+                    self.assertEqual(result["provider_source"],
+                                     {"sha256": sha256(payload).hexdigest(), "status": "observed"})
+                    self.assertIsNone(result["resources"]["memory_available_bytes"])
+                source.unlink()
+                missing = evaluation.environment()
+                self.assertEqual(missing["provider_source"],
+                                 {"sha256": None, "status": "FileNotFoundError"})
+                with patch.object(Path, "open", side_effect=PermissionError("private path")):
+                    denied = evaluation.environment()
+                self.assertEqual(denied["provider_source"],
+                                 {"sha256": None, "status": "PermissionError"})
+                self.assertEqual(facts.call_count, 4)
+                self.assertEqual(resources.call_count, 4)
+                self.assertNotIn(directory, json.dumps(denied))
+
     def test_historical_iupac_real_observations(self):
         path = Path(__file__).resolve().parents[1] / "docs/iupac-mask-measurement.json"
         source = json.loads(path.read_text(encoding="utf-8"))

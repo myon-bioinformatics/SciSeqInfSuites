@@ -1,4 +1,7 @@
 """SSIS benchmark evidence adapter; calculations and measurements are vendored."""
+from hashlib import file_digest
+from pathlib import Path
+
 from ssislib import load_vendored
 
 _sak = load_vendored("ssis_saka_metrics", "vendor/saka_metrics.py")
@@ -8,7 +11,17 @@ _yourself = load_vendored("ssis_yourself", "vendor/yourself.py")
 
 def environment():
     """Observe conditions outside the measured interval, not a comparison verdict."""
-    return {"facts": _yourself.collect(), "resources": _yourself.resource_facts()}
+    facts = _yourself.collect()
+    resources = _yourself.resource_facts()
+    # Record the source file on disk, not a claim about the loaded bytecode or
+    # an authenticated checkout. Never publish a local path or exception text.
+    try:
+        with Path(_yourself.__file__).open("rb") as source:
+            digest = file_digest(source, "sha256").hexdigest()
+        provider_source = {"sha256": digest, "status": "observed"}
+    except OSError as exc:
+        provider_source = {"sha256": None, "status": type(exc).__name__}
+    return {"facts": facts, "resources": resources, "provider_source": provider_source}
 
 
 def _duration(row, method):
