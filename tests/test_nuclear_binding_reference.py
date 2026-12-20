@@ -7,6 +7,7 @@ from ssislib.nuclear_binding_reference import (
     binding_energy,
     binding_energy_per_nucleon,
     mass_defect,
+    mass_energy,
 )
 
 
@@ -42,6 +43,10 @@ class NuclearBindingReferenceTests(unittest.TestCase):
             delta=1e-20,
         )
 
+    def test_mass_energy_matches_c_squared(self):
+        mass = 1.0e-3
+        self.assertAlmostEqual(mass_energy(mass), mass * C_LIGHT * C_LIGHT, delta=1e-6)
+
     def test_invalid_inputs_rejected(self):
         with self.assertRaises(ValueError):
             mass_defect(0, 0, 1.0, 1.0, 1.0)
@@ -57,6 +62,8 @@ class NuclearBindingReferenceTests(unittest.TestCase):
             binding_energy_per_nucleon(0, 0, 1.0, 1.0, 1.0)
         with self.assertRaises(ValueError):
             binding_energy(1.0, 1, 1.0, 1.0, 1.0)  # type: ignore[arg-type]
+        with self.assertRaises(ValueError):
+            mass_energy(0.0)
 
 
 if __name__ == "__main__":

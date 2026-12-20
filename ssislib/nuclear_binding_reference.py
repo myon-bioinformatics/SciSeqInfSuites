@@ -14,6 +14,7 @@ Sign conventions
   defect; that signed value is kept rather than rejected.
 - Binding energy ``E = Δm c²`` therefore carries the same sign as ``Δm``.
 - Binding energy per nucleon is ``E / A``.
+- Rest energy ``E = m c²`` uses a positive mass and the same ``c``.
 """
 
 from __future__ import annotations
@@ -27,6 +28,7 @@ __all__ = (
     "binding_energy",
     "binding_energy_per_nucleon",
     "mass_defect",
+    "mass_energy",
 )
 
 
@@ -101,3 +103,9 @@ def binding_energy_per_nucleon(
         nucleus_mass_kg,
     )
     return _finite_result(energy / nucleon_number, "binding_energy_per_nucleon")
+
+
+def mass_energy(mass_kg: float) -> float:
+    """Return rest energy ``E = m c²`` [J]."""
+    mass = _finite(mass_kg, "mass_kg", positive=True)
+    return _finite_result(mass * C_LIGHT * C_LIGHT, "mass_energy")

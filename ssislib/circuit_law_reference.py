@@ -18,6 +18,9 @@ Sign conventions
 - KVL residual: sum of signed voltage rises around a directed loop. A
   conserved loop has residual 0. A voltage rise in the loop direction is
   positive.
+- Electric power ``P = V I`` uses the same passive-sign convention. On a
+  positive resistance the power is nonnegative when voltage and current
+  share that convention: ``P = I² R = V² / R``.
 """
 
 from __future__ import annotations
@@ -27,6 +30,9 @@ import math
 from ssislib.vacuum_validation import _finite
 
 __all__ = (
+    "electric_power",
+    "electric_power_from_current",
+    "electric_power_from_voltage",
     "kcl_residual",
     "kvl_residual",
     "ohm_current",
@@ -107,3 +113,24 @@ def kvl_residual(voltage_rises_v) -> float:
     """Return the KVL residual: sum of signed voltage rises around a loop [V]."""
     values = _signed_terms(voltage_rises_v, "voltage_rises_v")
     return _finite_result(math.fsum(values), "kvl_residual")
+
+
+def electric_power(voltage_v: float, current_a: float) -> float:
+    """Return electric power ``P = V I`` [W]."""
+    voltage = _finite(voltage_v, "voltage_v")
+    current = _finite(current_a, "current_a")
+    return _finite_result(voltage * current, "electric_power")
+
+
+def electric_power_from_current(current_a: float, resistance_ohm: float) -> float:
+    """Return resistor power ``P = I² R`` [W]."""
+    current = _finite(current_a, "current_a")
+    resistance = _finite(resistance_ohm, "resistance_ohm", positive=True)
+    return _finite_result(current * current * resistance, "electric_power_from_current")
+
+
+def electric_power_from_voltage(voltage_v: float, resistance_ohm: float) -> float:
+    """Return resistor power ``P = V² / R`` [W]."""
+    voltage = _finite(voltage_v, "voltage_v")
+    resistance = _finite(resistance_ohm, "resistance_ohm", positive=True)
+    return _finite_result(voltage * voltage / resistance, "electric_power_from_voltage")

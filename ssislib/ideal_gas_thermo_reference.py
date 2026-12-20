@@ -19,6 +19,8 @@ Sign conventions and first-law convention
   ``P V^γ`` constant, ``γ > 1``. Work follows from the first law:
   ``W = −ΔU``. Internal energy uses the ideal-gas heat capacity
   ``C_V = R / (γ − 1)``, so ``ΔU = n C_V (T2 − T1)``.
+- Mayer: ``C_P − C_V = R`` with molar capacities. Equipartition internal
+  energy is ``U = (f/2) n R T`` for ``f`` degrees of freedom.
 """
 
 from __future__ import annotations
@@ -32,10 +34,14 @@ __all__ = (
     "adiabatic_pressure",
     "adiabatic_temperature",
     "first_law_internal_energy_change",
+    "ideal_gas_internal_energy",
+    "ideal_gas_molar_cp",
+    "ideal_gas_molar_cv",
     "ideal_gas_moles",
     "ideal_gas_pressure",
     "ideal_gas_temperature",
     "ideal_gas_volume",
+    "mayer_cp_minus_cv",
     "reversible_adiabatic_ideal_gas",
     "reversible_isothermal_ideal_gas",
 )
@@ -163,7 +169,7 @@ def reversible_adiabatic_ideal_gas(
     temperature2 = adiabatic_temperature(temperature1, volume1, volume2, gamma_value)
     pressure1 = ideal_gas_pressure(n, temperature1, volume1)
     pressure2 = adiabatic_pressure(pressure1, volume1, volume2, gamma_value)
-    heat_capacity_v = R_GAS / (gamma_value - 1.0)
+    heat_capacity_v = ideal_gas_molar_cv(gamma_value)
     delta_u = n * heat_capacity_v * (temperature2 - temperature1)
     delta_u = _finite_result(delta_u, "delta_u_j")
     work = _finite_result(-delta_u, "work_by_system_j")
@@ -176,3 +182,36 @@ def reversible_adiabatic_ideal_gas(
         "heat_j": 0.0,
         "gamma": gamma_value,
     }
+
+
+def ideal_gas_molar_cv(gamma: float) -> float:
+    """Return molar ``C_V = R / (γ − 1)`` [J mol⁻¹ K⁻¹]."""
+    gamma_value = _gamma(gamma)
+    return _finite_result(R_GAS / (gamma_value - 1.0), "ideal_gas_molar_cv")
+
+
+def ideal_gas_molar_cp(gamma: float) -> float:
+    """Return molar ``C_P = γ R / (γ − 1)`` [J mol⁻¹ K⁻¹]."""
+    gamma_value = _gamma(gamma)
+    return _finite_result(gamma_value * R_GAS / (gamma_value - 1.0), "ideal_gas_molar_cp")
+
+
+def mayer_cp_minus_cv(gamma: float) -> float:
+    """Return Mayer's difference ``C_P − C_V`` [J mol⁻¹ K⁻¹], equal to ``R``."""
+    return _finite_result(
+        ideal_gas_molar_cp(gamma) - ideal_gas_molar_cv(gamma),
+        "mayer_cp_minus_cv",
+    )
+
+
+def ideal_gas_internal_energy(
+    n_mol: float,
+    temperature_k: float,
+    degrees_of_freedom: float,
+) -> float:
+    """Return equipartition internal energy ``U = (f/2) n R T`` [J]."""
+    n = _finite(n_mol, "n_mol", positive=True)
+    temperature = _finite(temperature_k, "temperature_k", positive=True)
+    degrees = _finite(degrees_of_freedom, "degrees_of_freedom", positive=True)
+    energy = 0.5 * degrees * n * R_GAS * temperature
+    return _finite_result(energy, "ideal_gas_internal_energy")
