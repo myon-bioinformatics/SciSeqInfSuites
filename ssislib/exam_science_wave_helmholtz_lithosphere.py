@@ -328,24 +328,14 @@ def gauss_charged_sphere(
     relative_permittivity: float = 1.0,
 ) -> dict[str, float]:
     """Gauss law radial electric field, potential, and electrostatic self-energy of a uniform sphere."""
-    q = _finite(total_charge_c, "total_charge_c")
-    r_sph = _finite(sphere_radius_m, "sphere_radius_m", positive=True)
-    r = _finite(radial_r_m, "radial_r_m", nonnegative=True)
-    eps_r = _finite(relative_permittivity, "relative_permittivity", positive=True)
-    eps0 = 8.8541878128e-12
-    k_coul = 1.0 / (4.0 * math.pi * eps0)
-    if r <= r_sph:
-        e_r = (k_coul / eps_r) * (q * r) / (r_sph ** 3)
-        v_r = (k_coul * q / r_sph) * (1.0 + (1.0 / (2.0 * eps_r)) * (1.0 - (r / r_sph) ** 2))
-    else:
-        e_r = (k_coul * q) / (r * r)
-        v_r = (k_coul * q) / r
-    u_self = (3.0 * k_coul * q * q) / (5.0 * eps_r * r_sph)
-    return {
-        "electric_field_v_m": e_r,
-        "potential_v": v_r,
-        "self_energy_j": u_self,
-    }
+    from ssislib.charged_sphere_reference import uniform_sphere_electrostatics
+
+    return uniform_sphere_electrostatics(
+        total_charge_c,
+        sphere_radius_m,
+        radial_r_m,
+        relative_permittivity,
+    )
 
 
 def coupled_pendulum_beats(

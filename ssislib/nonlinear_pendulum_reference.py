@@ -6,6 +6,17 @@ from ssislib.math_primitives import complete_elliptic_k, versine
 from ssislib.vacuum_validation import _finite
 
 
+def simple_pendulum_period(
+    *,
+    length_m: float = 1.0,
+    gravity_mps2: float = 9.80665,
+) -> float:
+    """Return the small-angle period ``2 π sqrt(L / g)`` [s]."""
+    length = _finite(length_m, "length_m", positive=True)
+    gravity = _finite(gravity_mps2, "gravity_mps2", positive=True)
+    return 2.0 * math.pi * math.sqrt(length / gravity)
+
+
 def nonlinear_pendulum_period(
     *,
     length_m: float = 1.0,
@@ -21,7 +32,7 @@ def nonlinear_pendulum_period(
     if theta0 >= math.pi:
         raise ValueError("theta0_rad must be < pi")
 
-    t0 = 2.0 * math.pi * math.sqrt(length / g)
+    t0 = simple_pendulum_period(length_m=length, gravity_mps2=g)
     ratio = (2.0 / math.pi) * complete_elliptic_k(math.sin(0.5 * theta0))
     period = t0 * ratio
     energy = mass * g * length * versine(theta0)

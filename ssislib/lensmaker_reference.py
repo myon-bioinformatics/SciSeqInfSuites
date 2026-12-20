@@ -3,9 +3,9 @@
 SI units: metre (m) for radii and focal length, inverse metre (1/m) for
 lens power. Relative refractive index is dimensionless.
 
-Thin-lens imaging, once a focal length is known, stays in the frozen exam
-catalog ``thin_lens_optics``. This module computes the focal length from
-surface radii and does not change that imaging function.
+Thin-lens imaging, once a focal length is known, stays in
+``thin_lens_reference``. This module computes the focal length from surface
+radii and does not compute the image distance.
 
 Cartesian sign convention
 -------------------------
