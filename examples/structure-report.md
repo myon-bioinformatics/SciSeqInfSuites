@@ -280,7 +280,12 @@ wall-clock seconds and file byte counts. Its single `environment` record comes
 from the existing `tools.benchmark_evaluation.environment()` adapter: Yourself
 supplies structured OS/Python facts and resource conditions. The observation
 occurs before the first measured operation, outside timing and allocation
-tracing; unknown values stay null and measured zero stays zero. Standalone
+tracing; unknown values stay null and measured zero stays zero. The same record
+includes `provider_source` with the SHA-256 of the Yourself source file on disk
+at observation time and a status (`observed` or the I/O error class, with null
+SHA-256). Compare that digest to the trusted checkout/vendor lock obtained via
+the existing provenance path; it does not authenticate the loaded bytecode or
+a self-reported checkout. No local source path is included. Standalone
 selection measurements carry this record themselves; a complete benchmark
 records its own single observation before cold acquisition and reuses that
 context for selection without observing again or repeating it in `selection`. The former separate
