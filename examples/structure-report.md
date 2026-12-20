@@ -86,7 +86,11 @@ distinguish these from hydrophobic contacts, aromatic ring interactions,
 halogen bonds and water bridges. Those require independent chemical or
 multi-atom geometry evidence; they are not inferred from simple proximity
 alone. Deposited SSBOND/LINK/CONECT and struct_conn declarations remain
-separate from all calculated candidates.
+separate from all calculated candidates. Each `_struct_conn` record keeps
+every deposited field and also carries `ends`: the deposited atoms its two
+partners resolve to when exactly one atom matches, otherwise `None` per
+partner, so consumers can show a one-line summary beside the full fields
+without guessing an ambiguous end.
 
 **p53 reference: [3KMD](https://www.rcsb.org/structure/3KMD).** The
 original 1,499,967-byte mmCIF was restored from run 47324484656,

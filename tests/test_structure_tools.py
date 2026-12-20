@@ -143,6 +143,33 @@ class StructureTests(unittest.TestCase):
             with self.subTest(value=bad), self.assertRaisesRegex(ValueError, 'boolean'):
                 structure_analysis(CIF, include_connections=bad)
 
+    def test_deposited_connection_ends_resolve_only_when_unambiguous(self):
+        from ssislib.structure_tools import structure_connections
+        loop = ('loop_\n_struct_conn.id\n_struct_conn.conn_type_id\n'
+                '_struct_conn.ptnr1_label_asym_id\n_struct_conn.ptnr1_label_comp_id\n'
+                '_struct_conn.ptnr1_label_seq_id\n_struct_conn.ptnr1_label_atom_id\n'
+                '_struct_conn.ptnr2_auth_asym_id\n_struct_conn.ptnr2_auth_comp_id\n'
+                '_struct_conn.ptnr2_auth_seq_id\n_struct_conn.ptnr2_label_atom_id\n'
+                '_struct_conn.pdbx_dist_value\n'
+                'disulf1 disulf A CYS 1 SG B CYS 2 SG 2.004\n'
+                'disulf2 disulf A CYS 1 SG Z CYS 9 SG ?\n#\n')
+        records = structure_connections(CIF + loop)['records']
+        # Partner 1 resolves to the deposited atom; partner 2 matches two
+        # models, so it stays unresolved instead of picking one.
+        self.assertEqual(records[0]['ends'][0]['id'], '1')
+        self.assertEqual((records[0]['ends'][0]['x'], records[0]['ends'][0]['element']), (0.0, 'S'))
+        self.assertIsNone(records[0]['ends'][1])
+        self.assertEqual(records[1]['ends'][0]['id'], '1')
+        self.assertIsNone(records[1]['ends'][1])
+        self.assertEqual(records[0]['fields']['_struct_conn.pdbx_dist_value'], '2.004')
+        # Selecting one model in the combined report resolves both ends.
+        combined = structure_analysis(CIF + loop, model='1', include_connections=True)
+        self.assertEqual([end['id'] for end in combined['connections']['records'][0]['ends']],
+                         ['1', '2'])
+        # Records without coordinates still return, with unresolved ends.
+        bare = structure_connections(loop)
+        self.assertEqual(bare['records'][0]['ends'], [None, None])
+
     def test_cif_models_distance_candidates_and_evidence(self):
         structure=parse_structure(CIF)
         doc=geometry(structure,cutoff=3)
