@@ -12,6 +12,7 @@ from ssislib.rotational_dynamics_reference import (
     moment_of_inertia_solid_sphere,
     moment_of_inertia_thin_rod_center,
     rotational_kinetic_energy,
+    rotational_work,
     torque_from_force,
 )
 
@@ -27,6 +28,8 @@ class RotationalDynamicsReferenceTests(unittest.TestCase):
         self.assertAlmostEqual(angular_acceleration(10.0, 2.0), 5.0, places=15)
         self.assertAlmostEqual(angular_momentum(2.0, 3.0), 6.0, places=15)
         self.assertAlmostEqual(rotational_kinetic_energy(2.0, 3.0), 9.0, places=15)
+        self.assertAlmostEqual(rotational_work(4.0, 0.5), 2.0, places=15)
+        self.assertAlmostEqual(rotational_work(-4.0, 0.5), -2.0, places=15)
 
     def test_invalid_inputs_rejected(self):
         with self.assertRaises(ValueError):
@@ -35,6 +38,8 @@ class RotationalDynamicsReferenceTests(unittest.TestCase):
             angular_acceleration(1.0, 0.0)
         with self.assertRaises(ValueError):
             moment_of_inertia_solid_sphere(1.0, 0.0)
+        with self.assertRaises(ValueError):
+            rotational_work(1.0, float("inf"))
 
 
 if __name__ == "__main__":

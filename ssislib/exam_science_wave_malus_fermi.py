@@ -46,7 +46,9 @@ def dielectric_capacitor_insertion(
         raise ValueError("dielectric_kappa must be >= 1.0")
     v = _finite(voltage_v, "voltage_v", nonnegative=True)
     cap_x = c0 * (1.0 + (kappa - 1.0) * (x / length))
-    energy_v = 0.5 * cap_x * v * v
+    from ssislib.parallel_plate_capacitor_reference import capacitor_energy_from_voltage
+
+    energy_v = capacitor_energy_from_voltage(cap_x, v)
     force_const_v = 0.5 * c0 * ((kappa - 1.0) / length) * v * v
     return {
         "capacitance_f": cap_x,

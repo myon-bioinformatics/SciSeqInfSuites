@@ -2,8 +2,26 @@
 
 import math
 
+from ssislib.archimedes_buoyancy_reference import STANDARD_GRAVITY_MPS2
 from ssislib.math_primitives import complete_elliptic_k, versine
 from ssislib.vacuum_validation import _finite
+
+
+def pendulum_potential_energy(
+    mass_kg: float,
+    length_m: float,
+    theta_rad: float,
+    gravity_mps2: float = STANDARD_GRAVITY_MPS2,
+) -> float:
+    """Return pendulum potential ``U = m g L (1 − cos θ)`` [J], zero at the bottom."""
+    mass = _finite(mass_kg, "mass_kg", positive=True)
+    length = _finite(length_m, "length_m", positive=True)
+    theta = _finite(theta_rad, "theta_rad")
+    gravity = _finite(gravity_mps2, "gravity_mps2", positive=True)
+    energy = mass * gravity * length * versine(theta)
+    if not math.isfinite(energy):
+        raise ValueError("pendulum_potential_energy must be a finite number")
+    return float(energy)
 
 
 def simple_pendulum_period(
@@ -35,7 +53,7 @@ def nonlinear_pendulum_period(
     t0 = simple_pendulum_period(length_m=length, gravity_mps2=g)
     ratio = (2.0 / math.pi) * complete_elliptic_k(math.sin(0.5 * theta0))
     period = t0 * ratio
-    energy = mass * g * length * versine(theta0)
+    energy = pendulum_potential_energy(mass, length, theta0, g)
 
     return {
         "small_angle_period_s": t0,

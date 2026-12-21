@@ -1,7 +1,7 @@
 """Independent SI point-charge electrostatic closed-form reference (stdlib only).
 
 SI units throughout: coulomb (C), metre (m), newton (N), volt per metre (V/m),
-volt (V). Vacuum permittivity ε₀ is reused from ``maxwell_vacuum_reference``.
+volt (V), joule (J). Vacuum permittivity ε₀ is reused from ``maxwell_vacuum_reference``.
 The Coulomb constant is ``k = 1 / (4 π ε₀)``.
 
 This is SI electrostatics. It is not the molecular Coulomb force field in
@@ -17,6 +17,9 @@ Sign conventions
 - Radial electric field ``E = k q / r²``: positive is outward from a positive
   source charge.
 - Potential ``V = k q / r`` with ``V → 0`` as ``r → ∞``.
+- Pair energy ``U = k q1 q2 / r`` is signed: like charges store positive
+  energy, opposite charges store negative energy. Zero at infinite separation.
+- A charge in a potential has energy ``U = q V``.
 """
 
 from __future__ import annotations
@@ -27,9 +30,11 @@ from ssislib.maxwell_vacuum_reference import EPSILON_0
 from ssislib.vacuum_validation import _finite
 
 __all__ = (
+    "charge_potential_energy",
     "coulomb_constant",
     "coulomb_force",
     "coulomb_force_vector",
+    "electrostatic_pair_energy",
     "point_charge_electric_field",
     "point_charge_potential",
 )
@@ -127,3 +132,24 @@ def point_charge_potential(
     radius = _finite(radius_m, "radius_m", positive=True)
     potential = coulomb_constant(epsilon0) * charge / radius
     return _finite_result(potential, "point_charge_potential")
+
+
+def electrostatic_pair_energy(
+    charge1_c: float,
+    charge2_c: float,
+    separation_m: float,
+    epsilon0: float = EPSILON_0,
+) -> float:
+    """Return pair potential energy ``U = k q1 q2 / r`` [J], zero at infinity."""
+    charge1 = _finite(charge1_c, "charge1_c")
+    charge2 = _finite(charge2_c, "charge2_c")
+    radius = _finite(separation_m, "separation_m", positive=True)
+    energy = coulomb_constant(epsilon0) * charge1 * charge2 / radius
+    return _finite_result(energy, "electrostatic_pair_energy")
+
+
+def charge_potential_energy(charge_c: float, potential_v: float) -> float:
+    """Return the energy ``U = q V`` [J] of a charge in an electric potential."""
+    charge = _finite(charge_c, "charge_c")
+    potential = _finite(potential_v, "potential_v")
+    return _finite_result(charge * potential, "charge_potential_energy")

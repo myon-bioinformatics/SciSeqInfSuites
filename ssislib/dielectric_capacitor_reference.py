@@ -1,5 +1,6 @@
 """Closed-form electrostatic capacitance, energy, and force on a dielectric slab."""
 
+from ssislib.parallel_plate_capacitor_reference import capacitor_energy_from_voltage
 from ssislib.vacuum_validation import _finite
 
 EPSILON_0 = 8.8541878128e-12
@@ -29,7 +30,7 @@ def dielectric_capacitor_force(
     c_per_m = (EPSILON_0 * width) / gap
     cap = c_per_m * (length + (eps_r - 1.0) * x)
     dc_dx = c_per_m * (eps_r - 1.0)
-    energy = 0.5 * cap * v * v
+    energy = capacitor_energy_from_voltage(cap, v)
     force_const_v = 0.5 * v * v * dc_dx
     charge = cap * v
     force_const_q = (0.5 * charge * charge * dc_dx) / (cap * cap)

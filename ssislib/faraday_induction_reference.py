@@ -1,7 +1,7 @@
 """Independent Faraday electromagnetic-induction closed-form reference (stdlib only).
 
 SI units throughout: tesla (T), square metre (m²), metre (m), radian, weber (Wb),
-volt (V), henry (H), ampere (A), second (s). Angle θ is the angle between the
+volt (V), henry (H), ampere (A), second (s), joule (J). Angle θ is the angle between the
 uniform magnetic field **B** and the surface normal of a flat loop.
 
 Sign conventions
@@ -12,6 +12,9 @@ Sign conventions
 - Lenz: dΦ/dt > 0 ⇒ ε < 0; dΦ/dt < 0 ⇒ ε > 0; dΦ/dt = 0 ⇒ ε = 0.
 - Motional emf: ε = B L v (V) with signed speed v (m/s).
 - Inductor: ε = −L dI/dt (V).
+- Inductor energy ``U = (1/2) L I²`` [J] is nonnegative.
+- Coupled-inductor energy ``U = (1/2) L1 I1² + (1/2) L2 I2² + M I1 I2`` [J].
+  Passive coupling requires ``|M| ≤ sqrt(L1 L2)``.
 - AC generator, cosine-flux / sine-emf: Φ(t) = B A cos(ω t),
   ε(t) = N B A ω sin(ω t) = −N dΦ/dt, so ε_max = N B A ω.
 
@@ -123,3 +126,34 @@ def ac_generator_emf(
     omega = _finite(omega_rad_s, "omega_rad_s")
     time = _finite(time_s, "time_s")
     return _finite_result(n * b * area * omega * math.sin(omega * time), "ac_generator_emf")
+
+
+def inductor_stored_energy(inductance_h: float, current_a: float) -> float:
+    """Return inductor energy ``U = (1/2) L I²`` [J]."""
+    inductance = _finite(inductance_h, "inductance_h", positive=True)
+    current = _finite(current_a, "current_a")
+    energy = 0.5 * inductance * current * current
+    return _finite_result(energy, "inductor_stored_energy")
+
+
+def mutual_inductor_energy(
+    inductance1_h: float,
+    inductance2_h: float,
+    mutual_h: float,
+    current1_a: float,
+    current2_a: float,
+) -> float:
+    """Return coupled-inductor energy ``(1/2) L1 I1² + (1/2) L2 I2² + M I1 I2`` [J]."""
+    inductance1 = _finite(inductance1_h, "inductance1_h", positive=True)
+    inductance2 = _finite(inductance2_h, "inductance2_h", positive=True)
+    mutual = _finite(mutual_h, "mutual_h")
+    current1 = _finite(current1_a, "current1_a")
+    current2 = _finite(current2_a, "current2_a")
+    if abs(mutual) > math.sqrt(inductance1 * inductance2):
+        raise ValueError("mutual_h magnitude must be <= sqrt(inductance1_h * inductance2_h)")
+    energy = (
+        inductor_stored_energy(inductance1, current1)
+        + inductor_stored_energy(inductance2, current2)
+        + mutual * current1 * current2
+    )
+    return _finite_result(energy, "mutual_inductor_energy")

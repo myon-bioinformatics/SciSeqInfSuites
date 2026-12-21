@@ -21,6 +21,9 @@ Sign conventions and first-law convention
   ``C_V = R / (γ − 1)``, so ``ΔU = n C_V (T2 − T1)``.
 - Mayer: ``C_P − C_V = R`` with molar capacities. Equipartition internal
   energy is ``U = (f/2) n R T`` for ``f`` degrees of freedom.
+- Constant heat capacity: ``Q = n C ΔT`` [J]. Isochoric work by the system
+  is 0, so ``Q = ΔU``. Isobaric work by the system is ``W = P ΔV``.
+- Enthalpy ``H = U + P V`` [J].
 """
 
 from __future__ import annotations
@@ -34,6 +37,8 @@ __all__ = (
     "adiabatic_pressure",
     "adiabatic_temperature",
     "first_law_internal_energy_change",
+    "ideal_gas_enthalpy",
+    "ideal_gas_heat_capacity_energy",
     "ideal_gas_internal_energy",
     "ideal_gas_molar_cp",
     "ideal_gas_molar_cv",
@@ -41,8 +46,11 @@ __all__ = (
     "ideal_gas_pressure",
     "ideal_gas_temperature",
     "ideal_gas_volume",
+    "isobaric_work_by_system",
     "mayer_cp_minus_cv",
     "reversible_adiabatic_ideal_gas",
+    "reversible_isobaric_ideal_gas",
+    "reversible_isochoric_ideal_gas",
     "reversible_isothermal_ideal_gas",
 )
 
@@ -215,3 +223,72 @@ def ideal_gas_internal_energy(
     degrees = _finite(degrees_of_freedom, "degrees_of_freedom", positive=True)
     energy = 0.5 * degrees * n * R_GAS * temperature
     return _finite_result(energy, "ideal_gas_internal_energy")
+
+
+def ideal_gas_heat_capacity_energy(
+    n_mol: float,
+    molar_heat_capacity: float,
+    delta_temperature_k: float,
+) -> float:
+    """Return heat ``Q = n C ΔT`` [J] for a constant molar heat capacity."""
+    n = _finite(n_mol, "n_mol", positive=True)
+    capacity = _finite(molar_heat_capacity, "molar_heat_capacity", positive=True)
+    delta = _finite(delta_temperature_k, "delta_temperature_k")
+    return _finite_result(n * capacity * delta, "ideal_gas_heat_capacity_energy")
+
+
+def isobaric_work_by_system(pressure_pa: float, volume_change_m3: float) -> float:
+    """Return isobaric work ``W = P ΔV`` [J] done by the system."""
+    pressure = _finite(pressure_pa, "pressure_pa", positive=True)
+    volume_change = _finite(volume_change_m3, "volume_change_m3")
+    return _finite_result(pressure * volume_change, "isobaric_work_by_system")
+
+
+def ideal_gas_enthalpy(
+    internal_energy_j: float,
+    pressure_pa: float,
+    volume_m3: float,
+) -> float:
+    """Return enthalpy ``H = U + P V`` [J]."""
+    energy = _finite(internal_energy_j, "internal_energy_j")
+    pressure = _finite(pressure_pa, "pressure_pa", positive=True)
+    volume = _finite(volume_m3, "volume_m3", positive=True)
+    return _finite_result(energy + pressure * volume, "ideal_gas_enthalpy")
+
+
+def reversible_isochoric_ideal_gas(
+    n_mol: float,
+    molar_cv: float,
+    temperature1_k: float,
+    temperature2_k: float,
+) -> dict[str, float]:
+    """Return isochoric ``ΔU``, ``W = 0``, and ``Q = n C_V ΔT`` [J]."""
+    temperature1 = _finite(temperature1_k, "temperature1_k", positive=True)
+    temperature2 = _finite(temperature2_k, "temperature2_k", positive=True)
+    heat = ideal_gas_heat_capacity_energy(n_mol, molar_cv, temperature2 - temperature1)
+    return {
+        "delta_u_j": heat,
+        "work_by_system_j": 0.0,
+        "heat_j": heat,
+    }
+
+
+def reversible_isobaric_ideal_gas(
+    n_mol: float,
+    gamma: float,
+    temperature1_k: float,
+    temperature2_k: float,
+) -> dict[str, float]:
+    """Return isobaric ``ΔU``, ``W = n R ΔT``, and ``Q = n C_P ΔT`` [J]."""
+    n = _finite(n_mol, "n_mol", positive=True)
+    temperature1 = _finite(temperature1_k, "temperature1_k", positive=True)
+    temperature2 = _finite(temperature2_k, "temperature2_k", positive=True)
+    delta = temperature2 - temperature1
+    heat = ideal_gas_heat_capacity_energy(n, ideal_gas_molar_cp(gamma), delta)
+    work = _finite_result(n * R_GAS * delta, "work_by_system_j")
+    delta_u = first_law_internal_energy_change(heat, work)
+    return {
+        "delta_u_j": delta_u,
+        "work_by_system_j": work,
+        "heat_j": heat,
+    }

@@ -31,6 +31,7 @@ __all__ = (
     "moment_of_inertia_solid_sphere",
     "moment_of_inertia_thin_rod_center",
     "rotational_kinetic_energy",
+    "rotational_work",
     "torque_from_force",
 )
 
@@ -103,3 +104,10 @@ def rotational_kinetic_energy(moment_kg_m2: float, omega_rad_s: float) -> float:
     moment = _finite(moment_kg_m2, "moment_kg_m2", positive=True)
     omega = _finite(omega_rad_s, "omega_rad_s")
     return _finite_result(0.5 * moment * omega * omega, "rotational_kinetic_energy")
+
+
+def rotational_work(torque_n_m: float, angle_rad: float) -> float:
+    """Return rotational work ``W = τ θ`` [J] for a constant torque."""
+    torque = _finite(torque_n_m, "torque_n_m")
+    angle = _finite(angle_rad, "angle_rad")
+    return _finite_result(torque * angle, "rotational_work")

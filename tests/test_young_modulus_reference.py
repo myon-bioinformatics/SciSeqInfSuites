@@ -5,7 +5,10 @@ import unittest
 from ssislib.poisson_ratio_reference import engineering_strain
 from ssislib.young_modulus_reference import (
     axial_extension,
+    axial_strain_energy,
     engineering_stress,
+    strain_energy_density_from_strain,
+    strain_energy_density_from_stress,
     young_modulus,
     young_modulus_from_extension,
 )
@@ -38,6 +41,11 @@ class YoungModulusReferenceTests(unittest.TestCase):
         strain = engineering_strain(delta, length)
         self.assertAlmostEqual(young_modulus(stress, strain) / modulus, 1.0, places=12)
         self.assertAlmostEqual(delta, force * length / (area * modulus), places=15)
+        energy = axial_strain_energy(force, delta)
+        density = strain_energy_density_from_strain(modulus, strain)
+        self.assertAlmostEqual(energy, 0.5 * force * delta, places=15)
+        self.assertAlmostEqual(density, strain_energy_density_from_stress(stress, modulus), places=9)
+        self.assertAlmostEqual(energy, density * area * length, places=9)
 
     def test_invalid_inputs_rejected(self):
         with self.assertRaises(ValueError):
@@ -52,6 +60,10 @@ class YoungModulusReferenceTests(unittest.TestCase):
             axial_extension(10.0, 1.0, 0.01, 0.0)
         with self.assertRaises(ValueError):
             axial_extension(True, 1.0, 0.01, 1.0e9)  # type: ignore[arg-type]
+        with self.assertRaises(ValueError):
+            strain_energy_density_from_stress(1.0e6, 0.0)
+        with self.assertRaises(ValueError):
+            strain_energy_density_from_strain(-1.0, 0.01)
         with self.assertRaises(ValueError):
             engineering_strain(0.01, 0.0)
 

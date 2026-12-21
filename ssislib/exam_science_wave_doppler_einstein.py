@@ -161,26 +161,9 @@ def einstein_solid_heat_capacity(
     moles: float = 1.0,
 ) -> dict[str, float]:
     """Einstein quantum crystal internal energy, heat capacity, and Dulong-Petit ratio."""
-    temp = _finite(temperature_k, "temperature_k", positive=True)
-    theta = _finite(einstein_temp_k, "einstein_temp_k", positive=True)
-    n_mol = _finite(moles, "moles", positive=True)
-    x = theta / temp
-    if x > 500.0:
-        cv = 0.0
-        u_thermal = 0.0
-    else:
-        ex = math.exp(x)
-        ex_m1 = math.expm1(x)
-        cv = 3.0 * n_mol * R_GAS * (x * x) * (ex / (ex_m1 * ex_m1))
-        u_thermal = (3.0 * n_mol * R_GAS * theta) / ex_m1
-    u_zero = 1.5 * n_mol * R_GAS * theta
-    dulong_petit = 3.0 * n_mol * R_GAS
-    return {
-        "heat_capacity_j_k": cv,
-        "dulong_petit_limit_j_k": dulong_petit,
-        "dulong_petit_fraction": cv / dulong_petit,
-        "internal_energy_j": u_zero + u_thermal,
-    }
+    from ssislib.einstein_solid_reference import einstein_solid_state
+
+    return einstein_solid_state(temperature_k, einstein_temp_k, moles)
 
 
 MODELS = {

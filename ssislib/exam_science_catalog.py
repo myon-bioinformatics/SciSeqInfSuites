@@ -406,9 +406,10 @@ def relativistic_constant_force(
     t = _finite(time_s, "time_s", nonnegative=True)
     f = _finite(force_n, "force_n")
     m = _finite(mass_kg, "mass_kg", positive=True)
+    from ssislib.relativistic_energy_reference import lorentz_gamma_from_momentum
+
     p = f * t
-    mc = m * C_LIGHT
-    gamma = math.hypot(1.0, p / mc)
+    gamma = lorentz_gamma_from_momentum(p, m)
     vel = p / (m * gamma)
     return {
         "momentum_kg_mps": p,
@@ -529,7 +530,9 @@ def rigid_body_rolling_energy(
 
     acc = (g * math.sin(math.radians(ang))) / (1.0 + beta)
     v_bottom = math.sqrt((2.0 * g * h) / (1.0 + beta))
-    e_total = mass * g * h
+    from ssislib.work_energy_reference import gravitational_potential_energy
+
+    e_total = gravitational_potential_energy(mass, h, g)
     return {
         "acceleration_mps2": acc,
         "bottom_speed_mps": v_bottom,
@@ -670,7 +673,9 @@ def infinite_well_quantum(
     n = _positive_int(quantum_n, "quantum_n")
     length = _finite(well_length_m, "well_length_m", positive=True)
     m = _finite(mass_kg, "mass_kg", positive=True)
-    energy_j = (n * n * H_PLANCK * H_PLANCK) / (8.0 * m * length * length)
+    from ssislib.infinite_well_reference import infinite_well_energy
+
+    energy_j = infinite_well_energy(n, length, m)
     var_x = length * length * (1.0 / 12.0 - 1.0 / (2.0 * (n * math.pi) ** 2))
     return {
         "energy_j": energy_j,
@@ -998,7 +1003,9 @@ def diatomic_harmonic_vibrations(
     mu_kg = mu_amu * amu_kg
     omega = math.sqrt(k / mu_kg)
     freq_hz = omega / (2.0 * math.pi)
-    zpe_j = 0.5 * H_PLANCK * freq_hz
+    from ssislib.harmonic_oscillator_reference import harmonic_zero_point_energy
+
+    zpe_j = harmonic_zero_point_energy(freq_hz)
     return {
         "reduced_mass_kg": mu_kg,
         "frequency_hz": freq_hz,
@@ -1495,8 +1502,10 @@ def relativistic_muon_decay(
     b = _finite(beta, "beta", positive=True)
     if b >= 1.0:
         raise ValueError("beta must be < 1.0")
+    from ssislib.relativistic_energy_reference import lorentz_gamma_from_beta
+
     tau0 = _finite(proper_lifetime_s, "proper_lifetime_s", positive=True)
-    gamma = 1.0 / math.sqrt(1.0 - b * b)
+    gamma = lorentz_gamma_from_beta(b)
     dilated_tau = gamma * tau0
     t_travel = alt / (b * C_LIGHT)
     return {

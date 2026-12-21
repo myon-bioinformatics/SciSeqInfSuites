@@ -194,8 +194,13 @@ def viscoelastic_maxwell_relaxation(
     tau = eta / e_mod
     sigma0 = e_mod * eps0
     sigma_t = sigma0 * math.exp(-t / tau)
-    u_total = 0.5 * e_mod * eps0 * eps0
-    u_elastic = 0.5 * (sigma_t * sigma_t) / e_mod
+    from ssislib.young_modulus_reference import (
+        strain_energy_density_from_strain,
+        strain_energy_density_from_stress,
+    )
+
+    u_total = strain_energy_density_from_strain(e_mod, eps0)
+    u_elastic = strain_energy_density_from_stress(sigma_t, e_mod)
     return {
         "relaxation_time_s": tau,
         "stress_pa": sigma_t,
@@ -226,7 +231,9 @@ def dielectric_capacitor_energy(
     v0 = _finite(voltage_v, "voltage_v", nonnegative=True)
     eps0 = 8.8541878128e-12
     c_x = ((eps0 * w_p) / d_p) * (l_p + (kappa - 1.0) * x)
-    u_x = 0.5 * c_x * v0 * v0
+    from ssislib.parallel_plate_capacitor_reference import capacitor_energy_from_voltage
+
+    u_x = capacitor_energy_from_voltage(c_x, v0)
     f_pull = 0.5 * ((eps0 * w_p) / d_p) * (kappa - 1.0) * v0 * v0
     return {
         "capacitance_f": c_x,

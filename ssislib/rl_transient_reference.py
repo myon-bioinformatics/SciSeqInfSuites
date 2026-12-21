@@ -2,6 +2,7 @@
 
 import math
 
+from ssislib.faraday_induction_reference import inductor_stored_energy
 from ssislib.math_primitives import exp1_ramp
 from ssislib.vacuum_validation import _finite
 
@@ -35,7 +36,7 @@ def rl_transient_state(
     # i(u) = i0 * exp(-u) + i_steady * (1 - exp(-u)).
     # Integrate R*i(u)^2 directly instead of subtracting close energies.
     current = i0 * exp_t + i_steady * rise
-    ind_e = 0.5 * l * current * current
+    ind_e = inductor_stored_energy(l, current)
     if math.isfinite(x):
         ramp_time, ramp_sq_time = tau * ramp, tau * ramp_sq
     else:

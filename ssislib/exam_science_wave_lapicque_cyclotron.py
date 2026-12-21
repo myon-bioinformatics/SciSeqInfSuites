@@ -182,7 +182,9 @@ def cyclotron_larmor_radiation(
     r_l = v / omega_c
     accel = omega_c * v
     power = (q * q * accel * accel) / (6.0 * math.pi * eps0 * (C_LIGHT ** 3))
-    ke = 0.5 * m * v * v
+    from ssislib.work_energy_reference import kinetic_energy
+
+    ke = kinetic_energy(m, v)
     tau_rad = (3.0 * math.pi * eps0 * (m ** 3) * (C_LIGHT ** 3)) / ((q ** 4) * b * b)
     return {
         "cyclotron_omega_rad_s": omega_c,

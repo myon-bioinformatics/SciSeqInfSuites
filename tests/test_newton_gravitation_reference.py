@@ -4,8 +4,10 @@ import unittest
 
 from ssislib.exam_science_common import G_GRAV
 from ssislib.newton_gravitation_reference import (
+    newton_gravitational_binding_energy,
     newton_gravitational_field,
     newton_gravitational_force,
+    newton_gravitational_pair_energy,
     newton_gravitational_potential,
 )
 
@@ -35,6 +37,14 @@ class NewtonGravitationReferenceTests(unittest.TestCase):
         potential = newton_gravitational_potential(source, radius)
         self.assertAlmostEqual(force, test * field, delta=1e-12)
         self.assertAlmostEqual(potential, -field * radius, delta=1e-8)
+        pair = newton_gravitational_pair_energy(source, test, radius)
+        self.assertAlmostEqual(pair, test * potential, delta=1e-8)
+        self.assertAlmostEqual(
+            newton_gravitational_binding_energy(source, test, radius),
+            -pair,
+            delta=1e-8,
+        )
+        self.assertLess(pair, 0.0)
 
     def test_invalid_inputs_rejected(self):
         with self.assertRaises(ValueError):
@@ -47,6 +57,10 @@ class NewtonGravitationReferenceTests(unittest.TestCase):
             newton_gravitational_potential(True, 1.0)  # type: ignore[arg-type]
         with self.assertRaises(ValueError):
             newton_gravitational_force(1.0, 1.0, float("nan"))
+        with self.assertRaises(ValueError):
+            newton_gravitational_pair_energy(1.0, 1.0, 0.0)
+        with self.assertRaises(ValueError):
+            newton_gravitational_binding_energy(-1.0, 1.0, 1.0)
         with self.assertRaises(ValueError):
             newton_gravitational_field(1.0, 1.0, 0.0)
 
