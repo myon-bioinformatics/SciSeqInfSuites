@@ -151,6 +151,7 @@ class NumericalGradientTests(unittest.TestCase):
         problem = prepare_vacuum(structure, params)
         invalid = [
             {"step_nm": 0}, {"step_nm": True}, {"step_nm": math.nan},
+            {"step_nm": 10**400}, {"step_nm": -(10**400)},
             {"step_nm": 0.1}, {"abs_tol": -1}, {"rel_tol": math.inf},
             {"indices": []}, {"indices": [0,0]}, {"indices": [True]},
             {"indices": [6]}, {"indices": ["x"]},
