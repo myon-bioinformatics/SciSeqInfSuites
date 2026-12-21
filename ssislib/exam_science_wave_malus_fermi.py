@@ -143,18 +143,14 @@ def fermi_dirac_occupation(
     e_val = _finite(energy_ev, "energy_ev")
     mu = _finite(fermi_ev, "fermi_ev")
     temp = _finite(temperature_k, "temperature_k", positive=True)
-    kb_ev_k = 1.380649e-23 / E_CHARGE
-    x = (e_val - mu) / (kb_ev_k * temp)
-    if x > 500.0:
-        occ = 0.0
-    elif x < -500.0:
-        occ = 1.0
-    else:
-        occ = 1.0 / (1.0 + math.exp(x))
+    from ssislib.kinetic_theory_reference import K_BOLTZMANN
+    from ssislib.quantum_occupation_reference import fermi_dirac_occupation_probability
+
+    occ = fermi_dirac_occupation_probability(e_val * E_CHARGE, mu * E_CHARGE, temp)
     return {
         "occupation_probability": occ,
         "hole_probability": 1.0 - occ,
-        "thermal_energy_ev": kb_ev_k * temp,
+        "thermal_energy_ev": (K_BOLTZMANN / E_CHARGE) * temp,
     }
 
 

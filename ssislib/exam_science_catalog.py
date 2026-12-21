@@ -172,8 +172,10 @@ def arrhenius_kinetics(*, k1: float = 1.0e-3, t1_k: float = 300.0, k2: float = 4
     t2 = _finite(t2_k, "t2_k", positive=True)
     if t1 == t2:
         raise ValueError("t1_k and t2_k must differ")
-    ea = (R_GAS * math.log(r2 / r1)) / (1.0 / t1 - 1.0 / t2)
-    a_pre = r1 * math.exp(ea / (R_GAS * t1))
+    from ssislib.activation_reference import arrhenius_activation_energy, arrhenius_pre_exponential
+
+    ea = arrhenius_activation_energy(r1, t1, r2, t2)
+    a_pre = arrhenius_pre_exponential(r1, ea, t1)
     return {"activation_energy_j_per_mol": ea, "pre_exponential": a_pre}
 
 
@@ -1841,7 +1843,9 @@ def vant_hoff_equilibrium(
     ds = _finite(delta_s_j_mol_k, "delta_s_j_mol_k")
     temp = _finite(temperature_k, "temperature_k", positive=True)
     q_val = _finite(reaction_quotient_q, "reaction_quotient_q", positive=True)
-    dg0 = dh - temp * ds
+    from ssislib.canonical_ensemble_reference import gibbs_free_energy
+
+    dg0 = gibbs_free_energy(dh, temp, ds)
     k_eq = math.exp(-dg0 / (R_GAS * temp))
     dg = dg0 + R_GAS * temp * math.log(q_val)
     return {

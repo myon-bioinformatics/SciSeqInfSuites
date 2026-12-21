@@ -6,6 +6,7 @@ from ssislib.exam_science_catalog import diatomic_harmonic_vibrations
 from ssislib.exam_science_common import E_CHARGE, H_PLANCK
 from ssislib.harmonic_oscillator_reference import (
     harmonic_oscillator_energy,
+    harmonic_oscillator_thermal_energy,
     harmonic_zero_point_energy,
 )
 
@@ -26,6 +27,10 @@ class HarmonicOscillatorReferenceTests(unittest.TestCase):
             harmonic_zero_point_energy(exam["frequency_hz"]) / E_CHARGE,
             places=12,
         )
+        cold = harmonic_oscillator_thermal_energy(frequency, 1.0)
+        self.assertAlmostEqual(cold, zero, delta=1e-30)
+        hot = harmonic_oscillator_thermal_energy(1.0e10, 300.0)
+        self.assertGreater(hot, harmonic_zero_point_energy(1.0e10))
 
     def test_invalid_inputs_rejected(self):
         with self.assertRaises(ValueError):

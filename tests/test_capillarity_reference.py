@@ -1,12 +1,12 @@
 """Scientific acceptance of capillarity closed forms."""
 
-import math
-import unittest
+import math, unittest
 
 from ssislib.archimedes_buoyancy_reference import STANDARD_GRAVITY_MPS2
 from ssislib.capillarity_reference import (
     capillary_rise,
     soap_bubble_pressure,
+    surface_energy,
     young_laplace_sphere_pressure,
 )
 
@@ -18,6 +18,7 @@ class CapillarityReferenceTests(unittest.TestCase):
         rise = capillary_rise(0.072, 0.0, 1000.0, 0.001, STANDARD_GRAVITY_MPS2)
         expected = 2.0 * 0.072 / (1000.0 * STANDARD_GRAVITY_MPS2 * 0.001)
         self.assertAlmostEqual(rise, expected, places=12)
+        self.assertAlmostEqual(surface_energy(0.072, 0.01), 0.00072, places=15)
         self.assertLess(capillary_rise(0.072, math.pi, 1000.0, 0.001), 0.0)
 
     def test_invalid_inputs_rejected(self):

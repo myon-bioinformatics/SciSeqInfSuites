@@ -142,8 +142,11 @@ def eyring_transition_state(
     kappa = _finite(transmission_kappa, "transmission_kappa", positive=True)
     if kappa > 1.0:
         raise ValueError("transmission_kappa must be <= 1.0")
-    kb = 1.380649e-23
-    dg = dh - temp * ds
+    from ssislib.canonical_ensemble_reference import gibbs_free_energy
+    from ssislib.kinetic_theory_reference import K_BOLTZMANN
+
+    kb = K_BOLTZMANN
+    dg = gibbs_free_energy(dh, temp, ds)
     prefactor = kappa * ((kb * temp) / H_PLANCK)
     rate_k = prefactor * math.exp(-dg / (R_GAS * temp))
     return {
