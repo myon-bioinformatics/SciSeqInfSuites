@@ -59,6 +59,17 @@ class CanonicalEnsembleReferenceTests(unittest.TestCase):
         )
         self.assertAlmostEqual(exam["k_eq"], math.exp(-exam["delta_g0_j_mol"] / (R_GAS * 298.15)), places=12)
 
+    def test_shifted_probabilities_survive_absolute_partition_underflow(self):
+        energies = (1.0e-17, 1.0e-17 + 1.0e-21)
+        probabilities = canonical_probabilities(energies, 300.0)
+        self.assertAlmostEqual(sum(probabilities), 1.0, places=12)
+        self.assertGreater(probabilities[0], probabilities[1])
+        mean = canonical_mean_energy(energies, 300.0)
+        self.assertGreater(mean, energies[0])
+        self.assertLess(mean, energies[1])
+        with self.assertRaises(ValueError):
+            discrete_partition_function(energies, 300.0)
+
     def test_invalid_inputs_rejected(self):
         with self.assertRaises(ValueError):
             thermal_energy(0.0)

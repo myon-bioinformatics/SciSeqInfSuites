@@ -20,6 +20,15 @@ class RelativisticEnergyReferenceTests(unittest.TestCase):
     def test_rest_limit_and_energy_momentum_identity(self):
         self.assertEqual(lorentz_gamma_from_speed(0.0), 1.0)
         self.assertEqual(relativistic_kinetic_energy_from_speed(M_ELECTRON, 0.0), 0.0)
+        self.assertEqual(relativistic_kinetic_energy_from_momentum(0.0, M_ELECTRON), 0.0)
+        slow = 1.0
+        kinetic = relativistic_kinetic_energy_from_speed(M_ELECTRON, slow)
+        self.assertGreater(kinetic, 0.0)
+        self.assertAlmostEqual(kinetic, 0.5 * M_ELECTRON * slow * slow, delta=1e-40)
+        momentum = M_ELECTRON * slow
+        from_momentum = relativistic_kinetic_energy_from_momentum(momentum, M_ELECTRON)
+        self.assertGreater(from_momentum, 0.0)
+        self.assertAlmostEqual(from_momentum, momentum * momentum / (2.0 * M_ELECTRON), delta=1e-40)
         self.assertEqual(
             relativistic_total_energy_from_speed(M_ELECTRON, 0.0),
             mass_energy(M_ELECTRON),

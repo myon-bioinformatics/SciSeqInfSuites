@@ -12,6 +12,9 @@ Sign conventions
 - Lorentz factor ``γ = 1 / sqrt(1 − β²) = hypot(1, p / (m c))``.
 - Total energy ``E = γ m c² = hypot(m c², p c)``.
 - Kinetic energy ``K = (γ − 1) m c² = E − m c²``.
+- The speed form uses ``K = m v² γ² / (γ + 1)``. The momentum form uses
+  ``K = (p c)² / (E + m c²)``. Both stay nonzero for a small finite speed
+  or momentum, where subtracting the rest energy cancels.
 """
 
 from __future__ import annotations
@@ -72,9 +75,11 @@ def relativistic_total_energy_from_speed(mass_kg: float, speed_mps: float) -> fl
 
 
 def relativistic_kinetic_energy_from_speed(mass_kg: float, speed_mps: float) -> float:
-    """Return kinetic energy ``K = (γ − 1) m c²`` [J] from speed."""
-    gamma = lorentz_gamma_from_speed(speed_mps)
-    energy = (gamma - 1.0) * mass_energy(mass_kg)
+    """Return kinetic energy ``K = m v² γ² / (γ + 1)`` [J] from speed."""
+    mass = _finite(mass_kg, "mass_kg", positive=True)
+    speed = _finite(speed_mps, "speed_mps")
+    gamma = lorentz_gamma_from_speed(speed)
+    energy = mass * speed * speed * gamma * gamma / (gamma + 1.0)
     return _finite_result(energy, "relativistic_kinetic_energy_from_speed")
 
 
@@ -95,7 +100,9 @@ def relativistic_kinetic_energy_from_momentum(
     momentum_kg_mps: float,
     mass_kg: float,
 ) -> float:
-    """Return kinetic energy ``K = E − m c²`` [J] from momentum."""
+    """Return kinetic energy ``K = (p c)² / (E + m c²)`` [J] from momentum."""
     rest = mass_energy(mass_kg)
-    total = relativistic_total_energy_from_momentum(momentum_kg_mps, mass_kg)
-    return _finite_result(total - rest, "relativistic_kinetic_energy_from_momentum")
+    momentum = _finite(momentum_kg_mps, "momentum_kg_mps")
+    total = relativistic_total_energy_from_momentum(momentum, mass_kg)
+    energy = (momentum * C_LIGHT) ** 2 / (total + rest)
+    return _finite_result(energy, "relativistic_kinetic_energy_from_momentum")

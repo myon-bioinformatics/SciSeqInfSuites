@@ -47,6 +47,15 @@ class QuantumDebyeIsingActivationTests(unittest.TestCase):
         self.assertEqual(ising_chain_energy_per_spin(0.0, 300.0), 0.0)
         coupling = 1.0e-21
         self.assertLess(ising_chain_energy_per_spin(coupling, 1.0), -0.9 * coupling)
+        cold = 1.0e-6
+        for signed in (coupling, -coupling):
+            free_energy = ising_chain_free_energy_per_spin(signed, cold)
+            self.assertTrue(math.isfinite(free_energy))
+            self.assertAlmostEqual(free_energy, -abs(signed), delta=1.0e-26)
+            self.assertEqual(
+                ising_chain_free_energy_per_spin(signed, cold),
+                ising_chain_free_energy_per_spin(-signed, cold),
+            )
 
     def test_arrhenius_round_trip_and_exam(self):
         rate = arrhenius_rate_constant(1.0e12, 50000.0, 300.0)

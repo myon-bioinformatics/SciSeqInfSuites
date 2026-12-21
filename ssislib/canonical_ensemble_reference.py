@@ -17,6 +17,10 @@ Sign conventions
 - Helmholtz free energy ``F = U − T S``. Gibbs free energy ``G = H − T S``.
 - For a discrete spectrum, ``Z = Σ g_i exp(−E_i / k_B T)`` and
   ``F = −k_B T ln Z``. The mean energy is ``Σ p_i E_i``.
+- Probabilities and the mean energy are normalized from weights shifted by
+  the minimum energy. They stay defined when the absolute partition
+  function underflows. Only ``discrete_partition_function`` reports an
+  unrepresentable absolute ``Z``.
 - A two-level system has ground energy 0 and gap ``ε > 0``.
 """
 
@@ -108,6 +112,22 @@ def _spectrum(energies_j, degeneracies) -> tuple[tuple[float, ...], tuple[float,
     return energies, weights
 
 
+def _shifted_weights(
+    energies: tuple[float, ...],
+    weights: tuple[float, ...],
+    temperature_k: float,
+) -> tuple[tuple[float, ...], float, float]:
+    shift = min(energies)
+    shifted = tuple(
+        weight * boltzmann_factor(energy - shift, temperature_k)
+        for energy, weight in zip(energies, weights)
+    )
+    total = math.fsum(shifted)
+    if total == 0.0 or not math.isfinite(total):
+        raise ValueError("shifted canonical weights must be a positive finite number")
+    return shifted, total, shift
+
+
 def discrete_partition_function(
     energies_j,
     temperature_k: float,
@@ -116,11 +136,7 @@ def discrete_partition_function(
     """Return ``Z = Σ g_i exp(−E_i / k_B T)`` for a discrete spectrum."""
     energies, weights = _spectrum(energies_j, degeneracies)
     temperature = _finite(temperature_k, "temperature_k", positive=True)
-    shift = min(energies)
-    total = math.fsum(
-        weight * boltzmann_factor(energy - shift, temperature)
-        for energy, weight in zip(energies, weights)
-    )
+    _shifted, total, shift = _shifted_weights(energies, weights, temperature)
     partition = boltzmann_factor(shift, temperature) * total
     if partition == 0.0 or not math.isfinite(partition):
         raise ValueError("discrete_partition_function must be a positive finite number")
@@ -135,12 +151,8 @@ def canonical_probabilities(
     """Return canonical probabilities ``p_i = g_i exp(−E_i / k_B T) / Z``."""
     energies, weights = _spectrum(energies_j, degeneracies)
     temperature = _finite(temperature_k, "temperature_k", positive=True)
-    partition = discrete_partition_function(energies, temperature, weights)
-    probabilities = tuple(
-        weight * boltzmann_factor(energy, temperature) / partition
-        for energy, weight in zip(energies, weights)
-    )
-    return probabilities
+    shifted, total, _shift = _shifted_weights(energies, weights, temperature)
+    return tuple(weight / total for weight in shifted)
 
 
 def canonical_mean_energy(

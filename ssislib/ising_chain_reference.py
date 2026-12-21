@@ -11,6 +11,8 @@ Sign conventions
 ----------------
 - Coupling ``J`` is signed. Positive ``J`` is ferromagnetic.
 - Free energy per spin ``f = −k_B T ln(2 cosh(J / k_B T))``.
+  The logarithm uses ``|x| + log1p(exp(−2 |x|))`` so a finite free energy
+  is returned when ``cosh`` itself overflows.
 - Energy per spin ``u = −J tanh(J / k_B T)``.
 """
 
@@ -37,8 +39,9 @@ def ising_chain_free_energy_per_spin(coupling_j: float, temperature_k: float) ->
     """Return 1D Ising free energy per spin [J] in the thermodynamic limit."""
     coupling = _finite(coupling_j, "coupling_j")
     temperature = _finite(temperature_k, "temperature_k", positive=True)
-    reduced = coupling / (K_BOLTZMANN * temperature)
-    free_energy = -K_BOLTZMANN * temperature * math.log(2.0 * math.cosh(reduced))
+    reduced = abs(coupling / (K_BOLTZMANN * temperature))
+    log_two_cosh = reduced + math.log1p(math.exp(-2.0 * reduced))
+    free_energy = -K_BOLTZMANN * temperature * log_two_cosh
     return _finite_result(free_energy, "ising_chain_free_energy_per_spin")
 
 
