@@ -9,11 +9,17 @@ import math
 
 
 def _finite(value, name, *, positive=False, nonnegative=False):
-    if type(value) not in (int, float) or not math.isfinite(value):
+    if type(value) not in (int, float):
+        raise ValueError(f"{name} must be a finite number")
+    try:
+        value = float(value)
+    except OverflowError as error:
+        raise ValueError(f"{name} must be a finite number") from error
+    if not math.isfinite(value):
         raise ValueError(f"{name} must be a finite number")
     if positive and value <= 0 or nonnegative and value < 0:
         raise ValueError(f"{name} is out of range")
-    return float(value)
+    return value
 
 
 def _verification_coordinates(problem, coordinates_nm):
