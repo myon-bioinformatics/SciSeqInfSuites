@@ -1,7 +1,7 @@
 """Independent capillarity closed-form reference (stdlib only).
 
 SI units: newton per metre (N/m), metre (m), pascal (Pa), kilogram per cubic
-metre (kg/m³), radian (rad). Standard gravity is reused from
+metre (kg/m³), radian (rad), joule (J). Standard gravity is reused from
 ``archimedes_buoyancy_reference.STANDARD_GRAVITY_MPS2``.
 
 Gravity-capillary wave dispersion stays in the exam wave catalog. This
@@ -15,6 +15,7 @@ Sign conventions
 - Capillary rise ``h = 2 σ cos θ / (ρ g r)``. Contact angle ``θ`` is in
   ``[0, π]``. Rise is positive for wetting ``θ < π/2`` and negative for
   ``θ > π/2``.
+- Surface energy ``U = σ A`` [J] for area ``A > 0``.
 """
 
 from __future__ import annotations
@@ -27,6 +28,7 @@ from ssislib.vacuum_validation import _finite
 __all__ = (
     "capillary_rise",
     "soap_bubble_pressure",
+    "surface_energy",
     "young_laplace_sphere_pressure",
 )
 
@@ -68,3 +70,10 @@ def capillary_rise(
     gravity = _finite(gravity_mps2, "gravity_mps2", positive=True)
     rise = 2.0 * tension * math.cos(angle) / (density * gravity * radius)
     return _finite_result(rise, "capillary_rise")
+
+
+def surface_energy(surface_tension_n_m: float, area_m2: float) -> float:
+    """Return surface energy ``U = σ A`` [J]."""
+    tension = _finite(surface_tension_n_m, "surface_tension_n_m", positive=True)
+    area = _finite(area_m2, "area_m2", positive=True)
+    return _finite_result(tension * area, "surface_energy")

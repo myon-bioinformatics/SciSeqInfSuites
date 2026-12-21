@@ -4,9 +4,11 @@ import math
 import unittest
 
 from ssislib.coulomb_point_charge_reference import (
+    charge_potential_energy,
     coulomb_constant,
     coulomb_force,
     coulomb_force_vector,
+    electrostatic_pair_energy,
     point_charge_electric_field,
     point_charge_potential,
 )
@@ -44,6 +46,10 @@ class CoulombPointChargeReferenceTests(unittest.TestCase):
         self.assertAlmostEqual(potential, field * radius, places=12)
         self.assertGreater(point_charge_electric_field(charge, radius), 0.0)
         self.assertLess(point_charge_potential(-charge, radius), 0.0)
+        pair = electrostatic_pair_energy(charge, -charge, radius)
+        self.assertAlmostEqual(pair, -charge * potential, places=18)
+        self.assertAlmostEqual(charge_potential_energy(charge, potential), charge * potential, places=18)
+        self.assertLess(pair, 0.0)
 
     def test_invalid_inputs_rejected(self):
         with self.assertRaises(ValueError):
@@ -62,6 +68,10 @@ class CoulombPointChargeReferenceTests(unittest.TestCase):
             point_charge_electric_field(1.0e-9, -0.1)
         with self.assertRaises(ValueError):
             point_charge_potential(1.0e-9, float("inf"))
+        with self.assertRaises(ValueError):
+            electrostatic_pair_energy(1.0e-9, 1.0e-9, 0.0)
+        with self.assertRaises(ValueError):
+            charge_potential_energy(True, 1.0)  # type: ignore[arg-type]
 
 
 if __name__ == "__main__":

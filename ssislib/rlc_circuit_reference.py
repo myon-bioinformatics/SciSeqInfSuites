@@ -2,7 +2,9 @@
 
 import math
 
+from ssislib.faraday_induction_reference import inductor_stored_energy
 from ssislib.math_primitives import damped_second_order_state
+from ssislib.parallel_plate_capacitor_reference import capacitor_energy_from_charge
 from ssislib.vacuum_validation import _finite
 
 
@@ -32,9 +34,9 @@ def rlc_natural_response(
     dq, i, regime = damped_second_order_state(dq0, i0, alpha, omega0, t)
 
     q = q_eq + dq
-    cap_e = 0.5 * q * q / c
-    ind_e = 0.5 * l * i * i
-    e0 = 0.5 * q0 * q0 / c + 0.5 * l * i0 * i0
+    cap_e = capacitor_energy_from_charge(q, c)
+    ind_e = inductor_stored_energy(l, i)
+    e0 = capacitor_energy_from_charge(q0, c) + inductor_stored_energy(l, i0)
     emf_work = emf * (q - q0)
     dissipated_e = e0 + emf_work - cap_e - ind_e
 

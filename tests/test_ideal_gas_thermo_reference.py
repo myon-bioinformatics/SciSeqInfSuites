@@ -8,6 +8,8 @@ from ssislib.ideal_gas_thermo_reference import (
     adiabatic_pressure,
     adiabatic_temperature,
     first_law_internal_energy_change,
+    ideal_gas_enthalpy,
+    ideal_gas_heat_capacity_energy,
     ideal_gas_internal_energy,
     ideal_gas_molar_cp,
     ideal_gas_molar_cv,
@@ -15,8 +17,11 @@ from ssislib.ideal_gas_thermo_reference import (
     ideal_gas_pressure,
     ideal_gas_temperature,
     ideal_gas_volume,
+    isobaric_work_by_system,
     mayer_cp_minus_cv,
     reversible_adiabatic_ideal_gas,
+    reversible_isobaric_ideal_gas,
+    reversible_isochoric_ideal_gas,
     reversible_isothermal_ideal_gas,
 )
 
@@ -91,6 +96,26 @@ class IdealGasThermoReferenceTests(unittest.TestCase):
         self.assertAlmostEqual(cp, gamma * cv, places=12)
         self.assertAlmostEqual(mayer_cp_minus_cv(gamma), R_GAS, places=12)
         self.assertAlmostEqual(ideal_gas_internal_energy(1.0, 300.0, 3.0), 1.5 * R_GAS * 300.0, places=9)
+        isochoric = reversible_isochoric_ideal_gas(1.0, cv, 300.0, 310.0)
+        self.assertEqual(isochoric["work_by_system_j"], 0.0)
+        self.assertAlmostEqual(isochoric["heat_j"], cv * 10.0, places=12)
+        isobaric = reversible_isobaric_ideal_gas(1.0, gamma, 300.0, 310.0)
+        self.assertAlmostEqual(isobaric["heat_j"], cp * 10.0, places=12)
+        self.assertAlmostEqual(isobaric["work_by_system_j"], R_GAS * 10.0, places=12)
+        self.assertAlmostEqual(isobaric["delta_u_j"], cv * 10.0, places=12)
+        self.assertAlmostEqual(
+            ideal_gas_heat_capacity_energy(2.0, cp, -5.0),
+            -10.0 * cp,
+            places=12,
+        )
+        self.assertAlmostEqual(isobaric_work_by_system(1.0e5, 0.002), 200.0, places=12)
+        internal = ideal_gas_internal_energy(1.0, 300.0, 3.0)
+        volume = ideal_gas_volume(1.0, 300.0, 1.0e5)
+        self.assertAlmostEqual(
+            ideal_gas_enthalpy(internal, 1.0e5, volume),
+            internal + 1.0e5 * volume,
+            places=9,
+        )
 
     def test_invalid_inputs_rejected(self):
         with self.assertRaises(ValueError):
@@ -113,6 +138,14 @@ class IdealGasThermoReferenceTests(unittest.TestCase):
             ideal_gas_molar_cv(1.0)
         with self.assertRaises(ValueError):
             ideal_gas_internal_energy(1.0, 300.0, 0.0)
+        with self.assertRaises(ValueError):
+            reversible_isochoric_ideal_gas(1.0, 0.0, 300.0, 310.0)
+        with self.assertRaises(ValueError):
+            reversible_isobaric_ideal_gas(1.0, 1.0, 300.0, 310.0)
+        with self.assertRaises(ValueError):
+            isobaric_work_by_system(0.0, 0.01)
+        with self.assertRaises(ValueError):
+            ideal_gas_enthalpy(1.0, 1.0e5, 0.0)
 
 
 if __name__ == "__main__":

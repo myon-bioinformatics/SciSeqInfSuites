@@ -11,8 +11,10 @@ from ssislib.faraday_induction_reference import (
     faraday_emf,
     generator_flux,
     inductor_emf,
+    inductor_stored_energy,
     lenz_emf_sign,
     motional_emf,
+    mutual_inductor_energy,
     solenoid_inductance,
     uniform_flux,
 )
@@ -107,6 +109,13 @@ class FaradayInductionReferenceTests(unittest.TestCase):
                 places=12,
             )
 
+    def test_inductor_energy_and_passive_mutual_bound(self):
+        self.assertAlmostEqual(inductor_stored_energy(2.0, 3.0), 9.0, places=15)
+        self.assertAlmostEqual(inductor_stored_energy(2.0, -3.0), 9.0, places=15)
+        energy = mutual_inductor_energy(2.0, 2.0, 1.0, 1.0, -1.0)
+        self.assertAlmostEqual(energy, 1.0, places=15)
+        self.assertGreaterEqual(mutual_inductor_energy(1.0, 1.0, 1.0, 2.0, -2.0), 0.0)
+
     def test_invalid_inputs_rejected(self):
         with self.assertRaises(ValueError):
             uniform_flux(1.0, 0.0, 0.0)
@@ -128,6 +137,10 @@ class FaradayInductionReferenceTests(unittest.TestCase):
             solenoid_inductance(8.0, 0.01, 0.2, mu0=0.0)
         with self.assertRaises(ValueError):
             inductor_emf(-1.0, 1.0)
+        with self.assertRaises(ValueError):
+            inductor_stored_energy(0.0, 1.0)
+        with self.assertRaises(ValueError):
+            mutual_inductor_energy(1.0, 1.0, 1.1, 1.0, 1.0)
         with self.assertRaises(ValueError):
             generator_flux(0.5, 0.04, float("nan"), 0.0)
         with self.assertRaises(ValueError):

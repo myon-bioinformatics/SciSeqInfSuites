@@ -150,7 +150,9 @@ def cantilever_beam_bending(
     slope = (p * x * (2.0 * length - x)) / (2.0 * ei)
     moment = p * (length - x)
     tip_deflection = (p * (length ** 3)) / (3.0 * ei)
-    strain_energy = 0.5 * p * tip_deflection
+    from ssislib.young_modulus_reference import axial_strain_energy
+
+    strain_energy = axial_strain_energy(p, tip_deflection)
     return {
         "deflection_m": deflection,
         "slope_rad": slope,

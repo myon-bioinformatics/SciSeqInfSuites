@@ -3,9 +3,12 @@
 import unittest
 
 from ssislib.circuit_law_reference import (
+    electric_energy,
     electric_power,
     electric_power_from_current,
     electric_power_from_voltage,
+    joule_heat_energy,
+    joule_heat_from_voltage,
     kcl_residual,
     kvl_residual,
     ohm_current,
@@ -53,6 +56,9 @@ class CircuitLawReferenceTests(unittest.TestCase):
         self.assertAlmostEqual(electric_power(2.0, 0.25), 0.5, places=15)
         self.assertAlmostEqual(electric_power_from_current(0.25, 8.0), 0.5, places=15)
         self.assertAlmostEqual(electric_power_from_voltage(2.0, 8.0), 0.5, places=15)
+        self.assertAlmostEqual(electric_energy(2.0, 0.25, 4.0), 2.0, places=15)
+        self.assertAlmostEqual(joule_heat_energy(0.25, 8.0, 4.0), 2.0, places=15)
+        self.assertAlmostEqual(joule_heat_from_voltage(2.0, 8.0, 4.0), 2.0, places=15)
 
     def test_invalid_inputs_rejected(self):
         with self.assertRaises(ValueError):
@@ -79,6 +85,10 @@ class CircuitLawReferenceTests(unittest.TestCase):
             electric_power_from_current(1.0, 0.0)
         with self.assertRaises(ValueError):
             electric_power_from_voltage(1.0, -2.0)
+        with self.assertRaises(ValueError):
+            joule_heat_energy(1.0, 2.0, -1.0)
+        with self.assertRaises(ValueError):
+            electric_energy(1.0, 1.0, float("nan"))
 
 
 if __name__ == "__main__":

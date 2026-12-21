@@ -3,6 +3,7 @@
 import math
 
 from ssislib.math_primitives import quadratic_positive_roots
+from ssislib.parallel_plate_capacitor_reference import capacitor_energy_from_voltage
 from ssislib.vacuum_validation import _finite
 
 
@@ -30,5 +31,7 @@ def two_stage_rc_poles(
         "rate_slow_per_s": rate_slow,
         "tau_fast_s": 1.0 / rate_fast,
         "tau_slow_s": 1.0 / rate_slow,
-        "steady_energy_j": 0.5 * (c1 + c2) * vin * vin,
+        "steady_energy_j": (
+            capacitor_energy_from_voltage(c1, vin) + capacitor_energy_from_voltage(c2, vin)
+        ),
     }
