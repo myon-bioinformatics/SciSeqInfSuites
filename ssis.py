@@ -295,8 +295,8 @@ def _build_parser() -> argparse.ArgumentParser:
     service.add_argument("--port", type=int, default=8765, help="HTTP port (default: %(default)s)")
 
     project = groups.add_parser("project", help="map a search hit or annotation across two aligned records")
-    project.add_argument("file_a", help="aligned source FASTA/plain record")
-    project.add_argument("file_b", help="aligned target FASTA/plain record")
+    project.add_argument("file_a", help='aligned source FASTA/plain record, or "-"')
+    project.add_argument("file_b", help='aligned target FASTA/plain record, or "-"')
     project.add_argument("--alphabet", choices=ALPHABETS, required=True,help="sequence alphabet; no auto-detection")
     project.add_argument("--start", type=_int_at_least(1), required=True, help="ungapped source start (1-based)")
     project.add_argument("--end", type=_int_at_least(1), required=True, help="ungapped source end (inclusive)")
@@ -305,7 +305,7 @@ def _build_parser() -> argparse.ArgumentParser:
     compare = groups.add_parser(
         "compare", help="aligned pairwise identity/coverage (does not align sequences)")
     compare.add_argument("file_a", help='first aligned FASTA/plain sequence, or "-"')
-    compare.add_argument("file_b", help="second aligned FASTA/plain sequence")
+    compare.add_argument("file_b", help='second aligned FASTA/plain sequence, or "-"')
     compare.add_argument("--alphabet", choices=ALPHABETS, required=True,
                          help="sequence alphabet; no auto-detection")
     compare.add_argument("--gap-policy", choices=GAP_POLICIES, default="exclude",
