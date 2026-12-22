@@ -1,4 +1,9 @@
-"""Closed-form Fourier-mode reference for 1D heat diffusion with Dirichlet zero boundaries."""
+"""Closed-form Fourier-mode reference for 1D heat diffusion with Dirichlet zero boundaries.
+
+A single sine mode stays ``heat_diffusion_1d_mode``. A finite sine series
+uses the same decay rate alpha (n pi / L)^2 on each mode. The square-wave
+harmonic sum is a separate identity and is not evaluated here.
+"""
 
 import math
 
@@ -32,3 +37,37 @@ def heat_diffusion_1d_mode(
         "tau_s": tau,
         "peak_temperature_k": peak_t,
     }
+
+
+def heat_diffusion_1d_series(
+    time_s: float,
+    position_m: float,
+    modes,
+    *,
+    length_m: float = 1.0,
+    diffusivity_m2_s: float = 1.0e-4,
+) -> float:
+    """Return the Dirichlet sine series sum A_n sin(n pi x / L) exp(-alpha (n pi / L)^2 t)."""
+    t = _finite(time_s, "time_s", nonnegative=True)
+    x = _finite(position_m, "position_m")
+    length = _finite(length_m, "length_m", positive=True)
+    alpha = _finite(diffusivity_m2_s, "diffusivity_m2_s", positive=True)
+    if x < 0.0 or x > length:
+        raise ValueError("position_m must lie in [0, length_m]")
+    if not isinstance(modes, (list, tuple)) or not modes:
+        raise ValueError("modes must be a nonempty sequence of (mode_n, amplitude)")
+    total = 0.0
+    seen = set()
+    for item in modes:
+        if not isinstance(item, (list, tuple)) or len(item) != 2:
+            raise ValueError("each mode must be a pair (mode_n, amplitude)")
+        mode_n, amplitude = item
+        if isinstance(mode_n, bool) or not isinstance(mode_n, int) or mode_n <= 0:
+            raise ValueError("mode_n must be a positive integer")
+        if mode_n in seen:
+            raise ValueError("mode numbers must be unique")
+        seen.add(mode_n)
+        amp = _finite(amplitude, "amplitude")
+        wave = mode_n * math.pi / length
+        total += amp * math.sin(wave * x) * math.exp(-alpha * wave * wave * t)
+    return total
