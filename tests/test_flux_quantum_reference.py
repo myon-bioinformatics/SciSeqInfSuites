@@ -17,7 +17,9 @@ class FluxQuantumReferenceTests(unittest.TestCase):
     def test_facts_keep_the_single_vortex_fraction_as_a_label(self):
         facts = flux_quantum_facts()
         self.assertFalse(facts["single_vortex_fraction_is_exact_quantum"])
+        self.assertTrue(facts["single_vortex_fraction_varies"])
         self.assertEqual(facts["printed_vortex_count"], 11)
+        self.assertEqual(facts["printed_vortex_counts"], (10, 11))
         self.assertTrue(facts["aoi_owns_identity_checks"])
 
     def test_rejects_nonpositive_vortex_count(self):
