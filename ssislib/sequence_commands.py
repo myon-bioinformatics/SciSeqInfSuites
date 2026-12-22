@@ -312,8 +312,19 @@ def add_commands(groups):
     discover.add_argument('--include-hidden', action='store_true')
     discover.add_argument('--max-files', type=int, default=10000)
     discover.set_defaults(handler=run_discover)
-    for command, operation in (('nucleotide-features', 'nucleotide'), ('rna-fold', 'rna'), ('preset', 'preset'), ('protein-ionization', 'ionization'), ('translate', 'translate')):
-        analysis = groups.add_parser(command)
+    for command, operation, command_help in (
+        ('nucleotide-features', 'nucleotide',
+         'DNA/RNA composition, entropy, k-mers and optional codon counts'),
+        ('rna-fold', 'rna',
+         'bounded Nussinov maximum-pair RNA fold without an energy model'),
+        ('preset', 'preset',
+         'poly-A, tandem-repeat, SNP and TSD sequence clues'),
+        ('protein-ionization', 'ionization',
+         'pH-dependent protein charge and isoelectric point'),
+        ('translate', 'translate',
+         'translate DNA/RNA to protein with the standard genetic code'),
+    ):
+        analysis = groups.add_parser(command, help=command_help)
         reader_arguments(analysis)
         output_arguments(analysis)
         analysis.set_defaults(handler=run_analysis, operation=operation)
@@ -331,7 +342,7 @@ def add_commands(groups):
             analysis.add_argument('--frame', default='0', help='reading frame offset: 0, 1, 2 or all (default: 0)')
             analysis.add_argument('--strand', choices=('+', '-', 'both'), default='+', help='strand: +, - or both (default: +)')
             analysis.add_argument('--to-stop', action='store_true', help='stop translation at first stop codon')
-            analysis.add_argument('--table', type=int, default=1, help='NCBI genetic code table (default: 1)')
+            analysis.add_argument('--table', type=int, default=1, help='NCBI genetic code table; only table 1 is supported (default: 1)')
         else:
             analysis.add_argument('--kind', choices=('poly-a', 'tsd', 'str', 'snp'), required=True)
             analysis.add_argument('--motif')
@@ -470,7 +481,7 @@ def add_commands(groups):
     vacuum = groups.add_parser('vacuum', help='single-point vacuum molecular mechanics from known coordinates and explicit parameters')
     vacuum.add_argument('file', help='PDB or mmCIF coordinate file')
     vacuum.add_argument('--input-format', choices=('pdb', 'cif'), default='cif')
-    vacuum.add_argument('--parameters', required=True, help='vacuum-forcefield/1 JSON (charges, LJ and bonds)')
+    vacuum.add_argument('--parameters', required=True, help='vacuum-forcefield/1 JSON (charges, LJ, bonds, angles, torsions and impropers)')
     vacuum.add_argument('--model', help='coordinate model ID; required when multiple models are present')
     vacuum.add_argument('--verify-gradient', action='store_true',
                         help='verify every Cartesian gradient via central differences')
