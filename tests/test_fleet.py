@@ -93,7 +93,7 @@ class UnifiedCIProducerTests(unittest.TestCase):
         self.assertIn('testpaths = ["tests"]', (ROOT / "pyproject.toml").read_text(encoding="utf-8"))
         runtime = fleet.workflow_job(ROOT, "runtime", "ci.yml")
         self.assertIn("reusable-stdlib-runtime.yml@main", runtime)
-        self.assertIn('python-versions: \'["3.12"]\'', runtime)
+        self.assertIn('python-versions: \'["3.14"]\'', runtime)  # ubuntu 3.12 is the test lane's -S unittest
         self.assertIn('"os":"windows-latest","python":"3.12"', runtime)
         self.assertIn('"os":"macos-latest","python":"3.12"', runtime)
         self.assertNotIn("3.15", runtime)
@@ -103,7 +103,7 @@ class UnifiedCIProducerTests(unittest.TestCase):
         self.assertIn("python -S scripts/ci_checks.py tracked-bytecode", job)
         self.assertIn("python -S scripts/ci_checks.py unittest --log", job)
         self.assertIn("enforce-rfp: true", fleet.workflow_job(ROOT, "actionlint", "ci.yml"))
-        self.assertIn("uv run --locked pytest tests -p vendor.xprobe_pytest", job)
+        self.assertIn("uv run --locked pytest ${{ matrix.tests || 'tests' }} -p vendor.xprobe_pytest", job)
         self.assertIn("name: junit-${{ matrix.artifact }}", job)
         self.assertIn("path: reports/${{ matrix.report }}", job)
         self.assertIn("if-no-files-found: error", job)
@@ -145,13 +145,13 @@ class UnifiedCIProducerTests(unittest.TestCase):
         members = job[group:observations]
         self.assertIn("          - name: Record native pytest outcomes and JUnit\n            env:\n", members)
         self.assertIn("          - name: Run unit tests without site-packages\n"
-                      "            if: matrix.os == 'ubuntu-latest'\n", members)
+                      "            if: matrix.os == 'ubuntu-latest' && matrix.exam != 'true'\n", members)
         self.assertIn("          - name: Exercise runtime behavior without site-packages\n"
                       "            if: matrix.os != 'ubuntu-latest'\n", members)
         self.assertEqual(members.count("          - name: "), 3)
         native = members.split("- name: Record native pytest outcomes and JUnit", 1)[1].split("          - name: ", 1)[0]
-        self.assertIn("SSIS_EXAM_PROVIDER_ROOT: ${{ matrix.os == 'ubuntu-latest' && "
-                      "matrix.python-version == '3.12' && format('{0}/.test-deps/exam/FluidFullSpeedSimulation', github.workspace) || '' }}", native)
+        self.assertIn("SSIS_EXAM_PROVIDER_ROOT: ${{ matrix.exam == 'true' && "
+                      "format('{0}/.test-deps/exam/FluidFullSpeedSimulation', github.workspace) || '' }}", native)
         stdlib = members.split("- name: Run unit tests without site-packages", 1)[1].split("          - name: ", 1)[0]
         self.assertNotIn("SSIS_EXAM_PROVIDER_ROOT:", stdlib)
         self.assertIn('--log "${RUNNER_TEMP}/unittest.log"', members)
@@ -159,7 +159,7 @@ class UnifiedCIProducerTests(unittest.TestCase):
         # Ensure future pin bumps still stage both the shared engine and all
         # wave modules before the native candidate test; reject a suite-only sparse list.
         exam_step = job.split("- name: Stage pinned FFSS exam simulation provider", 1)[1].split("\n      - name:", 1)[0]
-        self.assertIn("if: matrix.os == 'ubuntu-latest' && matrix.python-version == '3.12'", exam_step)
+        self.assertIn("if: matrix.exam == 'true'", exam_step)
         self.assertRegex(job, r"(?m)^      SSIS_EXAM_PROVIDER_SHA: [0-9a-f]{40}(?: |$)")
         self.assertIn("ref: ${{ env.SSIS_EXAM_PROVIDER_SHA }}", exam_step)
         self.assertIn("path: .test-deps/exam/FluidFullSpeedSimulation", exam_step)
@@ -188,12 +188,20 @@ class UnifiedCIProducerTests(unittest.TestCase):
         pr, full, push = map(json.loads, re.findall(r"'(\[.*?\])'", matrix_line))
         pr_reports, full_reports, push_reports = map(json.loads, re.findall(r"'(\[.*?\])'", report_line))
         self.assertCountEqual([(row["os"], row["python-version"]) for row in pr],
-                              [("ubuntu-latest", "3.12"), ("ubuntu-latest", "3.15")])
+                              [("ubuntu-latest", "3.12"), ("ubuntu-latest", "3.12"), ("ubuntu-latest", "3.15")])
         self.assertCountEqual([(row["os"], row["python-version"]) for row in full],
-                              [("ubuntu-latest", "3.12"),
+                              [("ubuntu-latest", "3.12"), ("ubuntu-latest", "3.12"),
                                ("ubuntu-latest", "3.15"), ("windows-latest", "3.15"),
                                ("macos-latest", "3.15")])
         self.assertEqual(push, [row for row in full if row["os"] != "macos-latest"])
+        # The 3.12 floor and its exam lane together run the whole suite once: same glob, opposite sides.
+        for rows in (pr, full, push):
+            floor = [row for row in rows if row["python-version"] == "3.12"]
+            exam = [row for row in floor if row.get("exam") == "true"]
+            self.assertEqual(len(exam), 1)
+            self.assertEqual(exam[0]["tests"], "tests/test_exam_*.py")
+            self.assertEqual([row["tests"] for row in floor if row not in exam], ["tests --ignore-glob=*/test_exam_*"])
+            self.assertTrue(all("exam" not in row and "tests" not in row for row in rows if row["python-version"] != "3.12"))
         runtime = fleet.workflow_job(ROOT, "runtime", "ci.yml")
         extra_line = next(line for line in runtime.splitlines() if "extra-runners:" in line)
         self.assertIn("github.event_name == 'schedule' && github.event.schedule == '47 21 * * *' &&", extra_line)
