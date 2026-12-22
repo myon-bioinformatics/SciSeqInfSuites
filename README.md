@@ -152,6 +152,10 @@ python -S ssis.py wave --sample-rate 100 --samples 100 --component 3 0.5 0 --com
 
 The JSON `ssis-wave/1` contains explicit time coordinates, amplitudes, input components and sampling parameters. Limits: 32 components, 100,000 samples and 1,000,000 component evaluations. Floating-point results are deterministic for the same runtime; use tolerance-based numerical comparisons across runtimes.
 
+## Closed-form samples
+
+`ssislib.closed_form_samples.sample_closed_form(name, start=..., stop=..., steps=..., parameters=...)` evaluates one catalogued scalar closed form on an inclusive grid. `steps` is the interval count, so the result has `steps + 1` points. Each ordinate is the owning reference function at that abscissa. The catalog currently names `first_order_relaxation`, `newton_cooling_temperature`, `circular_orbit_speed` and `escape_speed`. Drawing stays with the caller.
+
 ## Collision and multi-bounce reflection primitives
 
 `ssislib.collision_primitives` provides stdlib-only, arbitrary-dimension impulse-momentum reflection, two-body oblique collisions, cancellation-free continuous time-of-impact (`toi_sphere_hyperplane`, `toi_moving_spheres`, `toi_sphere_segment`, `toi_sphere_cavity`), geometry builders (`box_walls`, `polygon_segments`), and the event-driven `trace_bounces` multi-bounce trajectory solver.
