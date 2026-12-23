@@ -97,7 +97,8 @@ class UnifiedCIProducerTests(unittest.TestCase):
         self.assertNotIn("\n  vendor-lock:", workflow)
         job = fleet.workflow_job(ROOT, "test", "ci.yml")
         self.assertIn("runs-on: ${{ matrix.os }}", job)
-        self.assertIn('uv run --no-project --managed-python --python "$python" -- python -S -m unittest discover -s tests -p test_sequence_readers.py -v', job)
+        self.assertIn("python -S -m unittest discover -s tests -p test_sequence_readers.py -v", job)
+        self.assertIn('run: uv run --no-project --managed-python --python "${{ matrix.runtime }}" -- python -S -m unittest discover -s tests -p test_sequence_readers.py -v', job)
         self.assertIn("python -S scripts/ci_checks.py tracked-bytecode", job)
         self.assertIn("python -S scripts/ci_checks.py unittest --log", job)
         self.assertIn("enforce-rfp: true", fleet.workflow_job(ROOT, "actionlint", "ci.yml"))
@@ -145,8 +146,10 @@ class UnifiedCIProducerTests(unittest.TestCase):
         self.assertIn("          - name: Run unit tests without site-packages\n"
                       "            if: matrix.os == 'ubuntu-latest' && matrix.exam != 'true'\n", members)
         self.assertIn("          - name: Exercise runtime behavior without site-packages\n"
+                      "            if: matrix.os != 'ubuntu-latest'\n", members)
+        self.assertIn("          - name: Exercise the runtime range without site-packages\n"
                       "            if: matrix.runtime\n", members)
-        self.assertEqual(members.count("          - name: "), 3)
+        self.assertEqual(members.count("          - name: "), 4)
         native = members.split("- name: Record native pytest outcomes and JUnit", 1)[1].split("          - name: ", 1)[0]
         self.assertIn("SSIS_EXAM_PROVIDER_ROOT: ${{ matrix.exam == 'true' && "
                       "format('{0}/.test-deps/exam/FluidFullSpeedSimulation', github.workspace) || '' }}", native)
@@ -262,10 +265,10 @@ class UnifiedCIProducerTests(unittest.TestCase):
             self.assertEqual(exam[0]["tests"], "tests/test_exam_*.py")
             self.assertEqual([row["tests"] for row in floor if row not in exam], ["tests --ignore-glob=*/test_exam_*"])
             self.assertTrue(all("exam" not in row and "tests" not in row for row in rows if row["python-version"] != "3.12"))
-        # 🧱 -S runtime lanes on versions the -S unittest skips: 3.14 beside the exam floor, 3.15 and 3.12 on the desktops.
+        # 🧱 -S runtime lanes on versions no other -S run covers: 3.14 beside the exam floor, the 3.12 floor on the desktops.
         for rows in (pr, full, push):
             self.assertEqual({row["artifact"]: row["runtime"] for row in rows if "runtime" in row},
-                             {row["artifact"]: "3.14" if row.get("exam") == "true" else "3.15 3.12"
+                             {row["artifact"]: "3.14" if row.get("exam") == "true" else "3.12"
                               for row in rows if row.get("exam") == "true" or row["os"] != "ubuntu-latest"})
         for rows, reports in ((pr, pr_reports), (full, full_reports), (push, push_reports)):
             self.assertEqual(len({row["artifact"] for row in rows}), len(rows))
