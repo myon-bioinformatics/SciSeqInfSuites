@@ -173,6 +173,69 @@ class UnifiedCIProducerTests(unittest.TestCase):
         self.assertNotIn("continue-on-error", job)
         self.assertNotIn("background:", job)
 
+    def _assert_sentinel_gate(self, job):
+        # 🐺 Err-o-RoadRunner watches the Linux pytest producers; 🎭 NagoyAction gates the declared propositions on its observation.
+        deps, facts = ".test-deps/sentinel", "reports/sentinel/sentinel-facts.json"
+        observed = "        if: ${{ !cancelled() && hashFiles('reports/sentinel/sentinel-facts.json') != '' }}"
+        suite = ("uv run --locked pytest ${{ matrix.tests || 'tests' }} -p vendor.xprobe_pytest --xprobe-jsonl=reports/pytest-events.jsonl"
+                 ' --xprobe-repository="${{ github.repository }}" --xprobe-commit-sha="${{ steps.checkout.outputs.commit }}"'
+                 " --junitxml=reports/${{ matrix.report }}")
+        native = job.split("          - name: Record native pytest outcomes and JUnit\n", 1)[1].split("          - name: ", 1)[0]
+        lines = [line.strip() for line in native.split("            run: >-\n", 1)[1].splitlines()]
+        self.assertEqual(lines, [  # Linux only (/proc facts); default --exit-mode child: the step's exit code is pytest's
+            "${{ matrix.os == 'ubuntu-latest' && format('python -S " + deps + "/erroroadrunner/erroroadrunner.py run --timeout 480 --summary"
+            " --junit reports/{0} --report-json reports/sentinel/sentinel.json --facts-json " + facts +
+            ' --require "finishes=timed_out == false" --require "not_hung=hung == false"'
+            ' --expect "keeps_talking=longest_silence_seconds < 120" --\', matrix.report) || \'\' }}', suite])
+        steps = job.split("\n      - ")
+        raw = next(i for i, step in enumerate(steps) if step.startswith("name: Preserve raw JUnit\n"))
+        gate, keep = steps[raw + 1], steps[raw + 2]
+        self.assertIn(observed, gate.splitlines())
+        self.assertNotIn("continue-on-error", gate)
+        folded = " ".join(line.strip() for line in gate.split("        run: >-\n", 1)[1].splitlines() if line.startswith("          "))
+        self.assertEqual(folded, (
+            f"python -S {deps}/nagoyaction/nagoyaction.py role-report {facts} --observation run={facts}"
+            ' --scope "${{ github.run_id }}/attempt-${{ github.run_attempt }}/${{ matrix.artifact }}"'
+            f" --onto-source {deps}/onto/onto.py --pyth-source {deps}/pythdragoras/pythlib/conditions.py"
+            f" --saka-source {deps}/sakanalytics/sakalib/metrics.py --report reports/sentinel/role-report.json"))
+        # Not junit-*: the collector's expected reports stay exact.
+        for expected in ("uses: actions/upload-artifact@", observed.strip(), "          name: sentinel-${{ matrix.artifact }}",
+                         "          path: reports/sentinel/", "          if-no-files-found: error", "          retention-days: 14"):
+            self.assertIn(expected, keep)
+        providers = {}
+        for step in steps[:raw]:
+            if f"          path: {deps}/" in step:
+                providers[step.split("          repository: ", 1)[1].splitlines()[0]] = step
+        self.assertEqual(sorted(providers), [f"myon-bioinformatics/{name}" for name in (
+            "Err-o-RoadRunner", "NagoyAction", "ONTO", "PythDRagoras", "SakAnalytics")])
+        for step in providers.values():  # 🔁 own sources follow main; only the files the two commands load
+            for expected in ("          ref: main", "          sparse-checkout: |", "          sparse-checkout-cone-mode: false",
+                             "          persist-credentials: false", "        if: matrix.os == 'ubuntu-latest'"):
+                self.assertIn(expected, step.splitlines())
+            self.assertLess(job.index(step), job.index("      - parallel:\n"))
+
+    def test_linux_pytest_runs_under_the_sentinel_and_its_propositions_gate_the_job(self):
+        job = fleet.workflow_job(ROOT, "test", "ci.yml")
+        self._assert_sentinel_gate(job)
+        self.assertIn("    timeout-minutes: 15\n", job)
+        gate_if = ("      - name: Gate the pytest observation on its declared propositions\n"
+                   "        if: ${{ !cancelled() && hashFiles('reports/sentinel/sentinel-facts.json') != '' }}")
+        for old, new in (
+                (' --require "not_hung=hung == false"', ""),
+                ("run --timeout 480 --summary", "run --timeout 480 --summary --exit-mode signal"),
+                ("matrix.os == 'ubuntu-latest' && format('python -S", "format('python -S"),
+                (gate_if, gate_if + "\n        continue-on-error: true"),
+                ("--observation run=reports/sentinel/sentinel-facts.json", "--observation run=reports/other.json"),
+                ("name: sentinel-${{ matrix.artifact }}", "name: junit-sentinel-${{ matrix.artifact }}"),
+                ("--junitxml=reports/${{ matrix.report }}\n", "--junitxml=reports/${{ matrix.report }} || true\n"),
+                ("repository: myon-bioinformatics/PythDRagoras\n          ref: main\n          path: .test-deps/sentinel",
+                 "repository: myon-bioinformatics/PythDRagoras\n          ref: v1\n          path: .test-deps/sentinel")):
+            with self.subTest(broken=new or old):
+                mutated = job.replace(old, new)
+                self.assertNotEqual(job, mutated)
+                with self.assertRaises((AssertionError, StopIteration)):
+                    self._assert_sentinel_gate(mutated)
+
     def test_matrix_reports_match_collector_exactly(self):
         job = fleet.workflow_job(ROOT, "test", "ci.yml")
         collector = fleet.workflow_job(ROOT, "failure-identity", "ci.yml")
