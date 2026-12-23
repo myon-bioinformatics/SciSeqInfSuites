@@ -15,18 +15,10 @@ Sign conventions
 
 from __future__ import annotations
 
-import math
-
 from ssislib.exam_science_common import H_PLANCK, _positive_int
 from ssislib.vacuum_validation import _finite
 
 __all__ = ("infinite_well_energy",)
-
-
-def _finite_result(value: float, name: str) -> float:
-    if not math.isfinite(value):
-        raise ValueError(f"{name} must be a finite number")
-    return float(value)
 
 
 def infinite_well_energy(
@@ -39,4 +31,4 @@ def infinite_well_energy(
     length = _finite(well_length_m, "well_length_m", positive=True)
     mass = _finite(mass_kg, "mass_kg", positive=True)
     energy = (n * n * H_PLANCK * H_PLANCK) / (8.0 * mass * length * length)
-    return _finite_result(energy, "infinite_well_energy")
+    return _finite(energy, "infinite_well_energy")

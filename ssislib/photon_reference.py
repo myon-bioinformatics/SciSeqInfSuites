@@ -18,8 +18,6 @@ Sign conventions
 
 from __future__ import annotations
 
-import math
-
 from ssislib.exam_science_common import C_LIGHT, H_PLANCK
 from ssislib.vacuum_validation import _finite
 
@@ -30,25 +28,19 @@ __all__ = (
 )
 
 
-def _finite_result(value: float, name: str) -> float:
-    if not math.isfinite(value):
-        raise ValueError(f"{name} must be a finite number")
-    return float(value)
-
-
 def photon_energy_from_frequency(frequency_hz: float) -> float:
     """Return photon energy ``E = h f`` [J]."""
     frequency = _finite(frequency_hz, "frequency_hz", positive=True)
-    return _finite_result(H_PLANCK * frequency, "photon_energy_from_frequency")
+    return _finite(H_PLANCK * frequency, "photon_energy_from_frequency")
 
 
 def photon_energy_from_wavelength(wavelength_m: float) -> float:
     """Return photon energy ``E = h c / λ`` [J]."""
     wavelength = _finite(wavelength_m, "wavelength_m", positive=True)
-    return _finite_result(H_PLANCK * C_LIGHT / wavelength, "photon_energy_from_wavelength")
+    return _finite(H_PLANCK * C_LIGHT / wavelength, "photon_energy_from_wavelength")
 
 
 def photon_momentum_from_wavelength(wavelength_m: float) -> float:
     """Return photon momentum magnitude ``p = h / λ`` [kg m/s]."""
     wavelength = _finite(wavelength_m, "wavelength_m", positive=True)
-    return _finite_result(H_PLANCK / wavelength, "photon_momentum_from_wavelength")
+    return _finite(H_PLANCK / wavelength, "photon_momentum_from_wavelength")

@@ -55,12 +55,6 @@ __all__ = (
 )
 
 
-def _finite_result(value: float, name: str) -> float:
-    if not math.isfinite(value):
-        raise ValueError(f"{name} must be a finite number")
-    return float(value)
-
-
 def _gamma(value: float) -> float:
     gamma = _finite(value, "gamma")
     if gamma <= 1.0:
@@ -73,7 +67,7 @@ def ideal_gas_pressure(n_mol: float, temperature_k: float, volume_m3: float) -> 
     n = _finite(n_mol, "n_mol", positive=True)
     temperature = _finite(temperature_k, "temperature_k", positive=True)
     volume = _finite(volume_m3, "volume_m3", positive=True)
-    return _finite_result(n * R_GAS * temperature / volume, "ideal_gas_pressure")
+    return _finite(n * R_GAS * temperature / volume, "ideal_gas_pressure")
 
 
 def ideal_gas_volume(n_mol: float, temperature_k: float, pressure_pa: float) -> float:
@@ -81,7 +75,7 @@ def ideal_gas_volume(n_mol: float, temperature_k: float, pressure_pa: float) -> 
     n = _finite(n_mol, "n_mol", positive=True)
     temperature = _finite(temperature_k, "temperature_k", positive=True)
     pressure = _finite(pressure_pa, "pressure_pa", positive=True)
-    return _finite_result(n * R_GAS * temperature / pressure, "ideal_gas_volume")
+    return _finite(n * R_GAS * temperature / pressure, "ideal_gas_volume")
 
 
 def ideal_gas_moles(pressure_pa: float, volume_m3: float, temperature_k: float) -> float:
@@ -89,7 +83,7 @@ def ideal_gas_moles(pressure_pa: float, volume_m3: float, temperature_k: float) 
     pressure = _finite(pressure_pa, "pressure_pa", positive=True)
     volume = _finite(volume_m3, "volume_m3", positive=True)
     temperature = _finite(temperature_k, "temperature_k", positive=True)
-    return _finite_result(pressure * volume / (R_GAS * temperature), "ideal_gas_moles")
+    return _finite(pressure * volume / (R_GAS * temperature), "ideal_gas_moles")
 
 
 def ideal_gas_temperature(pressure_pa: float, volume_m3: float, n_mol: float) -> float:
@@ -97,14 +91,14 @@ def ideal_gas_temperature(pressure_pa: float, volume_m3: float, n_mol: float) ->
     pressure = _finite(pressure_pa, "pressure_pa", positive=True)
     volume = _finite(volume_m3, "volume_m3", positive=True)
     n = _finite(n_mol, "n_mol", positive=True)
-    return _finite_result(pressure * volume / (n * R_GAS), "ideal_gas_temperature")
+    return _finite(pressure * volume / (n * R_GAS), "ideal_gas_temperature")
 
 
 def first_law_internal_energy_change(heat_j: float, work_by_system_j: float) -> float:
     """Return ``ΔU = Q − W`` [J], with ``W`` the work done by the system."""
     heat = _finite(heat_j, "heat_j")
     work = _finite(work_by_system_j, "work_by_system_j")
-    return _finite_result(heat - work, "first_law_internal_energy_change")
+    return _finite(heat - work, "first_law_internal_energy_change")
 
 
 def reversible_isothermal_ideal_gas(
@@ -119,7 +113,7 @@ def reversible_isothermal_ideal_gas(
     volume1 = _finite(volume1_m3, "volume1_m3", positive=True)
     volume2 = _finite(volume2_m3, "volume2_m3", positive=True)
     work = n * R_GAS * temperature * math.log(volume2 / volume1)
-    work = _finite_result(work, "work_by_system_j")
+    work = _finite(work, "work_by_system_j")
     return {
         "delta_u_j": 0.0,
         "work_by_system_j": work,
@@ -139,7 +133,7 @@ def adiabatic_temperature(
     volume2 = _finite(volume2_m3, "volume2_m3", positive=True)
     gamma_value = _gamma(gamma)
     temperature2 = temperature1 * (volume1 / volume2) ** (gamma_value - 1.0)
-    return _finite_result(temperature2, "adiabatic_temperature")
+    return _finite(temperature2, "adiabatic_temperature")
 
 
 def adiabatic_pressure(
@@ -154,7 +148,7 @@ def adiabatic_pressure(
     volume2 = _finite(volume2_m3, "volume2_m3", positive=True)
     gamma_value = _gamma(gamma)
     pressure2 = pressure1 * (volume1 / volume2) ** gamma_value
-    return _finite_result(pressure2, "adiabatic_pressure")
+    return _finite(pressure2, "adiabatic_pressure")
 
 
 def reversible_adiabatic_ideal_gas(
@@ -179,8 +173,8 @@ def reversible_adiabatic_ideal_gas(
     pressure2 = adiabatic_pressure(pressure1, volume1, volume2, gamma_value)
     heat_capacity_v = ideal_gas_molar_cv(gamma_value)
     delta_u = n * heat_capacity_v * (temperature2 - temperature1)
-    delta_u = _finite_result(delta_u, "delta_u_j")
-    work = _finite_result(-delta_u, "work_by_system_j")
+    delta_u = _finite(delta_u, "delta_u_j")
+    work = _finite(-delta_u, "work_by_system_j")
     return {
         "temperature2_k": temperature2,
         "pressure1_pa": pressure1,
@@ -195,18 +189,18 @@ def reversible_adiabatic_ideal_gas(
 def ideal_gas_molar_cv(gamma: float) -> float:
     """Return molar ``C_V = R / (γ − 1)`` [J mol⁻¹ K⁻¹]."""
     gamma_value = _gamma(gamma)
-    return _finite_result(R_GAS / (gamma_value - 1.0), "ideal_gas_molar_cv")
+    return _finite(R_GAS / (gamma_value - 1.0), "ideal_gas_molar_cv")
 
 
 def ideal_gas_molar_cp(gamma: float) -> float:
     """Return molar ``C_P = γ R / (γ − 1)`` [J mol⁻¹ K⁻¹]."""
     gamma_value = _gamma(gamma)
-    return _finite_result(gamma_value * R_GAS / (gamma_value - 1.0), "ideal_gas_molar_cp")
+    return _finite(gamma_value * R_GAS / (gamma_value - 1.0), "ideal_gas_molar_cp")
 
 
 def mayer_cp_minus_cv(gamma: float) -> float:
     """Return Mayer's difference ``C_P − C_V`` [J mol⁻¹ K⁻¹], equal to ``R``."""
-    return _finite_result(
+    return _finite(
         ideal_gas_molar_cp(gamma) - ideal_gas_molar_cv(gamma),
         "mayer_cp_minus_cv",
     )
@@ -222,7 +216,7 @@ def ideal_gas_internal_energy(
     temperature = _finite(temperature_k, "temperature_k", positive=True)
     degrees = _finite(degrees_of_freedom, "degrees_of_freedom", positive=True)
     energy = 0.5 * degrees * n * R_GAS * temperature
-    return _finite_result(energy, "ideal_gas_internal_energy")
+    return _finite(energy, "ideal_gas_internal_energy")
 
 
 def ideal_gas_heat_capacity_energy(
@@ -234,14 +228,14 @@ def ideal_gas_heat_capacity_energy(
     n = _finite(n_mol, "n_mol", positive=True)
     capacity = _finite(molar_heat_capacity, "molar_heat_capacity", positive=True)
     delta = _finite(delta_temperature_k, "delta_temperature_k")
-    return _finite_result(n * capacity * delta, "ideal_gas_heat_capacity_energy")
+    return _finite(n * capacity * delta, "ideal_gas_heat_capacity_energy")
 
 
 def isobaric_work_by_system(pressure_pa: float, volume_change_m3: float) -> float:
     """Return isobaric work ``W = P ΔV`` [J] done by the system."""
     pressure = _finite(pressure_pa, "pressure_pa", positive=True)
     volume_change = _finite(volume_change_m3, "volume_change_m3")
-    return _finite_result(pressure * volume_change, "isobaric_work_by_system")
+    return _finite(pressure * volume_change, "isobaric_work_by_system")
 
 
 def ideal_gas_enthalpy(
@@ -253,7 +247,7 @@ def ideal_gas_enthalpy(
     energy = _finite(internal_energy_j, "internal_energy_j")
     pressure = _finite(pressure_pa, "pressure_pa", positive=True)
     volume = _finite(volume_m3, "volume_m3", positive=True)
-    return _finite_result(energy + pressure * volume, "ideal_gas_enthalpy")
+    return _finite(energy + pressure * volume, "ideal_gas_enthalpy")
 
 
 def reversible_isochoric_ideal_gas(
@@ -285,7 +279,7 @@ def reversible_isobaric_ideal_gas(
     temperature2 = _finite(temperature2_k, "temperature2_k", positive=True)
     delta = temperature2 - temperature1
     heat = ideal_gas_heat_capacity_energy(n, ideal_gas_molar_cp(gamma), delta)
-    work = _finite_result(n * R_GAS * delta, "work_by_system_j")
+    work = _finite(n * R_GAS * delta, "work_by_system_j")
     delta_u = first_law_internal_energy_change(heat, work)
     return {
         "delta_u_j": delta_u,

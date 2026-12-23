@@ -29,18 +29,12 @@ __all__ = (
 )
 
 
-def _finite_result(value: float, name: str) -> float:
-    if not math.isfinite(value):
-        raise ValueError(f"{name} must be a finite number")
-    return float(value)
-
-
 def spherical_sound_intensity(power_w: float, radius_m: float) -> float:
     """Return spherical intensity ``I = P / (4 π r²)`` [W/m²]."""
     power = _finite(power_w, "power_w", positive=True)
     radius = _finite(radius_m, "radius_m", positive=True)
     intensity = power / (4.0 * math.pi * radius * radius)
-    return _finite_result(intensity, "spherical_sound_intensity")
+    return _finite(intensity, "spherical_sound_intensity")
 
 
 def sound_intensity_level(
@@ -50,4 +44,4 @@ def sound_intensity_level(
     """Return intensity level ``β = 10 log10(I / I0)`` [dB]."""
     intensity = _finite(intensity_w_m2, "intensity_w_m2", positive=True)
     reference = _finite(reference_w_m2, "reference_w_m2", positive=True)
-    return _finite_result(10.0 * math.log10(intensity / reference), "sound_intensity_level")
+    return _finite(10.0 * math.log10(intensity / reference), "sound_intensity_level")

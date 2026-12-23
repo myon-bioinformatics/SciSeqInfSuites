@@ -31,12 +31,6 @@ __all__ = (
 )
 
 
-def _finite_result(value: float, name: str) -> float:
-    if not math.isfinite(value):
-        raise ValueError(f"{name} must be a finite number")
-    return float(value)
-
-
 def infinite_line_charge_field(
     linear_density_c_per_m: float,
     radius_m: float,
@@ -47,7 +41,7 @@ def infinite_line_charge_field(
     radius = _finite(radius_m, "radius_m", positive=True)
     permittivity = _finite(epsilon0, "epsilon0", positive=True)
     field = density / (2.0 * math.pi * permittivity * radius)
-    return _finite_result(field, "infinite_line_charge_field")
+    return _finite(field, "infinite_line_charge_field")
 
 
 def infinite_sheet_electric_field(
@@ -57,4 +51,4 @@ def infinite_sheet_electric_field(
     """Return the signed nonconducting-sheet field ``E = σ / (2 ε₀)`` [V/m]."""
     density = _finite(surface_density_c_per_m2, "surface_density_c_per_m2")
     permittivity = _finite(epsilon0, "epsilon0", positive=True)
-    return _finite_result(density / (2.0 * permittivity), "infinite_sheet_electric_field")
+    return _finite(density / (2.0 * permittivity), "infinite_sheet_electric_field")

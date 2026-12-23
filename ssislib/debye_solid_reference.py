@@ -29,12 +29,6 @@ __all__ = (
 )
 
 
-def _finite_result(value: float, name: str) -> float:
-    if not math.isfinite(value):
-        raise ValueError(f"{name} must be a finite number")
-    return float(value)
-
-
 def debye_low_temperature_heat_capacity(
     moles: float,
     temperature_k: float,
@@ -45,7 +39,7 @@ def debye_low_temperature_heat_capacity(
     temperature = _finite(temperature_k, "temperature_k", positive=True)
     debye = _finite(debye_temperature_k, "debye_temperature_k", positive=True)
     capacity = (12.0 / 5.0) * (math.pi ** 4) * n_mol * R_GAS * (temperature / debye) ** 3
-    return _finite_result(capacity, "debye_low_temperature_heat_capacity")
+    return _finite(capacity, "debye_low_temperature_heat_capacity")
 
 
 def debye_low_temperature_energy(
@@ -58,4 +52,4 @@ def debye_low_temperature_energy(
     temperature = _finite(temperature_k, "temperature_k", positive=True)
     debye = _finite(debye_temperature_k, "debye_temperature_k", positive=True)
     energy = (3.0 / 5.0) * (math.pi ** 4) * n_mol * R_GAS * (temperature ** 4) / (debye ** 3)
-    return _finite_result(energy, "debye_low_temperature_energy")
+    return _finite(energy, "debye_low_temperature_energy")

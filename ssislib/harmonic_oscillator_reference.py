@@ -28,12 +28,6 @@ __all__ = (
 )
 
 
-def _finite_result(value: float, name: str) -> float:
-    if not math.isfinite(value):
-        raise ValueError(f"{name} must be a finite number")
-    return float(value)
-
-
 def _nonnegative_int(value: Any, name: str) -> int:
     if isinstance(value, bool) or not isinstance(value, int) or value < 0:
         raise ValueError(f"{name} must be a nonnegative integer")
@@ -45,7 +39,7 @@ def harmonic_oscillator_energy(quantum_n: int, frequency_hz: float) -> float:
     n = _nonnegative_int(quantum_n, "quantum_n")
     frequency = _finite(frequency_hz, "frequency_hz", positive=True)
     energy = (n + 0.5) * H_PLANCK * frequency
-    return _finite_result(energy, "harmonic_oscillator_energy")
+    return _finite(energy, "harmonic_oscillator_energy")
 
 
 def harmonic_zero_point_energy(frequency_hz: float) -> float:
@@ -62,4 +56,4 @@ def harmonic_oscillator_thermal_energy(frequency_hz: float, temperature_k: float
     if reduced > 700.0:
         return zero
     thermal = zero + (H_PLANCK * frequency) / math.expm1(reduced)
-    return _finite_result(thermal, "harmonic_oscillator_thermal_energy")
+    return _finite(thermal, "harmonic_oscillator_thermal_energy")

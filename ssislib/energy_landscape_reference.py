@@ -33,12 +33,6 @@ __all__ = (
 )
 
 
-def _finite_result(value: float, name: str) -> float:
-    if not math.isfinite(value):
-        raise ValueError(f"{name} must be a finite number")
-    return float(value)
-
-
 def lennard_jones_potential(
     separation_m: float,
     epsilon_j: float,
@@ -51,13 +45,13 @@ def lennard_jones_potential(
     ratio = sigma / separation
     ratio6 = ratio ** 6
     potential = 4.0 * epsilon * (ratio6 * ratio6 - ratio6)
-    return _finite_result(potential, "lennard_jones_potential")
+    return _finite(potential, "lennard_jones_potential")
 
 
 def lennard_jones_minimum_separation(sigma_m: float) -> float:
     """Return the Lennard-Jones minimum separation ``2^(1/6) σ`` [m]."""
     sigma = _finite(sigma_m, "sigma_m", positive=True)
-    return _finite_result(sigma * (2.0 ** (1.0 / 6.0)), "lennard_jones_minimum_separation")
+    return _finite(sigma * (2.0 ** (1.0 / 6.0)), "lennard_jones_minimum_separation")
 
 
 def morse_potential(
@@ -73,7 +67,7 @@ def morse_potential(
     equilibrium = _finite(equilibrium_m, "equilibrium_m", positive=True)
     displacement = math.exp(-width * (separation - equilibrium))
     potential = depth * (1.0 - displacement) ** 2 - depth
-    return _finite_result(potential, "morse_potential")
+    return _finite(potential, "morse_potential")
 
 
 def double_well_potential(
@@ -86,7 +80,7 @@ def double_well_potential(
     quartic = _finite(quartic_j_per_m4, "quartic_j_per_m4", positive=True)
     offset = _finite(well_offset_m, "well_offset_m", positive=True)
     potential = quartic * (coordinate * coordinate - offset * offset) ** 2
-    return _finite_result(potential, "double_well_potential")
+    return _finite(potential, "double_well_potential")
 
 
 def double_well_barrier_j(quartic_j_per_m4: float, well_offset_m: float) -> float:

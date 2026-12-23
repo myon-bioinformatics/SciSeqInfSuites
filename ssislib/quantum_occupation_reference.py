@@ -29,12 +29,6 @@ __all__ = (
 )
 
 
-def _finite_result(value: float, name: str) -> float:
-    if not math.isfinite(value):
-        raise ValueError(f"{name} must be a finite number")
-    return float(value)
-
-
 def _reduced_energy(
     energy_j: float,
     chemical_potential_j: float,
@@ -57,7 +51,7 @@ def fermi_dirac_occupation_probability(
         return 0.0
     if reduced < -500.0:
         return 1.0
-    return _finite_result(1.0 / (1.0 + math.exp(reduced)), "fermi_dirac_occupation_probability")
+    return _finite(1.0 / (1.0 + math.exp(reduced)), "fermi_dirac_occupation_probability")
 
 
 def bose_einstein_occupation(
@@ -71,4 +65,4 @@ def bose_einstein_occupation(
         raise ValueError("energy_j must be greater than chemical_potential_j")
     if reduced > 745.0:
         return 0.0
-    return _finite_result(1.0 / math.expm1(reduced), "bose_einstein_occupation")
+    return _finite(1.0 / math.expm1(reduced), "bose_einstein_occupation")

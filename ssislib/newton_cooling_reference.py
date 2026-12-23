@@ -25,12 +25,6 @@ __all__ = (
 )
 
 
-def _finite_result(value: float, name: str) -> float:
-    if not math.isfinite(value):
-        raise ValueError(f"{name} must be a finite number")
-    return float(value)
-
-
 def newton_cooling_rate(
     temperature_k: float,
     environment_k: float,
@@ -40,7 +34,7 @@ def newton_cooling_rate(
     temperature = _finite(temperature_k, "temperature_k", positive=True)
     environment = _finite(environment_k, "environment_k", positive=True)
     cooling = _finite(cooling_constant_per_s, "cooling_constant_per_s", positive=True)
-    return _finite_result(-cooling * (temperature - environment), "newton_cooling_rate")
+    return _finite(-cooling * (temperature - environment), "newton_cooling_rate")
 
 
 def newton_cooling_temperature(
@@ -55,4 +49,4 @@ def newton_cooling_temperature(
     cooling = _finite(cooling_constant_per_s, "cooling_constant_per_s", positive=True)
     time = _finite(time_s, "time_s", nonnegative=True)
     temperature = environment + (initial - environment) * math.exp(-cooling * time)
-    return _finite_result(temperature, "newton_cooling_temperature")
+    return _finite(temperature, "newton_cooling_temperature")

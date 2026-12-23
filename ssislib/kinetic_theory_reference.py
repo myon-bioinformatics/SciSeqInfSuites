@@ -39,15 +39,9 @@ __all__ = (
 )
 
 
-def _finite_result(value: float, name: str) -> float:
-    if not math.isfinite(value):
-        raise ValueError(f"{name} must be a finite number")
-    return float(value)
-
-
 def avogadro_number() -> float:
     """Return Avogadro's number ``N_A = R / k_B`` [1/mol]."""
-    return _finite_result(R_GAS / K_BOLTZMANN, "avogadro_number")
+    return _finite(R_GAS / K_BOLTZMANN, "avogadro_number")
 
 
 def rms_speed(temperature_k: float, molar_mass_kg_per_mol: float) -> float:
@@ -55,18 +49,18 @@ def rms_speed(temperature_k: float, molar_mass_kg_per_mol: float) -> float:
     temperature = _finite(temperature_k, "temperature_k", positive=True)
     molar_mass = _finite(molar_mass_kg_per_mol, "molar_mass_kg_per_mol", positive=True)
     speed = math.sqrt(3.0 * R_GAS * temperature / molar_mass)
-    return _finite_result(speed, "rms_speed")
+    return _finite(speed, "rms_speed")
 
 
 def mean_molecular_translational_energy(temperature_k: float) -> float:
     """Return mean translational kinetic energy per molecule ``(3/2) k_B T`` [J]."""
     temperature = _finite(temperature_k, "temperature_k", positive=True)
     energy = 1.5 * K_BOLTZMANN * temperature
-    return _finite_result(energy, "mean_molecular_translational_energy")
+    return _finite(energy, "mean_molecular_translational_energy")
 
 
 def molar_mean_translational_energy(temperature_k: float) -> float:
     """Return mean translational kinetic energy per mole ``(3/2) R T`` [J/mol]."""
     temperature = _finite(temperature_k, "temperature_k", positive=True)
     energy = 1.5 * R_GAS * temperature
-    return _finite_result(energy, "molar_mean_translational_energy")
+    return _finite(energy, "molar_mean_translational_energy")

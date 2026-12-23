@@ -24,8 +24,6 @@ Sign conventions
 
 from __future__ import annotations
 
-import math
-
 from ssislib.vacuum_validation import _finite
 
 __all__ = (
@@ -36,12 +34,6 @@ __all__ = (
 )
 
 
-def _finite_result(value: float, name: str) -> float:
-    if not math.isfinite(value):
-        raise ValueError(f"{name} must be a finite number")
-    return float(value)
-
-
 def shear_modulus(shear_stress_pa: float, shear_strain: float) -> float:
     """Return shear modulus ``G = τ / γ`` [Pa] for nonzero shear strain."""
     stress = _finite(shear_stress_pa, "shear_stress_pa")
@@ -49,7 +41,7 @@ def shear_modulus(shear_stress_pa: float, shear_strain: float) -> float:
     if strain == 0.0:
         raise ValueError("shear_strain must be nonzero")
     modulus = stress / strain
-    return _finite_result(modulus, "shear_modulus")
+    return _finite(modulus, "shear_modulus")
 
 
 def bulk_modulus(
@@ -65,7 +57,7 @@ def bulk_modulus(
     if strain == 0.0:
         raise ValueError("volume strain must be nonzero")
     modulus = -pressure_change / strain
-    return _finite_result(modulus, "bulk_modulus")
+    return _finite(modulus, "bulk_modulus")
 
 
 def isotropic_young_from_shear(shear_modulus_pa: float, poisson_ratio: float) -> float:
@@ -75,7 +67,7 @@ def isotropic_young_from_shear(shear_modulus_pa: float, poisson_ratio: float) ->
     if nu <= -1.0:
         raise ValueError("poisson_ratio must be greater than -1")
     young = 2.0 * shear * (1.0 + nu)
-    return _finite_result(young, "isotropic_young_from_shear")
+    return _finite(young, "isotropic_young_from_shear")
 
 
 def isotropic_young_from_bulk(bulk_modulus_pa: float, poisson_ratio: float) -> float:
@@ -85,4 +77,4 @@ def isotropic_young_from_bulk(bulk_modulus_pa: float, poisson_ratio: float) -> f
     if nu >= 0.5:
         raise ValueError("poisson_ratio must be less than 1/2")
     young = 3.0 * bulk * (1.0 - 2.0 * nu)
-    return _finite_result(young, "isotropic_young_from_bulk")
+    return _finite(young, "isotropic_young_from_bulk")

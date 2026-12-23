@@ -13,20 +13,12 @@ Sign conventions
 
 from __future__ import annotations
 
-import math
-
 from ssislib.vacuum_validation import _finite
 
 __all__ = (
     "resistance_from_resistivity",
     "resistivity_from_resistance",
 )
-
-
-def _finite_result(value: float, name: str) -> float:
-    if not math.isfinite(value):
-        raise ValueError(f"{name} must be a finite number")
-    return float(value)
 
 
 def resistance_from_resistivity(
@@ -38,7 +30,7 @@ def resistance_from_resistivity(
     resistivity = _finite(resistivity_ohm_m, "resistivity_ohm_m", positive=True)
     length = _finite(length_m, "length_m", positive=True)
     area = _finite(area_m2, "area_m2", positive=True)
-    return _finite_result(resistivity * length / area, "resistance_from_resistivity")
+    return _finite(resistivity * length / area, "resistance_from_resistivity")
 
 
 def resistivity_from_resistance(
@@ -50,4 +42,4 @@ def resistivity_from_resistance(
     resistance = _finite(resistance_ohm, "resistance_ohm", positive=True)
     length = _finite(length_m, "length_m", positive=True)
     area = _finite(area_m2, "area_m2", positive=True)
-    return _finite_result(resistance * area / length, "resistivity_from_resistance")
+    return _finite(resistance * area / length, "resistivity_from_resistance")

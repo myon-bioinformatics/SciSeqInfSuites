@@ -21,8 +21,6 @@ Sign conventions
 
 from __future__ import annotations
 
-import math
-
 from ssislib.poisson_ratio_reference import engineering_strain
 from ssislib.vacuum_validation import _finite
 
@@ -37,17 +35,11 @@ __all__ = (
 )
 
 
-def _finite_result(value: float, name: str) -> float:
-    if not math.isfinite(value):
-        raise ValueError(f"{name} must be a finite number")
-    return float(value)
-
-
 def engineering_stress(force_n: float, area_m2: float) -> float:
     """Return engineering stress ``σ = F / A`` [Pa], signed with the force."""
     force = _finite(force_n, "force_n")
     area = _finite(area_m2, "area_m2", positive=True)
-    return _finite_result(force / area, "engineering_stress")
+    return _finite(force / area, "engineering_stress")
 
 
 def young_modulus(stress_pa: float, strain: float) -> float:
@@ -57,7 +49,7 @@ def young_modulus(stress_pa: float, strain: float) -> float:
     if strain_value == 0.0:
         raise ValueError("strain must be nonzero")
     modulus = stress / strain_value
-    return _finite_result(modulus, "young_modulus")
+    return _finite(modulus, "young_modulus")
 
 
 def young_modulus_from_extension(
@@ -83,25 +75,25 @@ def axial_extension(
     length = _finite(length_m, "length_m", positive=True)
     area = _finite(area_m2, "area_m2", positive=True)
     modulus = _finite(young_modulus_pa, "young_modulus_pa", positive=True)
-    return _finite_result(force * length / (area * modulus), "axial_extension")
+    return _finite(force * length / (area * modulus), "axial_extension")
 
 
 def axial_strain_energy(force_n: float, extension_m: float) -> float:
     """Return axial strain energy ``U = (1/2) F ΔL`` [J]."""
     force = _finite(force_n, "force_n")
     extension = _finite(extension_m, "extension_m")
-    return _finite_result(0.5 * force * extension, "axial_strain_energy")
+    return _finite(0.5 * force * extension, "axial_strain_energy")
 
 
 def strain_energy_density_from_stress(stress_pa: float, young_modulus_pa: float) -> float:
     """Return strain-energy density ``u = σ² / (2 E)`` [J/m³]."""
     stress = _finite(stress_pa, "stress_pa")
     modulus = _finite(young_modulus_pa, "young_modulus_pa", positive=True)
-    return _finite_result(0.5 * stress * stress / modulus, "strain_energy_density_from_stress")
+    return _finite(0.5 * stress * stress / modulus, "strain_energy_density_from_stress")
 
 
 def strain_energy_density_from_strain(young_modulus_pa: float, strain: float) -> float:
     """Return strain-energy density ``u = (1/2) E ε²`` [J/m³]."""
     modulus = _finite(young_modulus_pa, "young_modulus_pa", positive=True)
     strain_value = _finite(strain, "strain")
-    return _finite_result(0.5 * modulus * strain_value * strain_value, "strain_energy_density_from_strain")
+    return _finite(0.5 * modulus * strain_value * strain_value, "strain_energy_density_from_strain")

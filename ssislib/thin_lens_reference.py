@@ -18,17 +18,9 @@ Sign conventions
 
 from __future__ import annotations
 
-import math
-
 from ssislib.vacuum_validation import _finite
 
 __all__ = ("thin_lens_image",)
-
-
-def _finite_result(value: float, name: str) -> float:
-    if not math.isfinite(value):
-        raise ValueError(f"{name} must be a finite number")
-    return float(value)
 
 
 def thin_lens_image(object_dist_m: float, focal_length_m: float) -> dict[str, float]:
@@ -42,7 +34,7 @@ def thin_lens_image(object_dist_m: float, focal_length_m: float) -> dict[str, fl
         raise ValueError("object at focal point produces image at infinity")
     image = 1.0 / inverse_image
     return {
-        "image_dist_m": _finite_result(image, "image_dist_m"),
-        "magnification": _finite_result(-image / object_distance, "magnification"),
+        "image_dist_m": _finite(image, "image_dist_m"),
+        "magnification": _finite(-image / object_distance, "magnification"),
         "is_real_image": 1.0 if image > 0.0 else 0.0,
     }

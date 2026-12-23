@@ -20,19 +20,11 @@ Sign conventions
 
 from __future__ import annotations
 
-import math
-
 from ssislib.vacuum_validation import _finite
 
 __all__ = (
     "latent_heat",
 )
-
-
-def _finite_result(value: float, name: str) -> float:
-    if not math.isfinite(value):
-        raise ValueError(f"{name} must be a finite number")
-    return float(value)
 
 
 def latent_heat(
@@ -42,4 +34,4 @@ def latent_heat(
     """Return transition heat ``Q = m L`` [J] at the phase-change temperature."""
     mass = _finite(mass_kg, "mass_kg", positive=True)
     latent = _finite(latent_heat_j_per_kg, "latent_heat_j_per_kg")
-    return _finite_result(mass * latent, "latent_heat")
+    return _finite(mass * latent, "latent_heat")

@@ -36,12 +36,6 @@ __all__ = (
 )
 
 
-def _finite_result(value: float, name: str) -> float:
-    if not math.isfinite(value):
-        raise ValueError(f"{name} must be a finite number")
-    return float(value)
-
-
 def _curvature(radius_m: float, name: str) -> float:
     if type(radius_m) not in (int, float):
         raise ValueError(f"{name} must be a finite number or infinite")
@@ -74,7 +68,7 @@ def lensmaker_power(
     power = (index - 1.0) * (curvature1 - curvature2)
     if power == 0.0:
         raise ValueError("lens power must be nonzero")
-    return _finite_result(power, "lensmaker_power")
+    return _finite(power, "lensmaker_power")
 
 
 def lensmaker_focal_length(
@@ -84,4 +78,4 @@ def lensmaker_focal_length(
 ) -> float:
     """Return thin-lens focal length from the lensmaker power [m]."""
     power = lensmaker_power(relative_index, radius1_m, radius2_m)
-    return _finite_result(1.0 / power, "lensmaker_focal_length")
+    return _finite(1.0 / power, "lensmaker_focal_length")

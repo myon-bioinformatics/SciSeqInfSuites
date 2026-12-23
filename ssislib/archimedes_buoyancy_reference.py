@@ -21,8 +21,6 @@ Sign conventions
 
 from __future__ import annotations
 
-import math
-
 from ssislib.vacuum_validation import _finite
 
 __all__ = (
@@ -35,12 +33,6 @@ __all__ = (
 STANDARD_GRAVITY_MPS2 = 9.80665
 
 
-def _finite_result(value: float, name: str) -> float:
-    if not math.isfinite(value):
-        raise ValueError(f"{name} must be a finite number")
-    return float(value)
-
-
 def buoyant_force(
     fluid_density_kg_m3: float,
     displaced_volume_m3: float,
@@ -50,7 +42,7 @@ def buoyant_force(
     density = _finite(fluid_density_kg_m3, "fluid_density_kg_m3", positive=True)
     volume = _finite(displaced_volume_m3, "displaced_volume_m3", nonnegative=True)
     gravity = _finite(g_mps2, "g_mps2", positive=True)
-    return _finite_result(density * volume * gravity, "buoyant_force")
+    return _finite(density * volume * gravity, "buoyant_force")
 
 
 def apparent_weight(
@@ -63,7 +55,7 @@ def apparent_weight(
     mass = _finite(mass_kg, "mass_kg", positive=True)
     gravity = _finite(g_mps2, "g_mps2", positive=True)
     buoyancy = buoyant_force(fluid_density_kg_m3, displaced_volume_m3, gravity)
-    return _finite_result(mass * gravity - buoyancy, "apparent_weight")
+    return _finite(mass * gravity - buoyancy, "apparent_weight")
 
 
 def floating_equilibrium(
@@ -82,7 +74,7 @@ def floating_equilibrium(
         fraction = object_density / fluid_density
         return {
             "floats": True,
-            "submerged_fraction": _finite_result(fraction, "submerged_fraction"),
+            "submerged_fraction": _finite(fraction, "submerged_fraction"),
             "object_density_kg_m3": object_density,
             "fluid_density_kg_m3": fluid_density,
         }

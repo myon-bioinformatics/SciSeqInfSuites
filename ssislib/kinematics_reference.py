@@ -34,12 +34,6 @@ __all__ = (
 )
 
 
-def _finite_result(value: float, name: str) -> float:
-    if not math.isfinite(value):
-        raise ValueError(f"{name} must be a finite number")
-    return float(value)
-
-
 def constant_acceleration_velocity(
     initial_velocity_mps: float,
     acceleration_mps2: float,
@@ -49,7 +43,7 @@ def constant_acceleration_velocity(
     velocity0 = _finite(initial_velocity_mps, "initial_velocity_mps")
     acceleration = _finite(acceleration_mps2, "acceleration_mps2")
     time = _finite(time_s, "time_s", nonnegative=True)
-    return _finite_result(velocity0 + acceleration * time, "constant_acceleration_velocity")
+    return _finite(velocity0 + acceleration * time, "constant_acceleration_velocity")
 
 
 def constant_acceleration_position(
@@ -64,7 +58,7 @@ def constant_acceleration_position(
     acceleration = _finite(acceleration_mps2, "acceleration_mps2")
     time = _finite(time_s, "time_s", nonnegative=True)
     position = position0 + velocity0 * time + 0.5 * acceleration * time * time
-    return _finite_result(position, "constant_acceleration_position")
+    return _finite(position, "constant_acceleration_position")
 
 
 def constant_acceleration_velocity_squared(
@@ -79,7 +73,7 @@ def constant_acceleration_velocity_squared(
     value = velocity0 * velocity0 + 2.0 * acceleration * displacement
     if value < 0.0:
         raise ValueError("velocity squared must be nonnegative")
-    return _finite_result(value, "constant_acceleration_velocity_squared")
+    return _finite(value, "constant_acceleration_velocity_squared")
 
 
 def _projectile_inputs(speed_mps: float, angle_rad: float, gravity_mps2: float):
@@ -98,7 +92,7 @@ def projectile_range(
 ) -> float:
     """Return level-ground range ``R = v² sin(2θ) / g`` [m]."""
     speed, angle, gravity = _projectile_inputs(speed_mps, angle_rad, gravity_mps2)
-    return _finite_result(speed * speed * math.sin(2.0 * angle) / gravity, "projectile_range")
+    return _finite(speed * speed * math.sin(2.0 * angle) / gravity, "projectile_range")
 
 
 def projectile_flight_time(
@@ -108,7 +102,7 @@ def projectile_flight_time(
 ) -> float:
     """Return level-ground flight time ``T = 2 v sin θ / g`` [s]."""
     speed, angle, gravity = _projectile_inputs(speed_mps, angle_rad, gravity_mps2)
-    return _finite_result(2.0 * speed * math.sin(angle) / gravity, "projectile_flight_time")
+    return _finite(2.0 * speed * math.sin(angle) / gravity, "projectile_flight_time")
 
 
 def projectile_max_height(
@@ -119,4 +113,4 @@ def projectile_max_height(
     """Return maximum height ``H = (v sin θ)² / (2 g)`` [m]."""
     speed, angle, gravity = _projectile_inputs(speed_mps, angle_rad, gravity_mps2)
     vertical = speed * math.sin(angle)
-    return _finite_result(vertical * vertical / (2.0 * gravity), "projectile_max_height")
+    return _finite(vertical * vertical / (2.0 * gravity), "projectile_max_height")
