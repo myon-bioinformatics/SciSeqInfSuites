@@ -91,15 +91,14 @@ class UnifiedCIProducerTests(unittest.TestCase):
         self.assertNotIn("PYTHONPATH: build/shared", workflow)
         self.assertNotIn("uv sync --locked", workflow)
         self.assertIn('testpaths = ["tests"]', (ROOT / "pyproject.toml").read_text(encoding="utf-8"))
-        runtime = fleet.workflow_job(ROOT, "runtime", "ci.yml")
-        self.assertIn("reusable-stdlib-runtime.yml@main", runtime)
-        self.assertIn('python-versions: \'["3.14"]\'', runtime)  # ubuntu 3.12 is the test lane's -S unittest
-        self.assertIn('"os":"windows-latest","python":"3.12"', runtime)
-        self.assertIn('"os":"macos-latest","python":"3.12"', runtime)
-        self.assertNotIn("3.15", runtime)
+        # 🧱 The stdlib runtime lanes ride on the matrix (matrix.runtime) and the lock bytes on test_vendor_lock_* above.
+        self.assertNotIn("\n  runtime:", workflow)
+        self.assertNotIn("reusable-stdlib-runtime.yml", workflow)
+        self.assertNotIn("\n  vendor-lock:", workflow)
         job = fleet.workflow_job(ROOT, "test", "ci.yml")
         self.assertIn("runs-on: ${{ matrix.os }}", job)
         self.assertIn("python -S -m unittest discover -s tests -p test_sequence_readers.py -v", job)
+        self.assertIn('run: uv run --no-project --managed-python --python "${{ matrix.runtime }}" -- python -S -m unittest discover -s tests -p test_sequence_readers.py -v', job)
         self.assertIn("python -S scripts/ci_checks.py tracked-bytecode", job)
         self.assertIn("python -S scripts/ci_checks.py unittest --log", job)
         self.assertIn("enforce-rfp: true", fleet.workflow_job(ROOT, "actionlint", "ci.yml"))
@@ -148,7 +147,9 @@ class UnifiedCIProducerTests(unittest.TestCase):
                       "            if: matrix.os == 'ubuntu-latest' && matrix.exam != 'true'\n", members)
         self.assertIn("          - name: Exercise runtime behavior without site-packages\n"
                       "            if: matrix.os != 'ubuntu-latest'\n", members)
-        self.assertEqual(members.count("          - name: "), 3)
+        self.assertIn("          - name: Exercise the runtime range without site-packages\n"
+                      "            if: matrix.runtime\n", members)
+        self.assertEqual(members.count("          - name: "), 4)
         native = members.split("- name: Record native pytest outcomes and JUnit", 1)[1].split("          - name: ", 1)[0]
         self.assertIn("SSIS_EXAM_PROVIDER_ROOT: ${{ matrix.exam == 'true' && "
                       "format('{0}/.test-deps/exam/FluidFullSpeedSimulation', github.workspace) || '' }}", native)
@@ -264,14 +265,11 @@ class UnifiedCIProducerTests(unittest.TestCase):
             self.assertEqual(exam[0]["tests"], "tests/test_exam_*.py")
             self.assertEqual([row["tests"] for row in floor if row not in exam], ["tests --ignore-glob=*/test_exam_*"])
             self.assertTrue(all("exam" not in row and "tests" not in row for row in rows if row["python-version"] != "3.12"))
-        runtime = fleet.workflow_job(ROOT, "runtime", "ci.yml")
-        extra_line = next(line for line in runtime.splitlines() if "extra-runners:" in line)
-        self.assertIn("github.event_name == 'schedule' && github.event.schedule == '47 21 * * *' &&", extra_line)
-        scheduled_extra, push_extra = map(json.loads, re.findall(r"'(\[.*?\])'", extra_line))
-        self.assertEqual(scheduled_extra, [
-            {"os": "windows-latest", "python": "3.12"}, {"os": "macos-latest", "python": "3.12"},
-        ])
-        self.assertEqual(push_extra, scheduled_extra[:1])
+        # 🧱 -S runtime lanes on versions no other -S run covers: 3.14 beside the exam floor, the 3.12 floor on the desktops.
+        for rows in (pr, full, push):
+            self.assertEqual({row["artifact"]: row["runtime"] for row in rows if "runtime" in row},
+                             {row["artifact"]: "3.14" if row.get("exam") == "true" else "3.12"
+                              for row in rows if row.get("exam") == "true" or row["os"] != "ubuntu-latest"})
         for rows, reports in ((pr, pr_reports), (full, full_reports), (push, push_reports)):
             self.assertEqual(len({row["artifact"] for row in rows}), len(rows))
             self.assertCountEqual([f'junit-{row["artifact"]}/{row["report"]}' for row in rows], reports)
@@ -312,29 +310,17 @@ class SharedFailureHandoffTests(unittest.TestCase):
 
     def test_all_ci_prerequisites_reach_parent_collector(self):
         job = fleet.workflow_job(ROOT, "failure-identity", "ci.yml")
-        self.assertIn("needs: [actionlint, vendor-lock, test, python-result-parity, runtime, follow-main]", job)
-        # 🧵 The matrix reads no vendor-lock output, so it starts beside the lock check instead of
-        # behind it; the lock check itself and its place among the collector's producers stay.
+        self.assertIn("needs: [actionlint, test, python-result-parity, follow-main]", job)
         test = fleet.workflow_job(ROOT, "test", "ci.yml")
-        lock = fleet.workflow_job(ROOT, "vendor-lock", "ci.yml")
         self.assertIn("needs: [follow-main]", test)
-        self.assertNotIn("needs.vendor-lock", test)
-        for producer in (test, lock):
-            self.assertIn("needs.follow-main.result == 'success'", producer)
-            self.assertIn("needs.follow-main.outputs.result-commit-sha", producer)
-            self.assertIn("steps.checkout.outputs.commit != needs.follow-main.outputs.result-commit-sha", producer)
-            self.assertIn("needs.follow-main.outputs.result-tree-sha", producer)
-            self.assertIn("git diff --exit-code", producer)
+        self.assertIn("needs.follow-main.result == 'success'", test)
+        self.assertIn("needs.follow-main.outputs.result-commit-sha", test)
+        self.assertIn("steps.checkout.outputs.commit != needs.follow-main.outputs.result-commit-sha", test)
+        self.assertIn("needs.follow-main.outputs.result-tree-sha", test)
+        self.assertIn("git diff --exit-code", test)
         self.assertIn('--xprobe-commit-sha="${{ steps.checkout.outputs.commit }}"', test)
         self.assertIn("needs.follow-main.outputs.result-commit-sha", job)
-        runtime = fleet.workflow_job(ROOT, "runtime", "ci.yml")
-        self.assertIn("checkout-ref: ${{ github.event_name == 'schedule' && needs.follow-main.outputs.result-commit-sha", runtime)
-        self.assertIn("checkout-tree: ${{ github.event_name == 'schedule' && needs.follow-main.outputs.result-tree-sha", runtime)
         self.assertIn("require-synchronized-checkout:", fleet.workflow_job(ROOT, "actionlint", "ci.yml"))
-        self.assertIn("needs: [follow-main]", lock)
-        self.assertIn("python -S .vendor-sync-tools/tools/vendor_sync.py check --manifest vendor.lock.json", lock)
-        self.assertEqual([line for line in test.splitlines() if line.startswith("    if: ")],
-                         [line for line in lock.splitlines() if line.startswith("    if: ")])
         self.assertIn("if: ${{ !cancelled() && (github.event.schedule != '47 0-20,22-23 * * *' || contains(needs.*.result, 'failure')) }}", job)
         self.assertIn("producer-failed: ${{ contains(needs.*.result, 'failure') }}", job)
         self.assertIn("reusable-junit-identity.yml@main", job)
