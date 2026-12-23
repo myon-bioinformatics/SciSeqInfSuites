@@ -23,7 +23,7 @@ all existing protein golden files and historical batch inputs/outputs are retain
 
 Implementation and fixture validation do not constitute deployment or scientific
 validation. The [NCBI/RCSB smoke record](https://github.com/myon-bioinformatics/SciSeqInfSuites/issues/2#issuecomment-6157072586)
-and the Service container run document bounded operational checks. Live Jev calls and MEGA GUI import are optional interoperability checks.
+and the CI service container check document bounded operational checks. Live Jev calls and MEGA GUI import are optional interoperability checks.
 Search, annotations and alignment take priority. Scientific calibration remains
 open for claims about predictive quality.
 
@@ -489,9 +489,9 @@ To run the container locally, use
 `docker compose -f examples/service/compose.yaml up --build --detach`.
 The service publishes port 8765 on loopback. Stop it with
 `docker compose -f examples/service/compose.yaml down`.
-The [Service container workflow](../.github/workflows/service-container.yml)
-builds this image, calls the published endpoint, checks the returned coordinates
-and the browser-origin rejection, then removes the temporary deployment.
+The Python result parity job of the [CI workflow](../.github/workflows/ci.yml)
+builds this image, calls the published endpoint, and checks the returned coordinates
+and the browser-origin rejection on a throwaway runner.
 
 `route_item` uses an explicit known alphabet hint when deterministic validation
 suffices. Otherwise an optional classifier gets one atomic question. Important

@@ -307,6 +307,11 @@ class SharedFailureHandoffTests(unittest.TestCase):
         self.assertIn("github.event_name == 'pull_request' || github.event_name == 'push'", parity)
         self.assertIn('candidate-versions: "3.12"', parity)
         self.assertIn("compare-python-results@main", parity)
+        # 🐳 The service container contract rides on this short job instead of a workflow of its own.
+        self.assertIn("COMPOSE_FILE: examples/service/compose.yaml", parity)
+        self.assertIn("docker compose up --build --wait --wait-timeout 45", parity)
+        self.assertIn("python3 -S scripts/ci_checks.py service-contract", parity)
+        self.assertFalse((ROOT / ".github/workflows/service-container.yml").exists())
 
     def test_all_ci_prerequisites_reach_parent_collector(self):
         job = fleet.workflow_job(ROOT, "failure-identity", "ci.yml")
