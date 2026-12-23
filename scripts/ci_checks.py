@@ -6,7 +6,7 @@ one canonical command (NagoyAction ``rfp_workflow_check``).
 * ``search-review``    -- fetch verified judge weights via TalkCompress and run the
   local search-review CPU comparison (``search-review.yml``).
 * ``service-contract`` -- verify the composed service's published port and HTTP
-  contract, including the cross-origin rejection (``service-container.yml``).
+  contract, including the cross-origin rejection (``ci.yml`` Python result parity).
 """
 from __future__ import annotations
 
