@@ -17,8 +17,6 @@ Sign conventions
 
 from __future__ import annotations
 
-import math
-
 from ssislib.vacuum_validation import _finite
 
 __all__ = (
@@ -27,17 +25,11 @@ __all__ = (
 )
 
 
-def _finite_result(value: float, name: str) -> float:
-    if not math.isfinite(value):
-        raise ValueError(f"{name} must be a finite number")
-    return float(value)
-
-
 def hooke_force(spring_k: float, displacement_m: float) -> float:
     """Return the signed restoring force ``F = −k x`` [N]."""
     stiffness = _finite(spring_k, "spring_k", positive=True)
     displacement = _finite(displacement_m, "displacement_m")
-    return _finite_result(-stiffness * displacement, "hooke_force")
+    return _finite(-stiffness * displacement, "hooke_force")
 
 
 def hooke_elastic_energy(spring_k: float, displacement_m: float) -> float:
@@ -45,4 +37,4 @@ def hooke_elastic_energy(spring_k: float, displacement_m: float) -> float:
     stiffness = _finite(spring_k, "spring_k", positive=True)
     displacement = _finite(displacement_m, "displacement_m")
     energy = 0.5 * stiffness * displacement * displacement
-    return _finite_result(energy, "hooke_elastic_energy")
+    return _finite(energy, "hooke_elastic_energy")

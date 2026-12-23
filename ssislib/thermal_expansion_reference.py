@@ -24,20 +24,12 @@ Sign conventions
 
 from __future__ import annotations
 
-import math
-
 from ssislib.vacuum_validation import _finite
 
 __all__ = (
     "linear_expansion",
     "volume_expansion",
 )
-
-
-def _finite_result(value: float, name: str) -> float:
-    if not math.isfinite(value):
-        raise ValueError(f"{name} must be a finite number")
-    return float(value)
 
 
 def linear_expansion(
@@ -50,7 +42,7 @@ def linear_expansion(
     length = _finite(original_length_m, "original_length_m", positive=True)
     delta_t = _finite(delta_temperature_k, "delta_temperature_k")
     change = alpha * length * delta_t
-    change = _finite_result(change, "linear_expansion")
+    change = _finite(change, "linear_expansion")
     if length + change <= 0.0:
         raise ValueError("expanded length must remain positive")
     return change
@@ -80,7 +72,7 @@ def volume_expansion(
         if linear_coefficient_per_k is not None:
             _finite(linear_coefficient_per_k, "linear_coefficient_per_k")
     change = beta * volume * delta_t
-    change = _finite_result(change, "volume_expansion")
+    change = _finite(change, "volume_expansion")
     if volume + change <= 0.0:
         raise ValueError("expanded volume must remain positive")
     return change

@@ -40,22 +40,16 @@ __all__ = (
 )
 
 
-def _finite_result(value: float, name: str) -> float:
-    if not math.isfinite(value):
-        raise ValueError(f"{name} must be a finite number")
-    return float(value)
-
-
 def stefan_boltzmann_exitance(temperature_k: float) -> float:
     """Return blackbody exitance ``σ T⁴`` [W/m²]."""
     temperature = _finite(temperature_k, "temperature_k", positive=True)
-    return _finite_result(STEFAN_BOLTZMANN * temperature**4, "stefan_boltzmann_exitance")
+    return _finite(STEFAN_BOLTZMANN * temperature**4, "stefan_boltzmann_exitance")
 
 
 def wien_peak_wavelength(temperature_k: float) -> float:
     """Return Wien peak wavelength ``b / T`` [m]."""
     temperature = _finite(temperature_k, "temperature_k", positive=True)
-    return _finite_result(WIEN_DISPLACEMENT_M_K / temperature, "wien_peak_wavelength")
+    return _finite(WIEN_DISPLACEMENT_M_K / temperature, "wien_peak_wavelength")
 
 
 def planck_spectral_radiance(temperature_k: float, wavelength_m: float) -> float:
@@ -68,7 +62,7 @@ def planck_spectral_radiance(temperature_k: float, wavelength_m: float) -> float
     radiance = (2.0 * H_PLANCK * C_LIGHT * C_LIGHT) / (
         (wavelength**5) * math.expm1(exponent)
     )
-    return _finite_result(radiance, "planck_spectral_radiance")
+    return _finite(radiance, "planck_spectral_radiance")
 
 
 def stefan_boltzmann_net_power(
@@ -90,4 +84,4 @@ def stefan_boltzmann_net_power(
         * area
         * (temperature**4 - environment**4)
     )
-    return _finite_result(power, "stefan_boltzmann_net_power")
+    return _finite(power, "stefan_boltzmann_net_power")

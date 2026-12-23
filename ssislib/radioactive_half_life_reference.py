@@ -32,16 +32,10 @@ __all__ = (
 )
 
 
-def _finite_result(value: float, name: str) -> float:
-    if not math.isfinite(value):
-        raise ValueError(f"{name} must be a finite number")
-    return float(value)
-
-
 def half_life(decay_constant_per_s: float) -> float:
     """Return half-life ``T_half = ln(2) / λ`` [s]."""
     decay = _finite(decay_constant_per_s, "decay_constant_per_s", positive=True)
-    return _finite_result(math.log(2.0) / decay, "half_life")
+    return _finite(math.log(2.0) / decay, "half_life")
 
 
 def remaining_quantity(
@@ -54,7 +48,7 @@ def remaining_quantity(
     decay = _finite(decay_constant_per_s, "decay_constant_per_s", positive=True)
     time = _finite(time_s, "time_s", nonnegative=True)
     remaining = initial * math.exp(-decay * time)
-    return _finite_result(remaining, "remaining_quantity")
+    return _finite(remaining, "remaining_quantity")
 
 
 def remaining_quantity_from_half_life(
@@ -67,11 +61,11 @@ def remaining_quantity_from_half_life(
     half = _finite(half_life_s, "half_life_s", positive=True)
     time = _finite(time_s, "time_s", nonnegative=True)
     remaining = initial * (0.5 ** (time / half))
-    return _finite_result(remaining, "remaining_quantity_from_half_life")
+    return _finite(remaining, "remaining_quantity_from_half_life")
 
 
 def decay_activity(decay_constant_per_s: float, remaining: float) -> float:
     """Return activity ``A = λ N``."""
     decay = _finite(decay_constant_per_s, "decay_constant_per_s", positive=True)
     quantity = _finite(remaining, "remaining", nonnegative=True)
-    return _finite_result(decay * quantity, "decay_activity")
+    return _finite(decay * quantity, "decay_activity")

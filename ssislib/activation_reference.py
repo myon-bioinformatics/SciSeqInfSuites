@@ -29,12 +29,6 @@ __all__ = (
 )
 
 
-def _finite_result(value: float, name: str) -> float:
-    if not math.isfinite(value):
-        raise ValueError(f"{name} must be a finite number")
-    return float(value)
-
-
 def arrhenius_rate_constant(
     pre_exponential: float,
     activation_energy_j_per_mol: float,
@@ -45,7 +39,7 @@ def arrhenius_rate_constant(
     activation = _finite(activation_energy_j_per_mol, "activation_energy_j_per_mol")
     temperature = _finite(temperature_k, "temperature_k", positive=True)
     rate = prefactor * math.exp(-activation / (R_GAS * temperature))
-    return _finite_result(rate, "arrhenius_rate_constant")
+    return _finite(rate, "arrhenius_rate_constant")
 
 
 def arrhenius_activation_energy(
@@ -62,7 +56,7 @@ def arrhenius_activation_energy(
     if temperature_1 == temperature_2:
         raise ValueError("temperature1_k and temperature2_k must differ")
     activation = (R_GAS * math.log(rate_2 / rate_1)) / (1.0 / temperature_1 - 1.0 / temperature_2)
-    return _finite_result(activation, "arrhenius_activation_energy")
+    return _finite(activation, "arrhenius_activation_energy")
 
 
 def arrhenius_pre_exponential(
@@ -75,4 +69,4 @@ def arrhenius_pre_exponential(
     activation = _finite(activation_energy_j_per_mol, "activation_energy_j_per_mol")
     temperature = _finite(temperature_k, "temperature_k", positive=True)
     prefactor = rate_value * math.exp(activation / (R_GAS * temperature))
-    return _finite_result(prefactor, "arrhenius_pre_exponential")
+    return _finite(prefactor, "arrhenius_pre_exponential")

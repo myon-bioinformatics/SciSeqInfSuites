@@ -24,8 +24,6 @@ Sign conventions
 
 from __future__ import annotations
 
-import math
-
 from ssislib.exam_science_common import G_GRAV
 from ssislib.vacuum_validation import _finite
 
@@ -36,12 +34,6 @@ __all__ = (
     "newton_gravitational_pair_energy",
     "newton_gravitational_potential",
 )
-
-
-def _finite_result(value: float, name: str) -> float:
-    if not math.isfinite(value):
-        raise ValueError(f"{name} must be a finite number")
-    return float(value)
 
 
 def newton_gravitational_force(
@@ -56,7 +48,7 @@ def newton_gravitational_force(
     radius = _finite(separation_m, "separation_m", positive=True)
     grav = _finite(g_grav, "g_grav", positive=True)
     force = grav * mass1 * mass2 / (radius * radius)
-    return _finite_result(force, "newton_gravitational_force")
+    return _finite(force, "newton_gravitational_force")
 
 
 def newton_gravitational_field(
@@ -69,7 +61,7 @@ def newton_gravitational_field(
     radius = _finite(radius_m, "radius_m", positive=True)
     grav = _finite(g_grav, "g_grav", positive=True)
     field = grav * mass / (radius * radius)
-    return _finite_result(field, "newton_gravitational_field")
+    return _finite(field, "newton_gravitational_field")
 
 
 def newton_gravitational_potential(
@@ -82,7 +74,7 @@ def newton_gravitational_potential(
     radius = _finite(radius_m, "radius_m", positive=True)
     grav = _finite(g_grav, "g_grav", positive=True)
     potential = -grav * mass / radius
-    return _finite_result(potential, "newton_gravitational_potential")
+    return _finite(potential, "newton_gravitational_potential")
 
 
 def newton_gravitational_pair_energy(
@@ -97,7 +89,7 @@ def newton_gravitational_pair_energy(
     radius = _finite(separation_m, "separation_m", positive=True)
     grav = _finite(g_grav, "g_grav", positive=True)
     energy = -grav * mass1 * mass2 / radius
-    return _finite_result(energy, "newton_gravitational_pair_energy")
+    return _finite(energy, "newton_gravitational_pair_energy")
 
 
 def newton_gravitational_binding_energy(
@@ -108,4 +100,4 @@ def newton_gravitational_binding_energy(
 ) -> float:
     """Return the positive binding energy ``G m1 m2 / r`` [J]."""
     energy = -newton_gravitational_pair_energy(mass1_kg, mass2_kg, separation_m, g_grav)
-    return _finite_result(energy, "newton_gravitational_binding_energy")
+    return _finite(energy, "newton_gravitational_binding_energy")

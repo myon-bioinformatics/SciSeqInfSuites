@@ -29,12 +29,6 @@ __all__ = (
 )
 
 
-def _finite_result(value: float, name: str) -> float:
-    if not math.isfinite(value):
-        raise ValueError(f"{name} must be a finite number")
-    return float(value)
-
-
 def ising_chain_free_energy_per_spin(coupling_j: float, temperature_k: float) -> float:
     """Return 1D Ising free energy per spin [J] in the thermodynamic limit."""
     coupling = _finite(coupling_j, "coupling_j")
@@ -42,7 +36,7 @@ def ising_chain_free_energy_per_spin(coupling_j: float, temperature_k: float) ->
     reduced = abs(coupling / (K_BOLTZMANN * temperature))
     log_two_cosh = reduced + math.log1p(math.exp(-2.0 * reduced))
     free_energy = -K_BOLTZMANN * temperature * log_two_cosh
-    return _finite_result(free_energy, "ising_chain_free_energy_per_spin")
+    return _finite(free_energy, "ising_chain_free_energy_per_spin")
 
 
 def ising_chain_energy_per_spin(coupling_j: float, temperature_k: float) -> float:
@@ -51,4 +45,4 @@ def ising_chain_energy_per_spin(coupling_j: float, temperature_k: float) -> floa
     temperature = _finite(temperature_k, "temperature_k", positive=True)
     reduced = coupling / (K_BOLTZMANN * temperature)
     energy = -coupling * math.tanh(reduced)
-    return _finite_result(energy, "ising_chain_energy_per_spin")
+    return _finite(energy, "ising_chain_energy_per_spin")

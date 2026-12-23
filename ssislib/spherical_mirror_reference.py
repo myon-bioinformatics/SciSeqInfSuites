@@ -23,8 +23,6 @@ but the positive-``di`` side is not the same.
 
 from __future__ import annotations
 
-import math
-
 from ssislib.vacuum_validation import _finite
 
 __all__ = (
@@ -33,19 +31,13 @@ __all__ = (
 )
 
 
-def _finite_result(value: float, name: str) -> float:
-    if not math.isfinite(value):
-        raise ValueError(f"{name} must be a finite number")
-    return float(value)
-
-
 def spherical_mirror_magnification(image_distance_m: float, object_distance_m: float) -> float:
     """Return magnification ``m = −di / do`` in the real-is-positive convention."""
     image = _finite(image_distance_m, "image_distance_m")
     obj = _finite(object_distance_m, "object_distance_m", positive=True)
     if image == 0.0:
         raise ValueError("image_distance_m must be nonzero")
-    return _finite_result(-image / obj, "spherical_mirror_magnification")
+    return _finite(-image / obj, "spherical_mirror_magnification")
 
 
 def spherical_mirror_image(
@@ -66,7 +58,7 @@ def spherical_mirror_image(
     inverse_image = 1.0 / focal - 1.0 / obj
     if inverse_image == 0.0:
         raise ValueError("object at the focal point produces an image at infinity")
-    image = _finite_result(1.0 / inverse_image, "image_distance_m")
+    image = _finite(1.0 / inverse_image, "image_distance_m")
     magnification = spherical_mirror_magnification(image, obj)
     return {
         "image_distance_m": image,

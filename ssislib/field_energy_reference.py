@@ -33,31 +33,25 @@ __all__ = (
 )
 
 
-def _finite_result(value: float, name: str) -> float:
-    if not math.isfinite(value):
-        raise ValueError(f"{name} must be a finite number")
-    return float(value)
-
-
 def electric_energy_density(field_v_m: float, epsilon: float = EPSILON_0) -> float:
     """Return electric energy density ``u = (1/2) ε E²`` [J/m³]."""
     field = _finite(field_v_m, "field_v_m")
     permittivity = _finite(epsilon, "epsilon", positive=True)
-    return _finite_result(0.5 * permittivity * field * field, "electric_energy_density")
+    return _finite(0.5 * permittivity * field * field, "electric_energy_density")
 
 
 def magnetic_energy_density(field_t: float, mu: float = MU_0) -> float:
     """Return magnetic energy density ``u = B² / (2 μ)`` [J/m³]."""
     field = _finite(field_t, "field_t")
     permeability = _finite(mu, "mu", positive=True)
-    return _finite_result(field * field / (2.0 * permeability), "magnetic_energy_density")
+    return _finite(field * field / (2.0 * permeability), "magnetic_energy_density")
 
 
 def uniform_field_energy(energy_density_j_m3: float, volume_m3: float) -> float:
     """Return uniform-field energy ``U = u V`` [J]."""
     density = _finite(energy_density_j_m3, "energy_density_j_m3", nonnegative=True)
     volume = _finite(volume_m3, "volume_m3", positive=True)
-    return _finite_result(density * volume, "uniform_field_energy")
+    return _finite(density * volume, "uniform_field_energy")
 
 
 def electric_dipole_energy(
@@ -69,7 +63,7 @@ def electric_dipole_energy(
     dipole = _finite(dipole_c_m, "dipole_c_m")
     field = _finite(field_v_m, "field_v_m")
     angle = _finite(angle_rad, "angle_rad")
-    return _finite_result(-dipole * field * math.cos(angle), "electric_dipole_energy")
+    return _finite(-dipole * field * math.cos(angle), "electric_dipole_energy")
 
 
 def magnetic_dipole_energy(
@@ -81,4 +75,4 @@ def magnetic_dipole_energy(
     moment = _finite(moment_a_m2, "moment_a_m2")
     field = _finite(field_t, "field_t")
     angle = _finite(angle_rad, "angle_rad")
-    return _finite_result(-moment * field * math.cos(angle), "magnetic_dipole_energy")
+    return _finite(-moment * field * math.cos(angle), "magnetic_dipole_energy")

@@ -36,12 +36,6 @@ __all__ = (
 )
 
 
-def _finite_result(value: float, name: str) -> float:
-    if not math.isfinite(value):
-        raise ValueError(f"{name} must be a finite number")
-    return float(value)
-
-
 def infinite_straight_wire_field(
     current_a: float,
     radius_m: float,
@@ -52,7 +46,7 @@ def infinite_straight_wire_field(
     radius = _finite(radius_m, "radius_m", positive=True)
     mu = _finite(mu0, "mu0", positive=True)
     field = mu * current / (2.0 * math.pi * radius)
-    return _finite_result(field, "infinite_straight_wire_field")
+    return _finite(field, "infinite_straight_wire_field")
 
 
 def long_solenoid_interior_field(
@@ -65,7 +59,7 @@ def long_solenoid_interior_field(
     current = _finite(current_a, "current_a")
     mu = _finite(mu0, "mu0", positive=True)
     field = mu * density * current
-    return _finite_result(field, "long_solenoid_interior_field")
+    return _finite(field, "long_solenoid_interior_field")
 
 
 def circular_loop_axis_field(
@@ -82,7 +76,7 @@ def circular_loop_axis_field(
     field = mu * current * radius * radius / (
         2.0 * (radius * radius + axial * axial) ** 1.5
     )
-    return _finite_result(field, "circular_loop_axis_field")
+    return _finite(field, "circular_loop_axis_field")
 
 
 def circular_loop_center_field(

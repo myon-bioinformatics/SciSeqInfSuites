@@ -45,12 +45,6 @@ __all__ = (
 )
 
 
-def _finite_result(value: float, name: str) -> float:
-    if not math.isfinite(value):
-        raise ValueError(f"{name} must be a finite number")
-    return float(value)
-
-
 def _degeneracy(value: float, name: str) -> float:
     return _finite(value, name, positive=True)
 
@@ -58,7 +52,7 @@ def _degeneracy(value: float, name: str) -> float:
 def thermal_energy(temperature_k: float) -> float:
     """Return thermal energy ``k_B T`` [J]."""
     temperature = _finite(temperature_k, "temperature_k", positive=True)
-    return _finite_result(K_BOLTZMANN * temperature, "thermal_energy")
+    return _finite(K_BOLTZMANN * temperature, "thermal_energy")
 
 
 def boltzmann_factor(energy_j: float, temperature_k: float) -> float:
@@ -70,7 +64,7 @@ def boltzmann_factor(energy_j: float, temperature_k: float) -> float:
         raise ValueError("boltzmann_factor overflows")
     if exponent < -745.0:
         return 0.0
-    return _finite_result(math.exp(exponent), "boltzmann_factor")
+    return _finite(math.exp(exponent), "boltzmann_factor")
 
 
 def helmholtz_free_energy(
@@ -82,7 +76,7 @@ def helmholtz_free_energy(
     energy = _finite(internal_energy_j, "internal_energy_j")
     temperature = _finite(temperature_k, "temperature_k", positive=True)
     entropy = _finite(entropy_j_per_k, "entropy_j_per_k")
-    return _finite_result(energy - temperature * entropy, "helmholtz_free_energy")
+    return _finite(energy - temperature * entropy, "helmholtz_free_energy")
 
 
 def gibbs_free_energy(
@@ -94,7 +88,7 @@ def gibbs_free_energy(
     enthalpy = _finite(enthalpy_j, "enthalpy_j")
     temperature = _finite(temperature_k, "temperature_k", positive=True)
     entropy = _finite(entropy_j_per_k, "entropy_j_per_k")
-    return _finite_result(enthalpy - temperature * entropy, "gibbs_free_energy")
+    return _finite(enthalpy - temperature * entropy, "gibbs_free_energy")
 
 
 def _spectrum(energies_j, degeneracies) -> tuple[tuple[float, ...], tuple[float, ...]]:
@@ -164,14 +158,14 @@ def canonical_mean_energy(
     energies, weights = _spectrum(energies_j, degeneracies)
     probabilities = canonical_probabilities(energies, temperature_k, weights)
     mean = math.fsum(probability * energy for probability, energy in zip(probabilities, energies))
-    return _finite_result(mean, "canonical_mean_energy")
+    return _finite(mean, "canonical_mean_energy")
 
 
 def helmholtz_from_partition(partition_function: float, temperature_k: float) -> float:
     """Return Helmholtz free energy ``F = −k_B T ln Z`` [J]."""
     partition = _finite(partition_function, "partition_function", positive=True)
     temperature = _finite(temperature_k, "temperature_k", positive=True)
-    return _finite_result(-K_BOLTZMANN * temperature * math.log(partition), "helmholtz_from_partition")
+    return _finite(-K_BOLTZMANN * temperature * math.log(partition), "helmholtz_from_partition")
 
 
 def two_level_partition_function(

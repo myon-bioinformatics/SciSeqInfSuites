@@ -26,12 +26,6 @@ from ssislib.vacuum_validation import _finite
 __all__ = ("einstein_solid_state",)
 
 
-def _finite_result(value: float, name: str) -> float:
-    if not math.isfinite(value):
-        raise ValueError(f"{name} must be a finite number")
-    return float(value)
-
-
 def einstein_solid_state(
     temperature_k: float,
     einstein_temp_k: float = 240.0,
@@ -53,8 +47,8 @@ def einstein_solid_state(
     u_zero = 1.5 * n_mol * R_GAS * theta
     dulong_petit = 3.0 * n_mol * R_GAS
     return {
-        "heat_capacity_j_k": _finite_result(cv, "heat_capacity_j_k"),
-        "dulong_petit_limit_j_k": _finite_result(dulong_petit, "dulong_petit_limit_j_k"),
-        "dulong_petit_fraction": _finite_result(cv / dulong_petit, "dulong_petit_fraction"),
-        "internal_energy_j": _finite_result(u_zero + u_thermal, "internal_energy_j"),
+        "heat_capacity_j_k": _finite(cv, "heat_capacity_j_k"),
+        "dulong_petit_limit_j_k": _finite(dulong_petit, "dulong_petit_limit_j_k"),
+        "dulong_petit_fraction": _finite(cv / dulong_petit, "dulong_petit_fraction"),
+        "internal_energy_j": _finite(u_zero + u_thermal, "internal_energy_j"),
     }

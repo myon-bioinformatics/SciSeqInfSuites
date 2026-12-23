@@ -30,12 +30,6 @@ __all__ = (
 )
 
 
-def _finite_result(value: float, name: str) -> float:
-    if not math.isfinite(value):
-        raise ValueError(f"{name} must be a finite number")
-    return float(value)
-
-
 def _masses(values, name: str) -> tuple[float, ...]:
     if type(values) not in (list, tuple) or not values:
         raise ValueError(f"{name} must be a nonempty list or tuple")
@@ -49,11 +43,11 @@ def reaction_mass_change(initial_masses_kg, final_masses_kg) -> float:
     """Return signed mass change ``Δm = m_initial − m_final`` [kg]."""
     initial = math.fsum(_masses(initial_masses_kg, "initial_masses_kg"))
     final = math.fsum(_masses(final_masses_kg, "final_masses_kg"))
-    return _finite_result(initial - final, "reaction_mass_change")
+    return _finite(initial - final, "reaction_mass_change")
 
 
 def reaction_q_value(initial_masses_kg, final_masses_kg) -> float:
     """Return signed Q-value ``Q = (m_initial − m_final) c²`` [J]."""
     mass_change = reaction_mass_change(initial_masses_kg, final_masses_kg)
     energy = mass_change * C_LIGHT * C_LIGHT
-    return _finite_result(energy, "reaction_q_value")
+    return _finite(energy, "reaction_q_value")

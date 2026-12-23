@@ -18,8 +18,6 @@ Sign conventions
 
 from __future__ import annotations
 
-import math
-
 from ssislib.vacuum_validation import _finite
 
 __all__ = (
@@ -27,12 +25,6 @@ __all__ = (
     "heat_capacity_energy",
     "temperature_change_from_heat",
 )
-
-
-def _finite_result(value: float, name: str) -> float:
-    if not math.isfinite(value):
-        raise ValueError(f"{name} must be a finite number")
-    return float(value)
 
 
 def heat_capacity_energy(
@@ -44,7 +36,7 @@ def heat_capacity_energy(
     mass = _finite(mass_kg, "mass_kg", positive=True)
     specific_heat = _finite(specific_heat_j_per_kg_k, "specific_heat_j_per_kg_k", positive=True)
     delta_t = _finite(temperature_change_k, "temperature_change_k")
-    return _finite_result(mass * specific_heat * delta_t, "heat_capacity_energy")
+    return _finite(mass * specific_heat * delta_t, "heat_capacity_energy")
 
 
 def temperature_change_from_heat(
@@ -56,7 +48,7 @@ def temperature_change_from_heat(
     heat = _finite(heat_j, "heat_j")
     mass = _finite(mass_kg, "mass_kg", positive=True)
     specific_heat = _finite(specific_heat_j_per_kg_k, "specific_heat_j_per_kg_k", positive=True)
-    return _finite_result(heat / (mass * specific_heat), "temperature_change_from_heat")
+    return _finite(heat / (mass * specific_heat), "temperature_change_from_heat")
 
 
 def calorimetric_equilibrium_temperature(
@@ -77,4 +69,4 @@ def calorimetric_equilibrium_temperature(
     capacity1 = m1 * c1
     capacity2 = m2 * c2
     equilibrium = (capacity1 * t1 + capacity2 * t2) / (capacity1 + capacity2)
-    return _finite_result(equilibrium, "calorimetric_equilibrium_temperature")
+    return _finite(equilibrium, "calorimetric_equilibrium_temperature")

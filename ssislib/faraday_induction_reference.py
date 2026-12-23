@@ -38,25 +38,19 @@ VIDEO_B_TESLA = 0.5
 VIDEO_LENGTH_M = 0.2
 
 
-def _finite_result(value: float, name: str) -> float:
-    if not math.isfinite(value):
-        raise ValueError(f"{name} must be a finite number")
-    return float(value)
-
-
 def uniform_flux(b_tesla: float, area_m2: float, theta_rad: float) -> float:
     """Return uniform magnetic flux Φ = B A cos θ [Wb]."""
     b = _finite(b_tesla, "b_tesla")
     area = _finite(area_m2, "area_m2", positive=True)
     theta = _finite(theta_rad, "theta_rad")
-    return _finite_result(b * area * math.cos(theta), "uniform_flux")
+    return _finite(b * area * math.cos(theta), "uniform_flux")
 
 
 def faraday_emf(n_turns: float, dphi_dt: float) -> float:
     """Return Faraday emf ε = −N dΦ/dt [V]. A still magnet has dΦ/dt = 0 and ε = 0."""
     n = _finite(n_turns, "n_turns", positive=True)
     dphi = _finite(dphi_dt, "dphi_dt")
-    return _finite_result(-n * dphi, "faraday_emf")
+    return _finite(-n * dphi, "faraday_emf")
 
 
 def lenz_emf_sign(dphi_dt: float) -> int:
@@ -74,7 +68,7 @@ def motional_emf(b_tesla: float, length_m: float, velocity_m_s: float) -> float:
     b = _finite(b_tesla, "b_tesla")
     length = _finite(length_m, "length_m", positive=True)
     velocity = _finite(velocity_m_s, "velocity_m_s")
-    return _finite_result(b * length * velocity, "motional_emf")
+    return _finite(b * length * velocity, "motional_emf")
 
 
 def solenoid_inductance(
@@ -88,14 +82,14 @@ def solenoid_inductance(
     area = _finite(area_m2, "area_m2", positive=True)
     length = _finite(length_m, "length_m", positive=True)
     mu = _finite(mu0, "mu0", positive=True)
-    return _finite_result(mu * n * n * area / length, "solenoid_inductance")
+    return _finite(mu * n * n * area / length, "solenoid_inductance")
 
 
 def inductor_emf(inductance_h: float, di_dt: float) -> float:
     """Return self-induced emf ε = −L dI/dt [V]."""
     inductance = _finite(inductance_h, "inductance_h", positive=True)
     di = _finite(di_dt, "di_dt")
-    return _finite_result(-inductance * di, "inductor_emf")
+    return _finite(-inductance * di, "inductor_emf")
 
 
 def generator_flux(
@@ -109,7 +103,7 @@ def generator_flux(
     area = _finite(area_m2, "area_m2", positive=True)
     omega = _finite(omega_rad_s, "omega_rad_s")
     time = _finite(time_s, "time_s")
-    return _finite_result(b * area * math.cos(omega * time), "generator_flux")
+    return _finite(b * area * math.cos(omega * time), "generator_flux")
 
 
 def ac_generator_emf(
@@ -125,7 +119,7 @@ def ac_generator_emf(
     area = _finite(area_m2, "area_m2", positive=True)
     omega = _finite(omega_rad_s, "omega_rad_s")
     time = _finite(time_s, "time_s")
-    return _finite_result(n * b * area * omega * math.sin(omega * time), "ac_generator_emf")
+    return _finite(n * b * area * omega * math.sin(omega * time), "ac_generator_emf")
 
 
 def inductor_stored_energy(inductance_h: float, current_a: float) -> float:
@@ -133,7 +127,7 @@ def inductor_stored_energy(inductance_h: float, current_a: float) -> float:
     inductance = _finite(inductance_h, "inductance_h", positive=True)
     current = _finite(current_a, "current_a")
     energy = 0.5 * inductance * current * current
-    return _finite_result(energy, "inductor_stored_energy")
+    return _finite(energy, "inductor_stored_energy")
 
 
 def mutual_inductor_energy(
@@ -156,4 +150,4 @@ def mutual_inductor_energy(
         + inductor_stored_energy(inductance2, current2)
         + mutual * current1 * current2
     )
-    return _finite_result(energy, "mutual_inductor_energy")
+    return _finite(energy, "mutual_inductor_energy")

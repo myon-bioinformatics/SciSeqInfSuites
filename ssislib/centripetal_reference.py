@@ -20,8 +20,6 @@ Sign conventions
 
 from __future__ import annotations
 
-import math
-
 from ssislib.vacuum_validation import _finite
 
 __all__ = (
@@ -31,25 +29,19 @@ __all__ = (
 )
 
 
-def _finite_result(value: float, name: str) -> float:
-    if not math.isfinite(value):
-        raise ValueError(f"{name} must be a finite number")
-    return float(value)
-
-
 def centripetal_acceleration(speed_mps: float, radius_m: float) -> float:
     """Return centripetal acceleration magnitude ``a = v² / r`` [m/s²]."""
     speed = _finite(speed_mps, "speed_mps")
     radius = _finite(radius_m, "radius_m", positive=True)
     acceleration = speed * speed / radius
-    return _finite_result(acceleration, "centripetal_acceleration")
+    return _finite(acceleration, "centripetal_acceleration")
 
 
 def centripetal_force(mass_kg: float, speed_mps: float, radius_m: float) -> float:
     """Return centripetal force magnitude ``F = m v² / r`` [N]."""
     mass = _finite(mass_kg, "mass_kg", positive=True)
     acceleration = centripetal_acceleration(speed_mps, radius_m)
-    return _finite_result(mass * acceleration, "centripetal_force")
+    return _finite(mass * acceleration, "centripetal_force")
 
 
 def centripetal_acceleration_from_omega(
@@ -60,4 +52,4 @@ def centripetal_acceleration_from_omega(
     omega = _finite(angular_speed_rad_s, "angular_speed_rad_s")
     radius = _finite(radius_m, "radius_m", positive=True)
     acceleration = omega * omega * radius
-    return _finite_result(acceleration, "centripetal_acceleration_from_omega")
+    return _finite(acceleration, "centripetal_acceleration_from_omega")

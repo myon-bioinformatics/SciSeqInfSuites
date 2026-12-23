@@ -31,12 +31,6 @@ __all__ = (
 )
 
 
-def _finite_result(value: float, name: str) -> float:
-    if not math.isfinite(value):
-        raise ValueError(f"{name} must be a finite number")
-    return float(value)
-
-
 def _angle(value: float, name: str) -> float:
     angle = _finite(value, name, nonnegative=True)
     if angle >= 0.5 * math.pi:
@@ -58,7 +52,7 @@ def snell_refracted_angle(
         raise ValueError("incidence exceeds the critical angle; no transmitted ray")
     if sine == 1.0:
         return 0.5 * math.pi
-    return _finite_result(math.asin(sine), "snell_refracted_angle")
+    return _finite(math.asin(sine), "snell_refracted_angle")
 
 
 def critical_angle(n1: float, n2: float) -> float:
@@ -67,7 +61,7 @@ def critical_angle(n1: float, n2: float) -> float:
     index2 = _finite(n2, "n2", positive=True)
     if index1 <= index2:
         raise ValueError("critical angle requires n1 > n2")
-    return _finite_result(math.asin(index2 / index1), "critical_angle")
+    return _finite(math.asin(index2 / index1), "critical_angle")
 
 
 def is_total_internal_reflection(n1: float, incidence_rad: float, n2: float) -> bool:

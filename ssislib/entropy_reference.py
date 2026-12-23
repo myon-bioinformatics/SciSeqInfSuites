@@ -28,17 +28,11 @@ __all__ = (
 )
 
 
-def _finite_result(value: float, name: str) -> float:
-    if not math.isfinite(value):
-        raise ValueError(f"{name} must be a finite number")
-    return float(value)
-
-
 def reversible_entropy_change(heat_j: float, temperature_k: float) -> float:
     """Return reversible entropy change ``ΔS = Q_rev / T`` [J/K]."""
     heat = _finite(heat_j, "heat_j")
     temperature = _finite(temperature_k, "temperature_k", positive=True)
-    return _finite_result(heat / temperature, "reversible_entropy_change")
+    return _finite(heat / temperature, "reversible_entropy_change")
 
 
 def ideal_gas_entropy_change(
@@ -57,4 +51,4 @@ def ideal_gas_entropy_change(
     v1 = _finite(volume1_m3, "volume1_m3", positive=True)
     v2 = _finite(volume2_m3, "volume2_m3", positive=True)
     delta_s = n * cv * math.log(t2 / t1) + n * R_GAS * math.log(v2 / v1)
-    return _finite_result(delta_s, "ideal_gas_entropy_change")
+    return _finite(delta_s, "ideal_gas_entropy_change")

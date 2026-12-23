@@ -27,12 +27,6 @@ __all__ = (
 )
 
 
-def _finite_result(value: float, name: str) -> float:
-    if not math.isfinite(value):
-        raise ValueError(f"{name} must be a finite number")
-    return float(value)
-
-
 def reduced_planck_constant() -> float:
     """Return ``ħ = h / (2 π)`` [J s]."""
     return H_PLANCK / (2.0 * math.pi)
@@ -46,7 +40,7 @@ def uncertainty_product_bound() -> float:
 def minimum_momentum_uncertainty(position_uncertainty_m: float) -> float:
     """Return the minimum ``Δp = ħ / (2 Δx)`` [kg m/s]."""
     delta_x = _finite(position_uncertainty_m, "position_uncertainty_m", positive=True)
-    return _finite_result(
+    return _finite(
         uncertainty_product_bound() / delta_x,
         "minimum_momentum_uncertainty",
     )

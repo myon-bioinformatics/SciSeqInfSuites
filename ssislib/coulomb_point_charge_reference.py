@@ -40,12 +40,6 @@ __all__ = (
 )
 
 
-def _finite_result(value: float, name: str) -> float:
-    if not math.isfinite(value):
-        raise ValueError(f"{name} must be a finite number")
-    return float(value)
-
-
 def _position3(position, name: str) -> tuple[float, float, float]:
     if type(position) not in (list, tuple) or len(position) != 3:
         raise ValueError(f"{name} must be a length-3 list or tuple")
@@ -59,7 +53,7 @@ def _position3(position, name: str) -> tuple[float, float, float]:
 def coulomb_constant(epsilon0: float = EPSILON_0) -> float:
     """Return Coulomb's constant ``k = 1 / (4 π ε₀)`` [N m² / C²]."""
     eps = _finite(epsilon0, "epsilon0", positive=True)
-    return _finite_result(1.0 / (4.0 * math.pi * eps), "coulomb_constant")
+    return _finite(1.0 / (4.0 * math.pi * eps), "coulomb_constant")
 
 
 def coulomb_force(
@@ -76,7 +70,7 @@ def coulomb_force(
     q2 = _finite(q2_c, "q2_c")
     radius = _finite(separation_m, "separation_m", positive=True)
     force = coulomb_constant(epsilon0) * q1 * q2 / (radius * radius)
-    return _finite_result(force, "coulomb_force")
+    return _finite(force, "coulomb_force")
 
 
 def coulomb_force_vector(
@@ -104,9 +98,9 @@ def coulomb_force_vector(
     radius = math.sqrt(radius_sq)
     scale = coulomb_constant(epsilon0) * q1 * q2 / (radius_sq * radius)
     return (
-        _finite_result(scale * dx, "coulomb_force_vector[0]"),
-        _finite_result(scale * dy, "coulomb_force_vector[1]"),
-        _finite_result(scale * dz, "coulomb_force_vector[2]"),
+        _finite(scale * dx, "coulomb_force_vector[0]"),
+        _finite(scale * dy, "coulomb_force_vector[1]"),
+        _finite(scale * dz, "coulomb_force_vector[2]"),
     )
 
 
@@ -119,7 +113,7 @@ def point_charge_electric_field(
     charge = _finite(charge_c, "charge_c")
     radius = _finite(radius_m, "radius_m", positive=True)
     field = coulomb_constant(epsilon0) * charge / (radius * radius)
-    return _finite_result(field, "point_charge_electric_field")
+    return _finite(field, "point_charge_electric_field")
 
 
 def point_charge_potential(
@@ -131,7 +125,7 @@ def point_charge_potential(
     charge = _finite(charge_c, "charge_c")
     radius = _finite(radius_m, "radius_m", positive=True)
     potential = coulomb_constant(epsilon0) * charge / radius
-    return _finite_result(potential, "point_charge_potential")
+    return _finite(potential, "point_charge_potential")
 
 
 def electrostatic_pair_energy(
@@ -145,11 +139,11 @@ def electrostatic_pair_energy(
     charge2 = _finite(charge2_c, "charge2_c")
     radius = _finite(separation_m, "separation_m", positive=True)
     energy = coulomb_constant(epsilon0) * charge1 * charge2 / radius
-    return _finite_result(energy, "electrostatic_pair_energy")
+    return _finite(energy, "electrostatic_pair_energy")
 
 
 def charge_potential_energy(charge_c: float, potential_v: float) -> float:
     """Return the energy ``U = q V`` [J] of a charge in an electric potential."""
     charge = _finite(charge_c, "charge_c")
     potential = _finite(potential_v, "potential_v")
-    return _finite_result(charge * potential, "charge_potential_energy")
+    return _finite(charge * potential, "charge_potential_energy")

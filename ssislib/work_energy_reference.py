@@ -31,17 +31,11 @@ __all__ = (
 )
 
 
-def _finite_result(value: float, name: str) -> float:
-    if not math.isfinite(value):
-        raise ValueError(f"{name} must be a finite number")
-    return float(value)
-
-
 def kinetic_energy(mass_kg: float, speed_mps: float) -> float:
     """Return kinetic energy ``K = (1/2) m v²`` [J]."""
     mass = _finite(mass_kg, "mass_kg", positive=True)
     speed = _finite(speed_mps, "speed_mps")
-    return _finite_result(0.5 * mass * speed * speed, "kinetic_energy")
+    return _finite(0.5 * mass * speed * speed, "kinetic_energy")
 
 
 def gravitational_potential_energy(
@@ -53,7 +47,7 @@ def gravitational_potential_energy(
     mass = _finite(mass_kg, "mass_kg", positive=True)
     height = _finite(height_m, "height_m")
     gravity = _finite(gravity_mps2, "gravity_mps2", positive=True)
-    return _finite_result(mass * gravity * height, "gravitational_potential_energy")
+    return _finite(mass * gravity * height, "gravitational_potential_energy")
 
 
 def work_constant_force(
@@ -65,7 +59,7 @@ def work_constant_force(
     force = _finite(force_n, "force_n")
     displacement = _finite(displacement_m, "displacement_m")
     angle = _finite(angle_rad, "angle_rad")
-    return _finite_result(force * displacement * math.cos(angle), "work_constant_force")
+    return _finite(force * displacement * math.cos(angle), "work_constant_force")
 
 
 def mechanical_power(
@@ -77,4 +71,4 @@ def mechanical_power(
     force = _finite(force_n, "force_n")
     speed = _finite(speed_mps, "speed_mps")
     angle = _finite(angle_rad, "angle_rad")
-    return _finite_result(force * speed * math.cos(angle), "mechanical_power")
+    return _finite(force * speed * math.cos(angle), "mechanical_power")

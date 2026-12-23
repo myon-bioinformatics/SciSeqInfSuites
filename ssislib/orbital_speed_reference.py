@@ -39,12 +39,6 @@ __all__ = (
 )
 
 
-def _finite_result(value: float, name: str) -> float:
-    if not math.isfinite(value):
-        raise ValueError(f"{name} must be a finite number")
-    return float(value)
-
-
 def circular_orbit_speed(
     central_mass_kg: float,
     radius_m: float,
@@ -54,7 +48,7 @@ def circular_orbit_speed(
     mass = _finite(central_mass_kg, "central_mass_kg", positive=True)
     radius = _finite(radius_m, "radius_m", positive=True)
     constant = _finite(gravitational_constant, "gravitational_constant", positive=True)
-    return _finite_result(math.sqrt(constant * mass / radius), "circular_orbit_speed")
+    return _finite(math.sqrt(constant * mass / radius), "circular_orbit_speed")
 
 
 def escape_speed(
@@ -64,7 +58,7 @@ def escape_speed(
 ) -> float:
     """Return escape speed ``sqrt(2 G M / r)`` [m/s]."""
     circular = circular_orbit_speed(central_mass_kg, radius_m, gravitational_constant)
-    return _finite_result(math.sqrt(2.0) * circular, "escape_speed")
+    return _finite(math.sqrt(2.0) * circular, "escape_speed")
 
 
 def circular_orbit_kinetic_energy(
@@ -106,7 +100,7 @@ def circular_orbit_total_energy(
     potential = circular_orbit_potential_energy(
         central_mass_kg, orbiter_mass_kg, radius_m, gravitational_constant
     )
-    return _finite_result(kinetic + potential, "circular_orbit_total_energy")
+    return _finite(kinetic + potential, "circular_orbit_total_energy")
 
 
 def escape_kinetic_energy(

@@ -36,12 +36,6 @@ __all__ = (
 )
 
 
-def _finite_result(value: float, name: str) -> float:
-    if not math.isfinite(value):
-        raise ValueError(f"{name} must be a finite number")
-    return float(value)
-
-
 def _relative_permittivity(value: float) -> float:
     kappa = _finite(value, "relative_permittivity")
     if kappa < 1.0:
@@ -70,14 +64,14 @@ def parallel_plate_capacitance(
     kappa = _relative_permittivity(relative_permittivity)
     eps = _finite(epsilon0, "epsilon0", positive=True)
     capacitance = kappa * eps * area / separation
-    return _finite_result(capacitance, "parallel_plate_capacitance")
+    return _finite(capacitance, "parallel_plate_capacitance")
 
 
 def capacitor_charge(capacitance_f: float, voltage_v: float) -> float:
     """Return signed charge ``Q = C V`` [C]."""
     capacitance = _finite(capacitance_f, "capacitance_f", positive=True)
     voltage = _finite(voltage_v, "voltage_v")
-    return _finite_result(capacitance * voltage, "capacitor_charge")
+    return _finite(capacitance * voltage, "capacitor_charge")
 
 
 def capacitor_energy_from_voltage(capacitance_f: float, voltage_v: float) -> float:
@@ -85,7 +79,7 @@ def capacitor_energy_from_voltage(capacitance_f: float, voltage_v: float) -> flo
     capacitance = _finite(capacitance_f, "capacitance_f", positive=True)
     voltage = _finite(voltage_v, "voltage_v")
     energy = 0.5 * capacitance * voltage * voltage
-    return _finite_result(energy, "capacitor_energy_from_voltage")
+    return _finite(energy, "capacitor_energy_from_voltage")
 
 
 def capacitor_energy_from_charge(charge_c: float, capacitance_f: float) -> float:
@@ -93,17 +87,17 @@ def capacitor_energy_from_charge(charge_c: float, capacitance_f: float) -> float
     charge = _finite(charge_c, "charge_c")
     capacitance = _finite(capacitance_f, "capacitance_f", positive=True)
     energy = charge * charge / (2.0 * capacitance)
-    return _finite_result(energy, "capacitor_energy_from_charge")
+    return _finite(energy, "capacitor_energy_from_charge")
 
 
 def series_capacitance(capacitances_f) -> float:
     """Return series capacitance ``1 / Σ(1/C_i)`` for positive capacitances [F]."""
     values = _positive_capacitances(capacitances_f, "capacitances_f")
     elastance = math.fsum(1.0 / value for value in values)
-    return _finite_result(1.0 / elastance, "series_capacitance")
+    return _finite(1.0 / elastance, "series_capacitance")
 
 
 def parallel_capacitance(capacitances_f) -> float:
     """Return parallel capacitance as the sum of positive capacitances [F]."""
     values = _positive_capacitances(capacitances_f, "capacitances_f")
-    return _finite_result(math.fsum(values), "parallel_capacitance")
+    return _finite(math.fsum(values), "parallel_capacitance")

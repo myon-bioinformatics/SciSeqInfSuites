@@ -31,12 +31,6 @@ __all__ = (
 )
 
 
-def _finite_result(value: float, name: str) -> float:
-    if not math.isfinite(value):
-        raise ValueError(f"{name} must be a finite number")
-    return float(value)
-
-
 def _gamma(value: float) -> float:
     gamma = _finite(value, "gamma")
     if gamma <= 1.0:
@@ -54,7 +48,7 @@ def sound_speed_from_molar_mass(
     temperature = _finite(temperature_k, "temperature_k", positive=True)
     molar_mass = _finite(molar_mass_kg_per_mol, "molar_mass_kg_per_mol", positive=True)
     speed = math.sqrt(gamma_value * R_GAS * temperature / molar_mass)
-    return _finite_result(speed, "sound_speed_from_molar_mass")
+    return _finite(speed, "sound_speed_from_molar_mass")
 
 
 def sound_speed_from_density(
@@ -67,7 +61,7 @@ def sound_speed_from_density(
     pressure = _finite(pressure_pa, "pressure_pa", positive=True)
     density = _finite(density_kg_m3, "density_kg_m3", positive=True)
     speed = math.sqrt(gamma_value * pressure / density)
-    return _finite_result(speed, "sound_speed_from_density")
+    return _finite(speed, "sound_speed_from_density")
 
 
 def ideal_gas_mass_density(
@@ -80,4 +74,4 @@ def ideal_gas_mass_density(
     molar_mass = _finite(molar_mass_kg_per_mol, "molar_mass_kg_per_mol", positive=True)
     temperature = _finite(temperature_k, "temperature_k", positive=True)
     density = pressure * molar_mass / (R_GAS * temperature)
-    return _finite_result(density, "ideal_gas_mass_density")
+    return _finite(density, "ideal_gas_mass_density")

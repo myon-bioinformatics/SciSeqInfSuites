@@ -31,17 +31,11 @@ __all__ = (
 )
 
 
-def _finite_result(value: float, name: str) -> float:
-    if not math.isfinite(value):
-        raise ValueError(f"{name} must be a finite number")
-    return float(value)
-
-
 def de_broglie_wavelength(momentum_kg_mps: float) -> float:
     """Return de Broglie wavelength ``λ = h / p`` [m]."""
     momentum = _finite(momentum_kg_mps, "momentum_kg_mps", positive=True)
     wavelength = H_PLANCK / momentum
-    return _finite_result(wavelength, "de_broglie_wavelength")
+    return _finite(wavelength, "de_broglie_wavelength")
 
 
 def de_broglie_wavelength_from_kinetic_energy(

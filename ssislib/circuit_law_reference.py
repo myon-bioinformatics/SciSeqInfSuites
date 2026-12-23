@@ -50,12 +50,6 @@ __all__ = (
 )
 
 
-def _finite_result(value: float, name: str) -> float:
-    if not math.isfinite(value):
-        raise ValueError(f"{name} must be a finite number")
-    return float(value)
-
-
 def _positive_resistances(resistances_ohm, name: str) -> tuple[float, ...]:
     if type(resistances_ohm) not in (list, tuple) or not resistances_ohm:
         raise ValueError(f"{name} must be a nonempty list or tuple")
@@ -75,14 +69,14 @@ def ohm_voltage(current_a: float, resistance_ohm: float) -> float:
     """Return Ohm voltage ``V = I R`` [V]."""
     current = _finite(current_a, "current_a")
     resistance = _finite(resistance_ohm, "resistance_ohm", positive=True)
-    return _finite_result(current * resistance, "ohm_voltage")
+    return _finite(current * resistance, "ohm_voltage")
 
 
 def ohm_current(voltage_v: float, resistance_ohm: float) -> float:
     """Return Ohm current ``I = V / R`` [A]."""
     voltage = _finite(voltage_v, "voltage_v")
     resistance = _finite(resistance_ohm, "resistance_ohm", positive=True)
-    return _finite_result(voltage / resistance, "ohm_current")
+    return _finite(voltage / resistance, "ohm_current")
 
 
 def ohm_resistance(voltage_v: float, current_a: float) -> float:
@@ -94,71 +88,71 @@ def ohm_resistance(voltage_v: float, current_a: float) -> float:
     resistance = voltage / current
     if resistance <= 0.0:
         raise ValueError("voltage_v / current_a must be a positive resistance")
-    return _finite_result(resistance, "ohm_resistance")
+    return _finite(resistance, "ohm_resistance")
 
 
 def series_resistance(resistances_ohm) -> float:
     """Return series resistance as the sum of positive resistances [Ω]."""
     values = _positive_resistances(resistances_ohm, "resistances_ohm")
-    return _finite_result(math.fsum(values), "series_resistance")
+    return _finite(math.fsum(values), "series_resistance")
 
 
 def parallel_resistance(resistances_ohm) -> float:
     """Return parallel resistance ``1 / Σ(1/R_i)`` for positive resistances [Ω]."""
     values = _positive_resistances(resistances_ohm, "resistances_ohm")
     conductance = math.fsum(1.0 / value for value in values)
-    return _finite_result(1.0 / conductance, "parallel_resistance")
+    return _finite(1.0 / conductance, "parallel_resistance")
 
 
 def kcl_residual(currents_into_junction_a) -> float:
     """Return the KCL residual: sum of signed currents into a junction [A]."""
     values = _signed_terms(currents_into_junction_a, "currents_into_junction_a")
-    return _finite_result(math.fsum(values), "kcl_residual")
+    return _finite(math.fsum(values), "kcl_residual")
 
 
 def kvl_residual(voltage_rises_v) -> float:
     """Return the KVL residual: sum of signed voltage rises around a loop [V]."""
     values = _signed_terms(voltage_rises_v, "voltage_rises_v")
-    return _finite_result(math.fsum(values), "kvl_residual")
+    return _finite(math.fsum(values), "kvl_residual")
 
 
 def electric_power(voltage_v: float, current_a: float) -> float:
     """Return electric power ``P = V I`` [W]."""
     voltage = _finite(voltage_v, "voltage_v")
     current = _finite(current_a, "current_a")
-    return _finite_result(voltage * current, "electric_power")
+    return _finite(voltage * current, "electric_power")
 
 
 def electric_power_from_current(current_a: float, resistance_ohm: float) -> float:
     """Return resistor power ``P = I² R`` [W]."""
     current = _finite(current_a, "current_a")
     resistance = _finite(resistance_ohm, "resistance_ohm", positive=True)
-    return _finite_result(current * current * resistance, "electric_power_from_current")
+    return _finite(current * current * resistance, "electric_power_from_current")
 
 
 def electric_power_from_voltage(voltage_v: float, resistance_ohm: float) -> float:
     """Return resistor power ``P = V² / R`` [W]."""
     voltage = _finite(voltage_v, "voltage_v")
     resistance = _finite(resistance_ohm, "resistance_ohm", positive=True)
-    return _finite_result(voltage * voltage / resistance, "electric_power_from_voltage")
+    return _finite(voltage * voltage / resistance, "electric_power_from_voltage")
 
 
 def electric_energy(voltage_v: float, current_a: float, time_s: float) -> float:
     """Return electrical energy ``E = V I t`` [J] at constant voltage and current."""
     power = electric_power(voltage_v, current_a)
     time = _finite(time_s, "time_s", nonnegative=True)
-    return _finite_result(power * time, "electric_energy")
+    return _finite(power * time, "electric_energy")
 
 
 def joule_heat_energy(current_a: float, resistance_ohm: float, time_s: float) -> float:
     """Return resistor heat ``Q = I² R t`` [J]."""
     power = electric_power_from_current(current_a, resistance_ohm)
     time = _finite(time_s, "time_s", nonnegative=True)
-    return _finite_result(power * time, "joule_heat_energy")
+    return _finite(power * time, "joule_heat_energy")
 
 
 def joule_heat_from_voltage(voltage_v: float, resistance_ohm: float, time_s: float) -> float:
     """Return resistor heat ``Q = V² t / R`` [J]."""
     power = electric_power_from_voltage(voltage_v, resistance_ohm)
     time = _finite(time_s, "time_s", nonnegative=True)
-    return _finite_result(power * time, "joule_heat_from_voltage")
+    return _finite(power * time, "joule_heat_from_voltage")

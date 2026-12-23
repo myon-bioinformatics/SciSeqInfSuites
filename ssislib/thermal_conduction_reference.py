@@ -16,20 +16,12 @@ Sign conventions
 
 from __future__ import annotations
 
-import math
-
 from ssislib.vacuum_validation import _finite
 
 __all__ = (
     "conduction_heat_current",
     "plane_wall_thermal_resistance",
 )
-
-
-def _finite_result(value: float, name: str) -> float:
-    if not math.isfinite(value):
-        raise ValueError(f"{name} must be a finite number")
-    return float(value)
 
 
 def plane_wall_thermal_resistance(
@@ -41,7 +33,7 @@ def plane_wall_thermal_resistance(
     conductivity = _finite(conductivity_w_per_m_k, "conductivity_w_per_m_k", positive=True)
     area = _finite(area_m2, "area_m2", positive=True)
     thickness = _finite(thickness_m, "thickness_m", positive=True)
-    return _finite_result(thickness / (conductivity * area), "plane_wall_thermal_resistance")
+    return _finite(thickness / (conductivity * area), "plane_wall_thermal_resistance")
 
 
 def conduction_heat_current(
@@ -57,4 +49,4 @@ def conduction_heat_current(
     )
     hot = _finite(temperature_hot_k, "temperature_hot_k", positive=True)
     cold = _finite(temperature_cold_k, "temperature_cold_k", positive=True)
-    return _finite_result((hot - cold) / resistance, "conduction_heat_current")
+    return _finite((hot - cold) / resistance, "conduction_heat_current")

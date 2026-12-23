@@ -21,8 +21,6 @@ Sign conventions
 
 from __future__ import annotations
 
-import math
-
 from ssislib.archimedes_buoyancy_reference import STANDARD_GRAVITY_MPS2
 from ssislib.vacuum_validation import _finite
 
@@ -30,12 +28,6 @@ __all__ = (
     "STANDARD_GRAVITY_MPS2",
     "hydrostatic_pressure",
 )
-
-
-def _finite_result(value: float, name: str) -> float:
-    if not math.isfinite(value):
-        raise ValueError(f"{name} must be a finite number")
-    return float(value)
 
 
 def hydrostatic_pressure(
@@ -50,4 +42,4 @@ def hydrostatic_pressure(
     depth = _finite(depth_m, "depth_m", nonnegative=True)
     gravity = _finite(gravity_mps2, "gravity_mps2", positive=True)
     pressure = surface + density * gravity * depth
-    return _finite_result(pressure, "hydrostatic_pressure")
+    return _finite(pressure, "hydrostatic_pressure")

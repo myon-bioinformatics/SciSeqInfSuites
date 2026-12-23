@@ -19,8 +19,6 @@ Sign conventions
 
 from __future__ import annotations
 
-import math
-
 from ssislib.exam_science_common import C_LIGHT
 from ssislib.vacuum_validation import _finite
 
@@ -30,12 +28,6 @@ __all__ = (
     "mass_defect",
     "mass_energy",
 )
-
-
-def _finite_result(value: float, name: str) -> float:
-    if not math.isfinite(value):
-        raise ValueError(f"{name} must be a finite number")
-    return float(value)
 
 
 def _nucleon_count(value, name: str) -> int:
@@ -60,7 +52,7 @@ def mass_defect(
     neutron_mass = _finite(neutron_mass_kg, "neutron_mass_kg", positive=True)
     nucleus_mass = _finite(nucleus_mass_kg, "nucleus_mass_kg", positive=True)
     defect = z * proton_mass + n * neutron_mass - nucleus_mass
-    return _finite_result(defect, "mass_defect")
+    return _finite(defect, "mass_defect")
 
 
 def binding_energy(
@@ -79,7 +71,7 @@ def binding_energy(
         nucleus_mass_kg,
     )
     energy = defect * C_LIGHT * C_LIGHT
-    return _finite_result(energy, "binding_energy")
+    return _finite(energy, "binding_energy")
 
 
 def binding_energy_per_nucleon(
@@ -102,10 +94,10 @@ def binding_energy_per_nucleon(
         neutron_mass_kg,
         nucleus_mass_kg,
     )
-    return _finite_result(energy / nucleon_number, "binding_energy_per_nucleon")
+    return _finite(energy / nucleon_number, "binding_energy_per_nucleon")
 
 
 def mass_energy(mass_kg: float) -> float:
     """Return rest energy ``E = m c²`` [J]."""
     mass = _finite(mass_kg, "mass_kg", positive=True)
-    return _finite_result(mass * C_LIGHT * C_LIGHT, "mass_energy")
+    return _finite(mass * C_LIGHT * C_LIGHT, "mass_energy")

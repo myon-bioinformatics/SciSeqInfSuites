@@ -33,24 +33,18 @@ __all__ = (
 )
 
 
-def _finite_result(value: float, name: str) -> float:
-    if not math.isfinite(value):
-        raise ValueError(f"{name} must be a finite number")
-    return float(value)
-
-
 def young_laplace_sphere_pressure(surface_tension_n_m: float, radius_m: float) -> float:
     """Return spherical Young–Laplace pressure ``ΔP = 2 σ / r`` [Pa]."""
     tension = _finite(surface_tension_n_m, "surface_tension_n_m", positive=True)
     radius = _finite(radius_m, "radius_m", positive=True)
-    return _finite_result(2.0 * tension / radius, "young_laplace_sphere_pressure")
+    return _finite(2.0 * tension / radius, "young_laplace_sphere_pressure")
 
 
 def soap_bubble_pressure(surface_tension_n_m: float, radius_m: float) -> float:
     """Return soap-bubble pressure ``ΔP = 4 σ / r`` [Pa]."""
     tension = _finite(surface_tension_n_m, "surface_tension_n_m", positive=True)
     radius = _finite(radius_m, "radius_m", positive=True)
-    return _finite_result(4.0 * tension / radius, "soap_bubble_pressure")
+    return _finite(4.0 * tension / radius, "soap_bubble_pressure")
 
 
 def capillary_rise(
@@ -69,11 +63,11 @@ def capillary_rise(
     radius = _finite(radius_m, "radius_m", positive=True)
     gravity = _finite(gravity_mps2, "gravity_mps2", positive=True)
     rise = 2.0 * tension * math.cos(angle) / (density * gravity * radius)
-    return _finite_result(rise, "capillary_rise")
+    return _finite(rise, "capillary_rise")
 
 
 def surface_energy(surface_tension_n_m: float, area_m2: float) -> float:
     """Return surface energy ``U = σ A`` [J]."""
     tension = _finite(surface_tension_n_m, "surface_tension_n_m", positive=True)
     area = _finite(area_m2, "area_m2", positive=True)
-    return _finite_result(tension * area, "surface_energy")
+    return _finite(tension * area, "surface_energy")

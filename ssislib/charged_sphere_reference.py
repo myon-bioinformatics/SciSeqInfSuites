@@ -21,18 +21,10 @@ Sign conventions
 
 from __future__ import annotations
 
-import math
-
 from ssislib.coulomb_point_charge_reference import coulomb_constant
 from ssislib.vacuum_validation import _finite
 
 __all__ = ("uniform_sphere_electrostatics",)
-
-
-def _finite_result(value: float, name: str) -> float:
-    if not math.isfinite(value):
-        raise ValueError(f"{name} must be a finite number")
-    return float(value)
 
 
 def uniform_sphere_electrostatics(
@@ -57,7 +49,7 @@ def uniform_sphere_electrostatics(
         potential = (coulomb * charge) / radial
     self_energy = (3.0 * coulomb * charge * charge) / (5.0 * permittivity * radius)
     return {
-        "electric_field_v_m": _finite_result(field, "electric_field_v_m"),
-        "potential_v": _finite_result(potential, "potential_v"),
-        "self_energy_j": _finite_result(self_energy, "self_energy_j"),
+        "electric_field_v_m": _finite(field, "electric_field_v_m"),
+        "potential_v": _finite(potential, "potential_v"),
+        "self_energy_j": _finite(self_energy, "self_energy_j"),
     }

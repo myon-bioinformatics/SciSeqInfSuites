@@ -18,8 +18,6 @@ Sign conventions
 
 from __future__ import annotations
 
-import math
-
 from ssislib.vacuum_validation import _finite
 
 __all__ = (
@@ -28,17 +26,11 @@ __all__ = (
 )
 
 
-def _finite_result(value: float, name: str) -> float:
-    if not math.isfinite(value):
-        raise ValueError(f"{name} must be a finite number")
-    return float(value)
-
-
 def volume_flow_rate(area_m2: float, speed_mps: float) -> float:
     """Return signed volume flow ``Q = A v`` [m³/s]."""
     area = _finite(area_m2, "area_m2", positive=True)
     speed = _finite(speed_mps, "speed_mps")
-    return _finite_result(area * speed, "volume_flow_rate")
+    return _finite(area * speed, "volume_flow_rate")
 
 
 def continuity_missing_speed(
@@ -51,4 +43,4 @@ def continuity_missing_speed(
     speed_known = _finite(known_speed_mps, "known_speed_mps")
     area_missing = _finite(missing_area_m2, "missing_area_m2", positive=True)
     speed_missing = area_known * speed_known / area_missing
-    return _finite_result(speed_missing, "continuity_missing_speed")
+    return _finite(speed_missing, "continuity_missing_speed")

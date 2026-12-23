@@ -19,8 +19,6 @@ Sign conventions
 
 from __future__ import annotations
 
-import math
-
 from ssislib.exam_science_common import C_LIGHT, E_CHARGE, H_PLANCK, RYDBERG_EV
 from ssislib.vacuum_validation import _finite
 
@@ -28,12 +26,6 @@ __all__ = (
     "bohr_level_energy_ev",
     "bohr_transition",
 )
-
-
-def _finite_result(value: float, name: str) -> float:
-    if not math.isfinite(value):
-        raise ValueError(f"{name} must be a finite number")
-    return float(value)
 
 
 def _level(value, name: str) -> int:
@@ -45,7 +37,7 @@ def _level(value, name: str) -> int:
 def bohr_level_energy_ev(principal_n: int) -> float:
     """Return Bohr level energy ``−Ry / n²`` [eV]."""
     level = _level(principal_n, "principal_n")
-    return _finite_result(-RYDBERG_EV / (level * level), "bohr_level_energy_ev")
+    return _finite(-RYDBERG_EV / (level * level), "bohr_level_energy_ev")
 
 
 def bohr_transition(n_initial: int, n_final: int) -> dict[str, float]:
@@ -58,7 +50,7 @@ def bohr_transition(n_initial: int, n_final: int) -> dict[str, float]:
     delta_e_j = delta_e_ev * E_CHARGE
     wavelength = (H_PLANCK * C_LIGHT) / delta_e_j
     return {
-        "photon_energy_ev": _finite_result(delta_e_ev, "photon_energy_ev"),
-        "photon_energy_j": _finite_result(delta_e_j, "photon_energy_j"),
-        "wavelength_m": _finite_result(wavelength, "wavelength_m"),
+        "photon_energy_ev": _finite(delta_e_ev, "photon_energy_ev"),
+        "photon_energy_j": _finite(delta_e_j, "photon_energy_j"),
+        "wavelength_m": _finite(wavelength, "wavelength_m"),
     }

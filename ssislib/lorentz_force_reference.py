@@ -18,8 +18,6 @@ Sign conventions
 
 from __future__ import annotations
 
-import math
-
 from ssislib.vacuum_validation import _finite
 
 __all__ = (
@@ -27,12 +25,6 @@ __all__ = (
     "lorentz_magnetic_force",
     "magnetic_force_dot_velocity",
 )
-
-
-def _finite_result(value: float, name: str) -> float:
-    if not math.isfinite(value):
-        raise ValueError(f"{name} must be a finite number")
-    return float(value)
 
 
 def _vector3(vector, name: str) -> tuple[float, float, float]:
@@ -47,9 +39,9 @@ def _vector3(vector, name: str) -> tuple[float, float, float]:
 
 def _finite_vector(components: tuple[float, float, float], name: str) -> tuple[float, float, float]:
     return (
-        _finite_result(components[0], f"{name}[0]"),
-        _finite_result(components[1], f"{name}[1]"),
-        _finite_result(components[2], f"{name}[2]"),
+        _finite(components[0], f"{name}[0]"),
+        _finite(components[1], f"{name}[1]"),
+        _finite(components[2], f"{name}[2]"),
     )
 
 
@@ -107,4 +99,4 @@ def magnetic_force_dot_velocity(
     force = lorentz_magnetic_force(charge_c, velocity_mps, b_field_t)
     velocity = _vector3(velocity_mps, "velocity_mps")
     power = force[0] * velocity[0] + force[1] * velocity[1] + force[2] * velocity[2]
-    return _finite_result(power, "magnetic_force_dot_velocity")
+    return _finite(power, "magnetic_force_dot_velocity")
