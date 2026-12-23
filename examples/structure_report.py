@@ -72,13 +72,9 @@ def _dna_figure(model, positions, *, approximate=False):
     labels = {i:f'{i} · {model["labels"][i]}' for i in ids}
     figure = graph_figure(ids, backbone+pairs, dims=3, positions=positions,
                           labels="none", node_labels=labels, node_colors=node_colors,
-                          edge_colors=edge_colors,
+                          edge_colors=edge_colors, edge_widths=[4]*len(backbone) + [2]*len(pairs),
+                          node_size=5,
                           title=("Approximate" if approximate else "Idealized")+" DNA residue guides")
-    for trace in figure["data"]:
-        if trace.get("mode") == "lines":
-            trace["line"]["width"] = 4 if trace["line"]["color"] != "#939ca6" else 2
-        if trace.get("ids"):
-            trace["marker"]["size"] = 5
     figure["config"] = {"responsive":True,"displaylogo":False}
     return figure
 
@@ -118,12 +114,8 @@ def _protein_figure(model, positions, *, approximate=False):
     figure=graph_figure(model['nodes'],model['template_bonds'],dims=3,positions=positions,
                         labels='none',node_labels=model['labels'],
                         node_colors=[colors[a['element']] for a in model['atoms']],
+                        edge_widths=[3]*len(model['template_bonds']), node_size=4,
                         title=('Approximate' if approximate else 'Idealized')+(' protein heavy atoms' if model['schema']=='ideal-protein-heavy/1' else ' protein backbone'))
-    for trace in figure['data']:
-        if trace.get('ids'):
-            trace['marker']['size']=4
-        elif trace.get('mode')=='lines':
-            trace['line']['width']=3
     figure['config']={'responsive':True,'displaylogo':False}
     return figure
 
@@ -170,19 +162,19 @@ def protein_schematic_figure(model, *, start=1, count=None):
     figure = graph_figure(nodes, display_edges, dims=2, positions=positions,
                           node_labels={a['id']: 'Cα' if a['name'] == 'CA' else a['name']
                                        for a in atoms},
-                          node_colors=[colors[a['element']] for a in atoms],
+                          node_colors=[colors[a['element']] for a in atoms], node_size=32,
+                          margin={'l': 20, 'r': 20, 't': 60, 'b': 20},
                           title='Protein backbone — schematic (not a fold)')
     marks = next(t for t in figure['data'] if t.get('ids'))
     marks.update(textposition='middle center', textfont={'color': '#ffffff', 'size': 12},
                  hovertext=[model['labels'][a['id']] for a in atoms],
                  hovertemplate='%{hovertext}<extra></extra>')
-    marks['marker'].update(size=32, line={'width': 0})
+    marks['marker']['line'] = {'width': 0}
     figure['layout'].update(meta={'coordinate_status': 'schematic',
                                   'residue_start': start, 'residue_count': count,
                                   'template_bonds': bonds, 'formal_display_orders': orders,
                                   'template_bond_details': bond_details,
                                   'display_frame': frame},
-                            margin={'l': 20, 'r': 20, 't': 60, 'b': 20},
                             annotations=[{'x': positions[f'A:{i}:CA'][0], 'y': -1.1,
                                           'text': f"{by_id[f'A:{i}:CA']['residue']} {i}",
                                           'showarrow': False}
