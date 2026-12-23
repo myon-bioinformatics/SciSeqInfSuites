@@ -27,6 +27,10 @@ class DielectricBreakdownReferenceTests(unittest.TestCase):
         probs = growth_probabilities((1.0, 1.0, 2.0))
         self.assertAlmostEqual(sum(probs), 1.0, places=15)
         self.assertAlmostEqual(probs[2], 0.5, places=15)
+        # Large, finite individual weights must not normalize to all zeros.
+        extreme = growth_probabilities((1e308, 1e308, 0.0))
+        self.assertEqual(extreme, (0.5, 0.5, 0.0))
+        self.assertEqual(half_odds_site_fraction((1e308, 1e308, 0.0)), 1/3)
         concentrated = growth_probabilities(tuple(growth_weight(field, 4.0) for field in (1.0, 1.0, 3.0)))
         self.assertGreater(concentrated[2], 0.9)
         self.assertLess(half_odds_site_fraction(concentrated), half_odds_site_fraction((1.0, 1.0, 1.0)))
