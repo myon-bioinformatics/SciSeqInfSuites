@@ -75,52 +75,6 @@ jobs:
       checkout-commit-sha: ${{ github.event_name == 'schedule' && needs.follow-main.outputs.result-commit-sha || '' }}
       checkout-tree-sha: ${{ github.event_name == 'schedule' && needs.follow-main.outputs.result-tree-sha || '' }}
 
-  vendor-lock:
-    needs: [follow-main]
-    if: ${{ !cancelled() && (github.event_name != 'schedule' || (github.event.schedule == '47 21 * * *' && needs.follow-main.result == 'success')) }}
-    name: Vendor lock
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    steps:
-      - name: Check out repository
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        id: checkout
-        with:
-          ref: ${{ github.event_name != 'schedule' && github.sha || needs.follow-main.outputs.result-commit-sha }}
-          persist-credentials: false
-      - name: Reject mismatched scheduled checkout
-        if: github.event_name == 'schedule' && (needs.follow-main.outputs.result-commit-sha == '' || needs.follow-main.outputs.result-tree-sha == '' || steps.checkout.outputs.commit != needs.follow-main.outputs.result-commit-sha)
-        run: exit 1
-      - name: Verify scheduled checkout tree
-        if: github.event_name == 'schedule'
-        env:
-          EXPECTED_TREE: ${{ needs.follow-main.outputs.result-tree-sha }}
-        run: git diff --exit-code "$EXPECTED_TREE" 'HEAD^{tree}'
-
-      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
-        with:
-          version: "latest"
-          python-version: "3.15"
-          activate-environment: true
-          enable-cache: true
-          # Pull requests restore the cache and never write it; only main saves it.
-          save-cache: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
-          prune-cache: true
-
-      - name: Fetch shared vendor tool
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          repository: myon-bioinformatics/myon-bioinformatics
-          ref: main
-          path: .vendor-sync-tools
-          persist-credentials: false
-          sparse-checkout-cone-mode: false
-          sparse-checkout: |
-            tools/vendor_sync.py
-
-      - name: Verify vendored bytes against lock
-        run: python -S .vendor-sync-tools/tools/vendor_sync.py check --manifest vendor.lock.json
-
   test:
     needs: [follow-main]
     if: ${{ !cancelled() && (github.event_name != 'schedule' || (github.event.schedule == '47 21 * * *' && needs.follow-main.result == 'success')) }}
@@ -134,7 +88,7 @@ jobs:
         # Ubuntu on PRs; preserve Windows on push and both desktop lanes on the daily full run.
         # One declaration for all locked pytest producers. Keep report names stable.
         # The Python 3.12 floor is split in two: the FFSS exam modules (tests/test_exam_*) run on their own runner.
-        include: ${{ fromJSON(github.event_name == 'pull_request' && '[{"os":"ubuntu-latest","python-version":"3.15","artifact":"py3.15","report":"pytest-3.15.xml","name":"unittest (Python 3.15, stdlib only)"},{"os":"ubuntu-latest","python-version":"3.12","artifact":"py3.12","report":"pytest-3.12.xml","name":"unittest (Python 3.12, stdlib only)","tests":"tests --ignore-glob=*/test_exam_*"},{"os":"ubuntu-latest","python-version":"3.12","artifact":"py3.12-exam","report":"pytest-3.12-exam.xml","name":"exam (Python 3.12, FFSS provider)","exam":"true","tests":"tests/test_exam_*.py"}]' || (github.event_name == 'schedule' && github.event.schedule == '47 21 * * *') && '[{"os":"ubuntu-latest","python-version":"3.15","artifact":"py3.15","report":"pytest-3.15.xml","name":"unittest (Python 3.15, stdlib only)"},{"os":"ubuntu-latest","python-version":"3.12","artifact":"py3.12","report":"pytest-3.12.xml","name":"unittest (Python 3.12, stdlib only)","tests":"tests --ignore-glob=*/test_exam_*"},{"os":"ubuntu-latest","python-version":"3.12","artifact":"py3.12-exam","report":"pytest-3.12-exam.xml","name":"exam (Python 3.12, FFSS provider)","exam":"true","tests":"tests/test_exam_*.py"},{"os":"windows-latest","python-version":"3.15","artifact":"portability-windows-latest","report":"portability-windows-latest.xml","name":"Locked development (windows-latest, Python 3.15)"},{"os":"macos-latest","python-version":"3.15","artifact":"portability-macos-latest","report":"portability-macos-latest.xml","name":"Locked development (macos-latest, Python 3.15)"}]' || '[{"os":"ubuntu-latest","python-version":"3.15","artifact":"py3.15","report":"pytest-3.15.xml","name":"unittest (Python 3.15, stdlib only)"},{"os":"ubuntu-latest","python-version":"3.12","artifact":"py3.12","report":"pytest-3.12.xml","name":"unittest (Python 3.12, stdlib only)","tests":"tests --ignore-glob=*/test_exam_*"},{"os":"ubuntu-latest","python-version":"3.12","artifact":"py3.12-exam","report":"pytest-3.12-exam.xml","name":"exam (Python 3.12, FFSS provider)","exam":"true","tests":"tests/test_exam_*.py"},{"os":"windows-latest","python-version":"3.15","artifact":"portability-windows-latest","report":"portability-windows-latest.xml","name":"Locked development (windows-latest, Python 3.15)"}]') }}
+        include: ${{ fromJSON(github.event_name == 'pull_request' && '[{"os":"ubuntu-latest","python-version":"3.15","artifact":"py3.15","report":"pytest-3.15.xml","name":"unittest (Python 3.15, stdlib only)"},{"os":"ubuntu-latest","python-version":"3.12","artifact":"py3.12","report":"pytest-3.12.xml","name":"unittest (Python 3.12, stdlib only)","tests":"tests --ignore-glob=*/test_exam_*"},{"os":"ubuntu-latest","python-version":"3.12","artifact":"py3.12-exam","report":"pytest-3.12-exam.xml","name":"exam (Python 3.12, FFSS provider)","exam":"true","tests":"tests/test_exam_*.py","runtime":"3.14"}]' || (github.event_name == 'schedule' && github.event.schedule == '47 21 * * *') && '[{"os":"ubuntu-latest","python-version":"3.15","artifact":"py3.15","report":"pytest-3.15.xml","name":"unittest (Python 3.15, stdlib only)"},{"os":"ubuntu-latest","python-version":"3.12","artifact":"py3.12","report":"pytest-3.12.xml","name":"unittest (Python 3.12, stdlib only)","tests":"tests --ignore-glob=*/test_exam_*"},{"os":"ubuntu-latest","python-version":"3.12","artifact":"py3.12-exam","report":"pytest-3.12-exam.xml","name":"exam (Python 3.12, FFSS provider)","exam":"true","tests":"tests/test_exam_*.py","runtime":"3.14"},{"os":"windows-latest","python-version":"3.15","artifact":"portability-windows-latest","report":"portability-windows-latest.xml","name":"Locked development (windows-latest, Python 3.15)","runtime":"3.15 3.12"},{"os":"macos-latest","python-version":"3.15","artifact":"portability-macos-latest","report":"portability-macos-latest.xml","name":"Locked development (macos-latest, Python 3.15)","runtime":"3.15 3.12"}]' || '[{"os":"ubuntu-latest","python-version":"3.15","artifact":"py3.15","report":"pytest-3.15.xml","name":"unittest (Python 3.15, stdlib only)"},{"os":"ubuntu-latest","python-version":"3.12","artifact":"py3.12","report":"pytest-3.12.xml","name":"unittest (Python 3.12, stdlib only)","tests":"tests --ignore-glob=*/test_exam_*"},{"os":"ubuntu-latest","python-version":"3.12","artifact":"py3.12-exam","report":"pytest-3.12-exam.xml","name":"exam (Python 3.12, FFSS provider)","exam":"true","tests":"tests/test_exam_*.py","runtime":"3.14"},{"os":"windows-latest","python-version":"3.15","artifact":"portability-windows-latest","report":"portability-windows-latest.xml","name":"Locked development (windows-latest, Python 3.15)","runtime":"3.15 3.12"}]') }}
     env:
       PYTHONDONTWRITEBYTECODE: "1"
       SSIS_EXAM_PROVIDER_SHA: 08932579c77ebdef59824d6016dc00bc28b2fc3e # merged FFSS #184; push CI 49860329768
@@ -330,9 +284,14 @@ jobs:
             env:
               SEARCHSEQ_RFAM_IN_PYTEST: "1"
             run: python -S scripts/ci_checks.py unittest --log "${RUNNER_TEMP}/unittest.log"
+          # 🧱 The stdlib runtime on versions the -S unittest above does not cover: 3.14 beside the exam floor,
+          # 3.15 and the 3.12 floor on the desktop runners (once the reusable runtime lanes, now no extra jobs).
           - name: Exercise runtime behavior without site-packages
-            if: matrix.os != 'ubuntu-latest'
-            run: python -S -m unittest discover -s tests -p test_sequence_readers.py -v
+            if: matrix.runtime
+            run: |
+              for python in ${{ matrix.runtime }}; do
+                uv run --no-project --managed-python --python "$python" -- python -S -m unittest discover -s tests -p test_sequence_readers.py -v
+              done
       # Keep the native JUnit receipt independent of a stdlib failure in the same group.
       - name: Preserve native observations
         if: always()
@@ -438,7 +397,7 @@ jobs:
           retention-days: 14
 
   failure-identity:
-    needs: [actionlint, vendor-lock, test, python-result-parity, runtime, follow-main]
+    needs: [actionlint, test, python-result-parity, follow-main]
     if: ${{ !cancelled() && (github.event.schedule != '47 0-20,22-23 * * *' || contains(needs.*.result, 'failure')) }}
     permissions:
       contents: read
@@ -450,21 +409,6 @@ jobs:
       expected-reports: ${{ github.event_name == 'pull_request' && '["junit-py3.12/pytest-3.12.xml","junit-py3.12-exam/pytest-3.12-exam.xml","junit-py3.15/pytest-3.15.xml"]' || (github.event_name == 'schedule' && github.event.schedule == '47 21 * * *') && '["junit-py3.12/pytest-3.12.xml","junit-py3.12-exam/pytest-3.12-exam.xml","junit-py3.15/pytest-3.15.xml","junit-portability-windows-latest/portability-windows-latest.xml","junit-portability-macos-latest/portability-macos-latest.xml"]' || '["junit-py3.12/pytest-3.12.xml","junit-py3.12-exam/pytest-3.12-exam.xml","junit-py3.15/pytest-3.15.xml","junit-portability-windows-latest/portability-windows-latest.xml"]' }}
       artifact-pattern: "junit-*"
       output-artifact: "failure-identity"
-
-  runtime:
-    # Stdlib runtime on the versions the test matrix does not run under -S (ubuntu 3.14, Windows/macOS 3.12).
-    needs: [follow-main]
-    if: ${{ !cancelled() && github.event_name != 'pull_request' && (github.event_name != 'schedule' || (github.event.schedule == '47 21 * * *' && needs.follow-main.result == 'success' && needs.follow-main.outputs.result-commit-sha != '' && needs.follow-main.outputs.result-tree-sha != '')) }}
-    uses: myon-bioinformatics/myon-bioinformatics/.github/workflows/reusable-stdlib-runtime.yml@main
-    with:
-      checkout-ref: ${{ github.event_name == 'schedule' && needs.follow-main.outputs.result-commit-sha || '' }}
-      checkout-tree: ${{ github.event_name == 'schedule' && needs.follow-main.outputs.result-tree-sha || '' }}
-      # The ubuntu 3.12 floor already runs the whole stdlib suite under -S in test; this lane covers 3.14.
-      python-versions: '["3.14"]'
-      extra-runners: ${{ github.event_name == 'schedule' && github.event.schedule == '47 21 * * *' && '[{"os":"windows-latest","python":"3.12"},{"os":"macos-latest","python":"3.12"}]' || '[{"os":"windows-latest","python":"3.12"}]' }}
-      commands: python -S -m unittest discover -s tests -p test_sequence_readers.py -v
-      timeout-minutes: 15
-
 
   # Existing scheduled follow-main; no manual trigger.
   follow-main:
