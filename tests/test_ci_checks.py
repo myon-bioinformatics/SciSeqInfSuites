@@ -33,7 +33,7 @@ class BrowserDispatchTests(unittest.TestCase):
                 "structure.html": b"<html><head></head><body></body></html>",
                 "figure.json": b'{"data":[]}',
                 "preview-figure.json": b'{"data":[]}',
-                "assets/plotly.min.mjs": bundle,
+                "assets/plotly.js": bundle,
                 "assets/plotly.build.json": json.dumps({
                     "schema": "makimono-plotly-build/1",
                     "bundle": {"sha256": hashlib.sha256(bundle).hexdigest(), "bytes": len(bundle)},

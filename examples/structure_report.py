@@ -55,7 +55,7 @@ def _preview_section(manifest, figure):
     return ("<h2>Approximate preview — not authoritative coordinates</h2>"
             "<p>Do not evaluate forces or infer contacts from this view.</p>"
             f"<pre>{escape(table)}</pre>"
-            + mount_html('div', id='coordinate-preview', module='./assets/plotly.min.mjs',
+            + mount_html('div', id='coordinate-preview', module='./assets/plotly.js',
                          entry='renderFigure', attrs={'class': 'ui-panel'},
                          args=[figure, {'layout': {'height': 580,
                                'font': {'family': UI_FONT, **figure['layout'].get('font', {})}}}]))
@@ -95,7 +95,7 @@ def build_dna_report(sequence, *, preview_options=None):
             "<p>Generated from sequence without PDB. Residue guide points and base-pair guides "
             "are not atomic coordinates or chemical bonds. No vacuum calculation is implied.</p>"
             f"<pre>{escape(table)}</pre>"
-            + mount_html('div', id='structure', module='./assets/plotly.min.mjs',
+            + mount_html('div', id='structure', module='./assets/plotly.js',
                          entry='renderFigure', attrs={'class': 'ui-panel'},
                          args=[figure, {'layout': {'height': 650}}]))
     if preview_options is not None:
@@ -215,7 +215,7 @@ def build_protein_report(sequence, *, preview_options=None, littlebit_rank=None,
     title='Idealized protein heavy atoms' if heavy else 'Idealized protein backbone'
     body=(f'<h1>{title}</h1><p>{description}</p>'
           f'<pre>{escape(table)}</pre>'
-          + mount_html('div', id='structure', module='./assets/plotly.min.mjs',
+          + mount_html('div', id='structure', module='./assets/plotly.js',
                        entry='renderFigure', attrs={'class': 'ui-panel'},
                        args=[figure, {'layout': {'height': 650}}]))
     schematic = protein_schematic_figure(model)
@@ -223,7 +223,7 @@ def build_protein_report(sequence, *, preview_options=None, littlebit_rank=None,
              '<p>First up to three residues; schematic layout, not a projection of '
              'atomic coordinates or a predicted fold. C=O is a formal depiction. '
              'Side chains, H and terminal OXT are omitted.</p>'
-             + mount_html('div', id='protein-schematic', module='./assets/plotly.min.mjs',
+             + mount_html('div', id='protein-schematic', module='./assets/plotly.js',
                           entry='renderFigure', attrs={'class': 'ui-panel'},
                           args=[schematic, {'layout': {'height': 320}}]))
     preview=None
@@ -245,7 +245,7 @@ def build_protein_report(sequence, *, preview_options=None, littlebit_rank=None,
                              headers=('LittleBit candidate','Value'))
         body+=('<h2>LittleBit candidate — lossy</h2><p>No force or fold inference.</p>'
                f'<pre>{escape(summary)}</pre>'
-               + mount_html('div', id='littlebit-preview', module='./assets/plotly.min.mjs',
+               + mount_html('div', id='littlebit-preview', module='./assets/plotly.js',
                             entry='renderFigure', attrs={'class': 'ui-panel'},
                             args=[_protein_figure(model, positions, approximate=True),
                                   {'layout': {'height': 580}}]))
@@ -339,13 +339,13 @@ def build_report(record, *, model=None, parameters=None, allow_partial=False,
             'See observations.json. Zero or unknown occupancy points are not used as guides. '
             'Atom view includes deposited points, not necessarily observed atoms.</p>'
             + ('<p>Vacuum calculation: explicit parameterized observed subset.</p>' if evaluation is not None else '<p>Vacuum calculation: not requested.</p>')
-            + mount_html('div', id='structure', module='./assets/plotly.min.mjs',
+            + mount_html('div', id='structure', module='./assets/plotly.js',
                          entry='renderFigure', attrs={'class': 'ui-panel'},
                          args=[figure, {'layout': {'height': 650,
                                'font': {'family': UI_FONT, **figure['layout'].get('font', {})}}}])
             + '<p>📏 Every contact within 3 Å of this model, counted before the top-100 listing (DRAgoWing '
               'contact_distance_figure over SSIS distance_histogram).</p>'
-            + mount_html('div', id='contact-distances', module='./assets/plotly.min.mjs',
+            + mount_html('div', id='contact-distances', module='./assets/plotly.js',
                          entry='renderFigure', attrs={'class': 'ui-panel'}, args=[dict(contact_distance_figure(graph),
                          config={'responsive': True, 'displaylogo': False}), {'layout': {'height': 360}}])
             + f'<p>Source: {escape(str(record["source"]))} · SHA-256: '
