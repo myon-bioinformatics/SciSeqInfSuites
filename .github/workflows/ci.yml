@@ -152,7 +152,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: myon-bioinformatics/DRAgoWing
-          ref: 1a573e07564a4e7e62cc6d965da16ac96a66f5fe # merged DRAgoWing #289; push CI 51435072219
+          ref: 225e4b1a2fb7029cf5bb4bf3da67254464fed82d # merged DRAgoWing #295 (transparent #291, ink #294, dark_ink #295); push CI 51472740633
           path: .test-deps/structure/DRAgoWing
           persist-credentials: false
           sparse-checkout-cone-mode: false
