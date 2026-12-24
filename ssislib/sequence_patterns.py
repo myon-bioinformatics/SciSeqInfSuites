@@ -1,12 +1,12 @@
 """Versioned custom anchor/gap pattern packs; strict validation before I/O."""
 from ssislib.anchor_matcher import find_matches
-from ssislib.structured_readers import strict_json
+from ssislib.structured_readers import json_or_toon
 
 SCHEMA = 'sequence-patterns/1'
 
 
 def load_patterns(text):
-    doc = strict_json(text)
+    doc = json_or_toon(text)
     if not isinstance(doc, dict) or set(doc) != {'schema', 'patterns'} or doc['schema'] != SCHEMA:
         raise ValueError('expected sequence-patterns/1 with schema and patterns')
     patterns = doc['patterns']
