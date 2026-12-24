@@ -152,7 +152,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: myon-bioinformatics/DRAgoWing
-          ref: bf94e12d67bb5c53d21285b0cee531e462d0f2f0 # merged DRAgoWing #296 (dragolib/ with static_svg.py); push CI on bf94e12
+          ref: e8e1c5d07415756f70c75caad0aca8cffef3d128 # merged DRAgoWing #300 (graph edge_opacity, static_svg trace opacity as one group); push CI on e8e1c5d
           path: .test-deps/structure/DRAgoWing
           persist-credentials: false
           sparse-checkout-cone-mode: false
