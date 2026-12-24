@@ -5,6 +5,8 @@ Helper behavior tests belong to upstream xprobe; this repository checks provenan
 """
 import json
 import re
+import shutil
+import subprocess
 import sys
 from pathlib import Path
 import unittest
@@ -52,6 +54,24 @@ class FleetTests(unittest.TestCase):
         for name in ("vendor/xprobe.py", "vendor/xprobe_pytest.py", "vendor/xprobe-LICENSE"):
             self.assertEqual(rows[name]["ref"], "main")  # 🔁 own sources follow main
             self.assertEqual(rows[name]["commit"], rows["vendor/xprobe.py"]["commit"])
+
+    def test_locked_paths_disable_checkout_text_conversion(self):
+        # check_lock checks the actual bytes. Git attributes must also prevent
+        # a future CRLF checkout from changing nested vendor files.
+        git = shutil.which("git")
+        if not git or not (ROOT / ".git").exists():
+            self.skipTest("Git checkout required for checkout attributes")
+        rows = json.loads((ROOT / "vendor.lock.json").read_text(encoding="utf-8"))["files"]
+        paths = [row["destination"] for row in rows]
+        result = subprocess.run(
+            [git, "check-attr", "-z", "text", "--stdin"], cwd=ROOT,
+            input=b"".join(path.encode("utf-8") + b"\0" for path in paths),
+            capture_output=True, check=True, timeout=15,
+        )
+        fields = result.stdout.decode("utf-8").split("\0")
+        self.assertEqual(fields[-1], "")
+        self.assertEqual(list(zip(fields[0:-1:3], fields[1:-1:3], fields[2:-1:3])),
+                         [(path, "text", "unset") for path in paths])
 
     def test_pinned_runtime_helper(self):
         xprobe = load_vendored("ssis_xprobe", "vendor/xprobe.py")
