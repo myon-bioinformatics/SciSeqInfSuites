@@ -31,6 +31,7 @@ __all__ = (
     "projectile_flight_time",
     "projectile_max_height",
     "projectile_range",
+    "rest_drop_time",
 )
 
 
@@ -59,6 +60,19 @@ def constant_acceleration_position(
     time = _finite(time_s, "time_s", nonnegative=True)
     position = position0 + velocity0 * time + 0.5 * acceleration * time * time
     return _finite(position, "constant_acceleration_position")
+
+
+def rest_drop_time(
+    drop_m: float,
+    gravity_mps2: float = STANDARD_GRAVITY_MPS2,
+) -> float:
+    """Return the rest-drop time ``t = sqrt(2 h / g)`` [s].
+
+    This inverts ``x = (1/2) g t²`` for a downward drop from rest.
+    """
+    drop = _finite(drop_m, "drop_m", nonnegative=True)
+    gravity = _finite(gravity_mps2, "gravity_mps2", positive=True)
+    return _finite(math.sqrt(2.0 * drop / gravity), "rest_drop_time")
 
 
 def constant_acceleration_velocity_squared(

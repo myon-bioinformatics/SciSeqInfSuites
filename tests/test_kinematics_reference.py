@@ -10,6 +10,7 @@ from ssislib.kinematics_reference import (
     projectile_flight_time,
     projectile_max_height,
     projectile_range,
+    rest_drop_time,
 )
 
 
@@ -33,6 +34,17 @@ class KinematicsReferenceTests(unittest.TestCase):
             projectile_range(speed, math.radians(45.0), gravity),
             projectile_range(speed, math.radians(30.0), gravity),
         )
+
+    def test_rest_drop_time_inverts_the_position_formula(self):
+        drop, gravity = 0.08, 9.80665
+        time_s = rest_drop_time(drop, gravity)
+        self.assertAlmostEqual(time_s, math.sqrt(2.0 * drop / gravity), places=12)
+        self.assertAlmostEqual(
+            constant_acceleration_position(0.0, 0.0, gravity, time_s),
+            drop,
+            places=12,
+        )
+        self.assertEqual(rest_drop_time(0.0, gravity), 0.0)
 
     def test_invalid_inputs_rejected(self):
         with self.assertRaises(ValueError):
