@@ -7,7 +7,7 @@ from ssislib.ambiguity_candidates import MODES, generate_candidates, select_repr
 from ssislib.anchor_matcher import find_matches, normalize_sequence
 from ssislib.result_summary import summarize_csv
 from ssislib.rna_neighbors import neighbors
-from ssislib.structured_readers import strict_json
+from ssislib.structured_readers import json_or_toon
 from ssislib.transcript_regions import transcript_regions
 from ssislib.stockholm import annotated_matches
 from ssislib.sequence_patterns import load_patterns
@@ -147,7 +147,7 @@ def run_base_neighbors(args):
         with open(args.structure, encoding='utf-8') as handle:
             structure = parse_structure(handle.read(), format=args.structure_format or 'pdb')
         with open(args.mapping, encoding='utf-8') as handle:
-            mapping = strict_json(handle.read())
+            mapping = json_or_toon(handle.read())
     source = nullcontext(sys.stdin) if args.file == '-' else open(args.file, encoding='utf-8')
     with source as handle:
         result = neighbors(handle, args.record, args.position, structure=structure, mapping=mapping,
@@ -384,7 +384,7 @@ def add_commands(groups):
     base.add_argument('--position', type=int, required=True, help='1-based ungapped position')
     base.add_argument('--structure', help='coordinate file')
     base.add_argument('--structure-format', choices=('pdb', 'cif'), help='default: pdb')
-    base.add_argument('--mapping', help='JSON mapping for the selected record, model and chain')
+    base.add_argument('--mapping', help='JSON or TOON mapping for the selected record, model and chain')
     base.add_argument('--cutoff', type=float, help='base N/O distance in angstrom (default: 4)')
     base.set_defaults(handler=run_base_neighbors)
 
@@ -406,7 +406,7 @@ def add_commands(groups):
     reader_arguments(match)
     output_arguments(match)
     match.add_argument('--chunk-size', type=int, help='bounded single-record mode; explicit fasta/fastq/text and --jsonl')
-    match.add_argument('--patterns', help='sequence-patterns/1 JSON file')
+    match.add_argument('--patterns', help='sequence-patterns/1 JSON or TOON file')
     match.add_argument('--left')
     match.add_argument('--right')
     match.add_argument('--min-gap', type=int)
@@ -474,14 +474,14 @@ def add_commands(groups):
     structure.set_defaults(handler=run_structure)
     assignment = groups.add_parser('protein-forcefield', help='compile explicit typed parameters for an idealized protein model')
     assignment.add_argument('file', help='SSIS idealized protein model JSON')
-    assignment.add_argument('--library', required=True, help='protein-forcefield-library/1 JSON')
+    assignment.add_argument('--library', required=True, help='protein-forcefield-library/1 JSON or TOON')
     assignment.add_argument('--selection', required=True, help='explicit residue variants and impropers')
     assignment.add_argument('--evaluate', action='store_true', help='evaluate the bounded idealized model only')
     assignment.set_defaults(handler=run_protein_forcefield)
     vacuum = groups.add_parser('vacuum', help='single-point vacuum molecular mechanics from known coordinates and explicit parameters')
     vacuum.add_argument('file', help='PDB or mmCIF coordinate file')
     vacuum.add_argument('--input-format', choices=('pdb', 'cif'), default='cif')
-    vacuum.add_argument('--parameters', required=True, help='vacuum-forcefield/1 JSON (charges, LJ, bonds, angles, torsions and impropers)')
+    vacuum.add_argument('--parameters', required=True, help='vacuum-forcefield/1 JSON or TOON (charges, LJ, bonds, angles, torsions and impropers)')
     vacuum.add_argument('--model', help='coordinate model ID; required when multiple models are present')
     vacuum.add_argument('--verify-gradient', action='store_true',
                         help='verify every Cartesian gradient via central differences')
@@ -493,7 +493,7 @@ def add_commands(groups):
         help='independent isolated two-site Coulomb/LJ radial oracle (no structure)'
     )
     pair_ref.add_argument('--parameters', required=True,
-                          help='vacuum-forcefield/1 JSON containing exactly two unbonded sites')
+                          help='vacuum-forcefield/1 JSON or TOON containing exactly two unbonded sites')
     pair_target = pair_ref.add_mutually_exclusive_group(required=True)
     pair_target.add_argument('--distance-nm', type=float)
     pair_target.add_argument('--energy-range-nm', nargs=2, type=float, metavar=('LOW', 'HIGH'),
@@ -578,7 +578,7 @@ def run_protein_forcefield(args):
             raw=handle.read(16*1024*1024+1)
         if len(raw)>16*1024*1024:
             raise ValueError('force-field JSON exceeds 16 Mi characters')
-        return strict_json(raw)
+        return json_or_toon(raw)
     model,library,selection=(read(p) for p in (args.file,args.library,args.selection))
     if args.evaluate:
         return dump(evaluate_parameterized_protein(model,library,selection)),0
@@ -595,7 +595,7 @@ def run_vacuum(args):
         text = handle.read(1024 * 1024 + 1)
     if len(text) > 1024 * 1024:
         raise ValueError('parameter JSON exceeds 1 Mi characters')
-    params = strict_json(text)
+    params = json_or_toon(text)
     structure = parse_structure(source, format=args.input_format, max_atoms=20000)
     result = vacuum_evaluate(structure, params, model=args.model)
     if not args.verify_gradient:
@@ -616,7 +616,7 @@ def run_pair_reference(args):
         raw = handle.read(1024 * 1024 + 1)
     if len(raw) > 1024 * 1024:
         raise ValueError('parameter JSON exceeds 1 Mi characters')
-    params = strict_json(raw)
+    params = json_or_toon(raw)
     if type(params) is not dict or params.get('schema') != 'vacuum-forcefield/1':
         raise ValueError('expected vacuum-forcefield/1 parameters')
     # A bonded or angular forcefield is *not* an isolated-pair reference.

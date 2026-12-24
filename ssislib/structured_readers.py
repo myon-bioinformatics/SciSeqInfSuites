@@ -19,6 +19,14 @@ def strict_json(text):
     return json.loads(text, object_pairs_hook=pairs, parse_constant=constant)
 
 
+def json_or_toon(text):
+    """📜 A hand-written input (patterns, mapping, force-field library, parameters) as JSON or TOON.
+
+    Ironmate's parse_json_or_toon (vendor/json_structure.py, fixed SHA) reads both; callers keep their size caps and schemas."""
+    from ssislib import load_vendored
+    return load_vendored('ssis_json_structure', 'vendor/json_structure.py').parse_json_or_toon(text)
+
+
 def _path(value, path):
     if not isinstance(path, str) or not path:
         raise ValueError('JSON paths must be a nonempty key or RFC 6901 pointer')

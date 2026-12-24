@@ -43,6 +43,11 @@ class FleetTests(unittest.TestCase):
             "vendor/pythdragoras-LICENSE": ("myon-bioinformatics/PythDRagoras", "LICENSE"),
             "vendor/xml_structure.py": ("myon-bioinformatics/Ironmate", "ironlib/xml_structure.py"),
             "vendor/ironmate-LICENSE": ("myon-bioinformatics/Ironmate", "LICENSE"),
+            # 📜 parse_json_or_toon for hand-written inputs; its pinned TOON codec sits at vendor/toon_format/
+            "vendor/json_structure.py": ("myon-bioinformatics/Ironmate", "ironlib/json_structure.py"),
+            **{f"vendor/toon_format/{name}": ("toon-format/toon-python", f"src/toon_format/{name}")
+               for name in ("__init__.py", "_api.py", "_decoder.py", "_encoder.py", "_errors.py", "_text.py")},
+            "vendor/toon_format/LICENSE": ("toon-format/toon-python", "LICENSE"),
         })
         for name in ("vendor/xprobe.py", "vendor/xprobe_pytest.py", "vendor/xprobe-LICENSE"):
             self.assertEqual(rows[name]["ref"], "main")  # 🔁 own sources follow main

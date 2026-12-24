@@ -306,6 +306,12 @@ class SequenceCommandsCliTests(unittest.TestCase):
             self.assertEqual(json.loads(out)['pattern_id'],'p')
             code,out,err=run('match','-','--input-format','fasta','--patterns',p,'--left','A',stdin=b'')
             self.assertEqual((code,out),(2,b''))
+            # 📜 The same pattern pack hand-written in TOON reads the same (Ironmate parse_json_or_toon).
+            t=Path(d)/'patterns.toon'
+            t.write_text('schema: sequence-patterns/1\npatterns[1]{id,left,right}:\n  p,A,T\n',encoding='utf-8')
+            code,out,err=run('match','-','--input-format','jsonl','--patterns',t,'--sequence-path','/payload/seq',stdin=b'{"payload":{"seq":"AT"}}\n')
+            self.assertEqual((code,err),(0,''))
+            self.assertEqual(json.loads(out)['pattern_id'],'p')
         for opts in (('--min-gap','-1'),('--max-matches','0')):
             code,out,err=run('match','-','--input-format','fasta','--left','A','--right','T',*opts,stdin=b'')
             self.assertEqual((code,out),(2,b''))
