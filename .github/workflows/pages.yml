@@ -1,14 +1,14 @@
 name: Pages
 
-# Publishes the usage guide: docs/guide.page.json (a pswb-page/1 spec, data only). The parent's reusable
+# Publishes the usage guide: docs/guide.page.toon (a pswb-page/1 spec, data only). The parent's reusable
 # workflow renders it with PySaiyanWeBoo@main (the shared header) — no HTML, CSS or JS lives in this repository.
 # Pull requests build the page (an invalid spec fails there); only main deploys.
 on:
   push:
     branches: [main]
     paths:
-      - "docs/guide.page.json"
-      - "docs/guide.features.json"
+      - "docs/guide.page.toon"
+      - "docs/guide.features.toon"
       - "docs/brand/**"
       - ".github/workflows/pages.yml"
       - "ssis.py"
@@ -16,8 +16,8 @@ on:
       - "vendor/cli_args.py"
   pull_request:
     paths:
-      - "docs/guide.page.json"
-      - "docs/guide.features.json"
+      - "docs/guide.page.toon"
+      - "docs/guide.features.toon"
       - "docs/brand/**"
       - ".github/workflows/pages.yml"
       - "ssis.py"
@@ -36,6 +36,6 @@ jobs:
     uses: myon-bioinformatics/myon-bioinformatics/.github/workflows/reusable-pages-static.yml@main
     with:
       artifact_path: _site
-      guide_page: docs/guide.page.json
-      guide_features_config: docs/guide.features.json
+      guide_page: docs/guide.page.toon
+      guide_features_config: docs/guide.features.toon
       guide_brand: SciSeqInfSuites   # ♻️ icon and favicon from CaChereCyCle (SciSeqInfSuites.icon / SciSeqInfSuites.favicon)

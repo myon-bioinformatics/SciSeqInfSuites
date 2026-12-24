@@ -1,0 +1,12 @@
+[8]:
+  - source: ssis.py
+    cli[2]:
+      - [0]:
+      - [1]: service
+  - source: ssislib/sequence_service.py
+  - source: ssislib/sequence_records.py
+  - source: ssislib/sequence_readers.py
+  - source: ssislib/sequence_matcher.py
+  - source: ssislib/anchor_matcher.py
+  - source: ssislib/streaming_matcher.py
+  - source: ssislib/comparison.py
