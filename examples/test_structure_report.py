@@ -149,7 +149,7 @@ class StructureReportTest(unittest.TestCase):
         self.assertEqual(mounts[1][1], {'layout': {'height': 360}})
         self.assertEqual(page.count('class="ui-panel"'), 2)
         self.assertEqual(page.count('provider["renderFigure"]'), 2)
-        self.assertIn('./assets/plotly.min.mjs', page)
+        self.assertIn('./assets/plotly.js', page)
         self.assertNotIn('Plotly.newPlot', page)
         self.assertNotIn('cdn.plot.ly', page)
         self.assertEqual(sum(graph['distance_histogram']['counts']), graph['contact_count'])   # 📏 every contact, before top

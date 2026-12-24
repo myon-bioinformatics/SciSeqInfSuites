@@ -13,7 +13,7 @@ from time import perf_counter
 # Prepend one observer module before PSWB's inline module initializers. Return
 # MAKIMONO's original react promise unchanged; never perform a second render.
 INIT = r"""
-import Plotly from './assets/plotly.min.mjs';
+import Plotly from './assets/plotly.js';
 const observations = window.__ssisPlotly = {};
 const original = Plotly.react;
 Plotly.react = function(target, ...args) {
@@ -71,7 +71,7 @@ def capture(directory):
     try:
         build_bytes = (root/'assets/plotly.build.json').read_bytes()
         build = json.loads(build_bytes)
-        bundle = (root/'assets/plotly.min.mjs').read_bytes()
+        bundle = (root/'assets/plotly.js').read_bytes()
         if (build['schema'] != 'makimono-plotly-build/1'
                 or build['bundle']['sha256'] != sha256(bundle).hexdigest()
                 or build['bundle']['bytes'] != len(bundle)
@@ -84,7 +84,7 @@ def capture(directory):
         result['observed_html_sha256'] = sha256(observed_html.encode()).hexdigest()
         result['render_method'] = 'react'
         with serve_static(root) as site, sync_playwright() as pw:
-            bundle_url = site + '/assets/plotly.min.mjs'
+            bundle_url = site + '/assets/plotly.js'
             found = find_browser('chromium', pw.chromium.executable_path)
             if found['source'] == 'missing':
                 raise RuntimeError('BrowserTestKit found no installed Chromium')
@@ -123,7 +123,7 @@ def capture(directory):
                 if responses[0].body() != bundle:
                     raise ValueError('served Plotly module differs from the verified artifact')
                 result['plotly'] = dict(version=page.evaluate(
-                    "async () => (await import('./assets/plotly.min.mjs')).default.version"),
+                    "async () => (await import('./assets/plotly.js')).default.version"),
                     url=bundle_url, sha256=sha256(bundle).hexdigest(), bytes=len(bundle),
                     build_receipt_sha256=sha256(build_bytes).hexdigest())
                 if page.evaluate("'Plotly' in globalThis"):
@@ -142,7 +142,7 @@ def capture(directory):
                     # all-atoms visibility contract before the comparison capture.
                     if panel == 'structure':
                         visible = target.evaluate("""async el => {
-                            const {default: Plotly} = await import('./assets/plotly.min.mjs');
+                            const {default: Plotly} = await import('./assets/plotly.js');
                             const button = el.layout.updatemenus[0].buttons
                                 .find(b => b.label === 'All atoms + guides');
                             await Plotly.restyle(el, ...button.args);

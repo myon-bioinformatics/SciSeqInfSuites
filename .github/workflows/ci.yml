@@ -152,15 +152,15 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: myon-bioinformatics/DRAgoWing
-          ref: 225e4b1a2fb7029cf5bb4bf3da67254464fed82d # merged DRAgoWing #295 (transparent #291, ink #294, dark_ink #295); push CI 51472740633
+          ref: bf94e12d67bb5c53d21285b0cee531e462d0f2f0 # merged DRAgoWing #296 (dragolib/ with static_svg.py); push CI on bf94e12
           path: .test-deps/structure/DRAgoWing
           persist-credentials: false
           sparse-checkout-cone-mode: false
           sparse-checkout: |
             dragowing.py
-            draglib/__init__.py
-            draglib/gif.py
-            draglib/plotly_min.py
+            dragolib/__init__.py
+            dragolib/gif.py
+            dragolib/static_svg.py
             vendor/cli_args/cli_args.py
             vendor/ironmate/ironlib/json_structure.py
             vendor/pythdragoras/pythlib/finite_partition.py
@@ -362,7 +362,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: myon-bioinformatics/MAKIMONO
-          ref: 217aa93c024b94bdcb446226437a781dc423868b # merged MAKIMONO #313; canonical browser module builder
+          ref: d0ace5857bce6063f90919588c86982ade3c865e # merged MAKIMONO #407; canonical browser module builder (full Plotly.js as plotly.js)
           path: .test-deps/MAKIMONO
           persist-credentials: false
           sparse-checkout-cone-mode: false

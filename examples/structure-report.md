@@ -359,11 +359,12 @@ GPU completion or screenshot encoding times. Initial original render has
 guides visible; the subsequent all-atoms capture is not timed as initial render.
 Chromium software WebGL flags, version, local module bytes/digest/version,
 input hashes and current CI checkout/run identity are recorded. The module is
-built by MAKIMONO at `217aa93c024b94bdcb446226437a781dc423868b`, using the
+built by MAKIMONO at `d0ace5857bce6063f90919588c86982ade3c865e`, using the
 canonical parent's `js_adopt` from `main` (the `tools/` path was reviewed at
 `c79827d29283270bb987e6b6b2e8de7546ede707`; the checkout records the run's revision);
 the builder verifies declared upstream Git blobs and SHA-256 before emitting
-`assets/plotly.min.mjs`, its license and `plotly.build.json`. Browser response
+`assets/plotly.js` (the official full Plotly.js bundle, minified), its license
+and `plotly.build.json`. Browser response
 bytes must match that receipt. There is no global `window.Plotly` or classic
 script/CDN fallback. The browser receipt uses `ssis-structure-browser/2` with
 `render_method: react` and per-panel `render_ms`; `browser_render_seconds` keeps
