@@ -7,10 +7,8 @@ Activities are dimensionless, including explicit unit activity for pure phases.
 """
 import math
 
+from ssislib.exam_science_common import FARADAY_C_PER_MOL, R_GAS as GAS_CONSTANT_J_PER_MOL_K
 from ssislib.vacuum_validation import _finite
-
-FARADAY_C_PER_MOL = 96485.33212331001
-GAS_CONSTANT_J_PER_MOL_K = 8.31446261815324
 
 
 def _integer(value, name, *, positive=False, nonzero=False):
