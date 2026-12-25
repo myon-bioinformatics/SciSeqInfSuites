@@ -343,9 +343,9 @@ class SharedFailureHandoffTests(unittest.TestCase):
         self.assertIn("needs: [follow-main]", test)
         self.assertIn("needs.follow-main.result == 'success'", test)
         self.assertIn("needs.follow-main.outputs.result-commit-sha", test)
-        self.assertIn("steps.checkout.outputs.commit != needs.follow-main.outputs.result-commit-sha", test)
-        self.assertIn("needs.follow-main.outputs.result-tree-sha", test)
-        self.assertIn("git diff --exit-code", test)
+        self.assertIn("uses: myon-bioinformatics/myon-bioinformatics/.github/actions/scheduled-checkout@main", test)  # 🕒 the parent's shared commit/tree check
+        self.assertIn("commit-sha: ${{ needs.follow-main.outputs.result-commit-sha }}", test)
+        self.assertIn("tree-sha: ${{ needs.follow-main.outputs.result-tree-sha }}", test)
         self.assertIn('--xprobe-commit-sha="${{ steps.checkout.outputs.commit }}"', test)
         self.assertIn("needs.follow-main.outputs.result-commit-sha", job)
         self.assertIn("require-synchronized-checkout:", fleet.workflow_job(ROOT, "actionlint", "ci.yml"))
