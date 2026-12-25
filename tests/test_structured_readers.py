@@ -1,4 +1,4 @@
-import gzip, io, json, tempfile, unittest
+import gzip, io, tempfile, unittest
 from pathlib import Path; from unittest.mock import patch
 
 from ssislib.sequence_readers import read_sequences, SequenceReadError

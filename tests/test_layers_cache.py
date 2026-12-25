@@ -164,7 +164,7 @@ class TestCacheCli(unittest.TestCase):
         self.assertEqual(cm.exception.code, 2)
 
     def test_main_entry_uses_cli_mode(self):
-        import subprocess, sys
+        import subprocess
         script = Path(__file__).with_name("test_layers.py")
         bad = run_cli(script, "--cache", "forever")
         self.assertEqual(bad.returncode, 2)

@@ -4,7 +4,6 @@ Only unittest and the existing standard-library force-field machinery.
 """
 import copy
 from dataclasses import replace
-import itertools
 import unittest
 
 from ssislib.structure_tools import Atom

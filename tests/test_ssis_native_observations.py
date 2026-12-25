@@ -1,5 +1,4 @@
 """Downstream integration of the pinned shared pytest adapter."""
-import sys
 import os, subprocess
 from pathlib import Path
 
