@@ -20,6 +20,7 @@ Sign conventions
 from __future__ import annotations
 
 from ssislib.exam_science_common import C_LIGHT, E_CHARGE, H_PLANCK, RYDBERG_EV
+from ssislib.simulation_inputs import validate_positive_int
 from ssislib.vacuum_validation import _finite
 
 __all__ = (
@@ -28,22 +29,16 @@ __all__ = (
 )
 
 
-def _level(value, name: str) -> int:
-    if type(value) is not int or value <= 0:
-        raise ValueError(f"{name} must be a positive integer")
-    return value
-
-
 def bohr_level_energy_ev(principal_n: int) -> float:
     """Return Bohr level energy ``−Ry / n²`` [eV]."""
-    level = _level(principal_n, "principal_n")
+    level = validate_positive_int(principal_n, "principal_n")
     return _finite(-RYDBERG_EV / (level * level), "bohr_level_energy_ev")
 
 
 def bohr_transition(n_initial: int, n_final: int) -> dict[str, float]:
     """Return transition energy [eV], energy [J], and photon wavelength [m]."""
-    initial = _level(n_initial, "n_initial")
-    final = _level(n_final, "n_final")
+    initial = validate_positive_int(n_initial, "n_initial")
+    final = validate_positive_int(n_final, "n_final")
     if initial == final:
         raise ValueError("n_initial and n_final must differ")
     delta_e_ev = abs(bohr_level_energy_ev(final) - bohr_level_energy_ev(initial))

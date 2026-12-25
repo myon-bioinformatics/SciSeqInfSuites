@@ -3,6 +3,7 @@ import bz2, csv, fnmatch, gzip, lzma, os, stat
 from pathlib import Path
 
 from ssislib.sequence_records import ReadProvenance, SequenceRecord
+from ssislib.simulation_inputs import validate_positive_int
 
 __all__ = ["SequenceReadError", "read_sequences", "discover_sequences", "SEQUENCE_FORMATS"]
 _FORMATS = {".fa": "fasta", ".fas": "fasta", ".fasta": "fasta",
@@ -38,8 +39,7 @@ def discover_sequences(root, *, formats=(), patterns=("*",), exclude=(),
         raise ValueError('patterns must be non-empty strings')
     if any(not isinstance(value, str) or not value for value in exclude):
         raise ValueError('exclude patterns must be non-empty strings')
-    if type(max_files) is not int or max_files < 1:
-        raise ValueError('max_files must be a positive integer')
+    max_files = validate_positive_int(max_files, 'max_files')
     base = Path(root)
     if base.is_symlink() or not base.is_dir():
         raise ValueError('root must be a directory, not a symlink')

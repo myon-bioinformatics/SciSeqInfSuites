@@ -12,6 +12,7 @@ import math
 from typing import Iterable
 
 from ssislib.signal import _require_real_sequence, _silence_intervals, rms_amplitude, signal_energy
+from ssislib.simulation_inputs import validate_positive_int
 
 
 def _aligned_residual(reference, observed):
@@ -45,8 +46,7 @@ def waveform_anomalies(
     """
     if type(tolerance) not in (int, float) or not math.isfinite(tolerance) or tolerance < 0:
         raise ValueError("tolerance must be a finite nonnegative number")
-    if type(min_samples) is not int or min_samples < 1:
-        raise ValueError("min_samples must be a positive integer")
+    min_samples = validate_positive_int(min_samples, "min_samples")
     if reference is None:
         diff = _require_real_sequence(observed, "observed")
         if not diff:

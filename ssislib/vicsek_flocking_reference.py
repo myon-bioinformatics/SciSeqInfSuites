@@ -3,6 +3,7 @@
 import math
 from typing import Any
 
+from ssislib.simulation_inputs import validate_positive_int
 from ssislib.vacuum_validation import _finite
 
 
@@ -19,8 +20,7 @@ def vicsek_order_limits(
     Global coupling (everyone sees everyone): each heading is the common direction plus the noise, so
     phi -> sinc = 2 sin(eta/2)/eta as N grows and phi_rms^2 = sinc^2 + (1 - sinc^2)/N for finite N.
     """
-    if type(particle_count) is not int or particle_count <= 0:
-        raise ValueError("particle_count must be a positive integer")
+    particle_count = validate_positive_int(particle_count, "particle_count")
     box = _finite(box_length_m, "box_length_m", positive=True)
     radius = _finite(interaction_radius_m, "interaction_radius_m", positive=True)
     noise = _finite(noise_width_rad, "noise_width_rad", nonnegative=True)

@@ -3,6 +3,7 @@
 import math
 
 from ssislib.math_primitives import clamp_unit
+from ssislib.simulation_inputs import validate_positive_int
 from ssislib.vacuum_validation import _finite
 
 
@@ -15,8 +16,7 @@ def bragg_diffraction_angles(
     """Return max diffraction order and exact Bragg angles (deg) up to max_order."""
     d = _finite(lattice_d_nm, "lattice_d_nm", positive=True)
     wl = _finite(wavelength_nm, "wavelength_nm", positive=True)
-    if isinstance(max_order, bool) or not isinstance(max_order, int) or max_order <= 0:
-        raise ValueError("max_order must be a positive integer")
+    max_order = validate_positive_int(max_order, "max_order")
 
     max_observable = int(math.floor((2.0 * d) / wl))
     angles_deg: list[float] = []

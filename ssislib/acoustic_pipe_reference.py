@@ -1,5 +1,6 @@
 """Closed-form acoustic pipe resonance reference with end correction."""
 
+from ssislib.simulation_inputs import validate_positive_int
 from ssislib.vacuum_validation import _finite
 
 
@@ -17,8 +18,7 @@ def acoustic_pipe_harmonics(
     cs = _finite(sound_speed_mps, "sound_speed_mps", positive=True)
     if isinstance(open_ends, bool) or open_ends not in (1, 2):
         raise ValueError("open_ends must be 1 (closed-open) or 2 (open-open)")
-    if isinstance(max_mode, bool) or not isinstance(max_mode, int) or max_mode <= 0:
-        raise ValueError("max_mode must be a positive integer")
+    max_mode = validate_positive_int(max_mode, "max_mode")
 
     l_eff = length + open_ends * 0.6 * rad
     freqs: list[float] = []

@@ -15,10 +15,10 @@ Sign conventions
 from __future__ import annotations
 
 import math
-from typing import Any
 
 from ssislib.exam_science_common import H_PLANCK
 from ssislib.kinetic_theory_reference import K_BOLTZMANN
+from ssislib.simulation_inputs import validate_nonnegative_int
 from ssislib.vacuum_validation import _finite
 
 __all__ = (
@@ -28,15 +28,9 @@ __all__ = (
 )
 
 
-def _nonnegative_int(value: Any, name: str) -> int:
-    if isinstance(value, bool) or not isinstance(value, int) or value < 0:
-        raise ValueError(f"{name} must be a nonnegative integer")
-    return value
-
-
 def harmonic_oscillator_energy(quantum_n: int, frequency_hz: float) -> float:
     """Return oscillator level energy ``E_n = (n + 1/2) h f`` [J]."""
-    n = _nonnegative_int(quantum_n, "quantum_n")
+    n = validate_nonnegative_int(quantum_n, "quantum_n")
     frequency = _finite(frequency_hz, "frequency_hz", positive=True)
     energy = (n + 0.5) * H_PLANCK * frequency
     return _finite(energy, "harmonic_oscillator_energy")

@@ -12,6 +12,7 @@ non-inertial frame, eliminating constraint tension via the Euler-Lagrange equati
 import math
 
 from ssislib.math_primitives import clamp_unit, complete_elliptic_k, to_polar
+from ssislib.simulation_inputs import validate_nonnegative_int
 from ssislib.vacuum_validation import _finite
 
 
@@ -123,8 +124,7 @@ def simulate_rk4(length, theta0, omega0=0.0, a=0.0, g=9.80665, dt=1e-3, steps=10
     theta = _finite(theta0, "theta0")
     omega = _finite(omega0, "omega0")
     dt = _finite(dt, "dt", positive=True)
-    if not isinstance(steps, int) or steps < 0:
-        raise ValueError("steps must be a non-negative integer")
+    steps = validate_nonnegative_int(steps, "steps")
     g_eff, alpha = apparent_gravity(a=a, g=g)
     history = [(0.0, theta, omega)]
     for step in range(1, steps + 1):

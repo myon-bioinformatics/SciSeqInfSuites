@@ -32,6 +32,7 @@ from __future__ import annotations
 import math
 
 from ssislib.exam_science_wave_induced_loop_jeans import einstein_smoluchowski_diffusion
+from ssislib.simulation_inputs import validate_nonnegative_int, validate_positive_int
 from ssislib.vacuum_validation import _finite
 
 __all__ = (
@@ -42,25 +43,13 @@ __all__ = (
 )
 
 
-def _nonnegative_int(value, name: str) -> int:
-    if type(value) is not int or value < 0:
-        raise ValueError(f"{name} must be a nonnegative integer")
-    return value
-
-
-def _positive_int(value, name: str) -> int:
-    if type(value) is not int or value <= 0:
-        raise ValueError(f"{name} must be a positive integer")
-    return value
-
-
 def lattice_mean_squared_displacement(
     steps: int,
     *,
     step_length_m: float = 1.0,
 ) -> float:
     """Return ``n a^2`` for a simple lattice walk of ``steps``."""
-    count = _nonnegative_int(steps, "steps")
+    count = validate_nonnegative_int(steps, "steps")
     length = _finite(step_length_m, "step_length_m", positive=True)
     return count * length * length
 
@@ -74,16 +63,14 @@ def matched_diffusion_coefficient(
     """Return ``a^2 / (2 d Δt)``, the diffusion coefficient of the matched walk."""
     length = _finite(step_length_m, "step_length_m", positive=True)
     duration = _finite(step_time_s, "step_time_s", positive=True)
-    axes = _positive_int(dimension, "dimension")
+    axes = validate_positive_int(dimension, "dimension")
     return (length * length) / (2.0 * axes * duration)
 
 
 def local_return_asymptotic(dimension: int, half_steps: int) -> float:
     """Return ``2 (d / (4 π n))^(d/2)`` for the origin probability after ``2n`` steps."""
-    axes = _positive_int(dimension, "dimension")
-    half = _nonnegative_int(half_steps, "half_steps")
-    if half == 0:
-        raise ValueError("half_steps must be a positive integer")
+    axes = validate_positive_int(dimension, "dimension")
+    half = validate_positive_int(half_steps, "half_steps")
     return 2.0 * (axes / (4.0 * math.pi * half)) ** (axes / 2.0)
 
 
@@ -102,11 +89,11 @@ def lattice_brownian_reference(
     through ``einstein_smoluchowski_diffusion`` when a caller asks for that
     coefficient separately; the defaults here are the unit lattice walk.
     """
-    count = _nonnegative_int(steps, "steps")
+    count = validate_nonnegative_int(steps, "steps")
     length = _finite(step_length_m, "step_length_m", positive=True)
     duration = _finite(step_time_s, "step_time_s", positive=True)
-    axes = _positive_int(dimension, "dimension")
-    half = _nonnegative_int(half_steps, "half_steps")
+    axes = validate_positive_int(dimension, "dimension")
+    half = validate_nonnegative_int(half_steps, "half_steps")
     lattice = lattice_mean_squared_displacement(count, step_length_m=length)
     diffusion = matched_diffusion_coefficient(
         step_length_m=length,
