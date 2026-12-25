@@ -16,7 +16,7 @@ amplitude 1 Pa, dry air at 293.15 K.
 
 Sign conventions
 ----------------
-- Frequency, amplitude magnitude, and sound-speed inputs are positive.
+- Frequency and sound-speed inputs are positive; amplitude magnitude is nonnegative.
 - Phase is in radians. A shift of ``π`` is a half period.
 - Pressure is positive in the sine convention above.
 """
@@ -53,7 +53,7 @@ def pure_tone_pressure(
 ) -> float:
     """Return ``A sin(2 π f t + φ)`` [Pa]."""
     time = _finite(time_s, "time_s")
-    amplitude = _finite(amplitude_pa, "amplitude_pa")
+    amplitude = _finite(amplitude_pa, "amplitude_pa", nonnegative=True)
     frequency = _finite(frequency_hz, "frequency_hz", positive=True)
     phase = _finite(phase_rad, "phase_rad")
     pressure = amplitude * math.sin(2.0 * math.pi * frequency * time + phase)
@@ -74,12 +74,17 @@ def tone_pair_reference(
         amplitude_pa=amplitude_pa,
         frequency_hz=frequency_hz,
     )
-    second = pure_tone_pressure(
-        time_s,
-        amplitude_pa=amplitude_pa,
-        frequency_hz=frequency_hz,
-        phase_rad=shift,
-    )
+    # An exact half-period shift is the inverse, even when adding π to a
+    # large floating-point phase would round away the shift.
+    if abs(math.remainder(shift, math.tau)) == math.pi:
+        second = -first
+    else:
+        second = pure_tone_pressure(
+            time_s,
+            amplitude_pa=amplitude_pa,
+            frequency_hz=frequency_hz,
+            phase_rad=shift,
+        )
     speed = sound_speed_from_molar_mass(
         DEFAULT_GAMMA,
         DEFAULT_TEMPERATURE_K,
@@ -89,7 +94,7 @@ def tone_pair_reference(
     return {
         "first_pa": first,
         "second_pa": second,
-        "sum_pa": first + second,
+        "sum_pa": _finite(first + second, "sum_pa"),
         "sound_speed_mps": speed,
         "wavelength_m": wavelength,
         "period_s": 1.0 / _finite(frequency_hz, "frequency_hz", positive=True),
