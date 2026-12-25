@@ -98,7 +98,7 @@ def chemiosmotic_proton_motive(
     dph = _finite(delta_ph, "delta_ph")
     temp = _finite(temperature_k, "temperature_k", positive=True)
     n_h = _finite(h_per_atp, "h_per_atp", positive=True)
-    faraday = 96485.33212
+    faraday = 96485.33212331001
     nernst_mv = (1000.0 * math.log(10.0) * R_GAS * temp) / faraday
     pmf_mv = dpsi_mv + nernst_mv * dph
     dg_h_kj_mol = -(faraday * (pmf_mv * 1.0e-3)) / 1000.0
