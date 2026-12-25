@@ -1,6 +1,5 @@
 """Closed-form eigenvalue and time-constant reference for a two-stage RC ladder."""
 
-import math
 
 from ssislib.math_primitives import quadratic_positive_roots
 from ssislib.parallel_plate_capacitor_reference import capacitor_energy_from_voltage

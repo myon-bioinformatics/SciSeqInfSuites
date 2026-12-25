@@ -1,7 +1,6 @@
 """Independent wire format checks for simple DNA/RNA/protein bitpacking."""
 import random
 import unittest
-import zlib
 
 from ssislib.sequence_bitpack import pack_sequence, unpack_sequence
 
