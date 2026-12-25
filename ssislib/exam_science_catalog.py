@@ -23,7 +23,6 @@ from ssislib.exam_science_common import (
     H_PLANCK,
     M_ELECTRON,
     R_GAS,
-    RYDBERG_EV,
     _positive_int,
 )
 from ssislib.math_primitives import EPS_ODE_REGIME, near_zero, normalized_pair

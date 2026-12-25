@@ -1,6 +1,5 @@
 """Closed-form immune cell-cytokine positive feedback steady-state reference."""
 
-import math
 
 from ssislib.math_primitives import quadratic_largest_nonneg_root
 from ssislib.vacuum_validation import _finite

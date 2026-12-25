@@ -1,6 +1,5 @@
 """Closed-form two-phase Henry's law gas-liquid mass transfer reference."""
 
-import math
 
 from ssislib.math_primitives import first_order_relaxation
 from ssislib.vacuum_validation import _finite

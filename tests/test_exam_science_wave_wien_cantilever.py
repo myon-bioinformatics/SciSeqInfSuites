@@ -1,4 +1,3 @@
-import math
 import unittest
 
 from ssislib.exam_science_catalog import solve_exam_reference
