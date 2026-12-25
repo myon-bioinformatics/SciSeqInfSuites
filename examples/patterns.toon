@@ -1,0 +1,3 @@
+schema: sequence-patterns/1
+patterns[1]{id,left,right,min_gap,max_gap,strand,iupac}:
+  AC-gap-GT,AC,GT,1,3,both,true

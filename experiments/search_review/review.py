@@ -109,7 +109,11 @@ def evaluate_cases(fixtures, judge):
 
 
 def evaluate(judge):
-    fixtures = json.loads((HERE / "cases.json").read_text())
+    sys.path.insert(0, str(ROOT))
+    from ssislib import load_vendored
+
+    # 📜 cases.toon is the hand-written original, read with Ironmate's parse_toon (vendor/json_structure.py).
+    fixtures = load_vendored("ssis_json_structure", "vendor/json_structure.py").parse_toon((HERE / "cases.toon").read_bytes())
     for case in fixtures:
         case.update(left="A", right="T", sequences=[
             (name, "AT" * count + "C" * (length - 2 * count))
@@ -117,7 +121,6 @@ def evaluate(judge):
         ])
     report = evaluate_cases(fixtures, judge)
 
-    sys.path.insert(0, str(ROOT))
     from ssislib.stockholm import read_stockholm
 
     with (ROOT / "tests" / "fixtures" / "tRNA5.sto").open() as handle:

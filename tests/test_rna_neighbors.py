@@ -5,10 +5,13 @@ import subprocess
 import sys
 import unittest
 
+from ssislib import load_vendored
 from ssislib.rna_neighbors import neighbors
 from ssislib.structure_tools import geometry, parse_structure
 
 FIX = Path(__file__).parent / 'fixtures'
+# 📜 The coordinate mapping fixture is a TOON original (Ironmate parse_toon; the CLI reads it with json_or_toon).
+parse_toon = load_vendored('ssis_json_structure', 'vendor/json_structure.py').parse_toon
 
 
 class TestNeighbors(unittest.TestCase):
@@ -33,7 +36,7 @@ class TestNeighbors(unittest.TestCase):
     def test_real_contact_via_cli(self):
         command = [sys.executable, '-S', str(FIX.parents[1] / 'ssis.py'), 'base-neighbors',
                    str(FIX / 'tRNA5.sto'), '--record', 'tRNA1', '--position', '19',
-                   '--structure', str(FIX / '1ehz-g19-c56.pdb'), '--mapping', str(FIX / '1ehz-g19-c56-map.json')]
+                   '--structure', str(FIX / '1ehz-g19-c56.pdb'), '--mapping', str(FIX / '1ehz-g19-c56-map.toon')]
         result = json.loads(subprocess.check_output(command))
         edge, = [e for e in result['edges'] if e['kind'] == 'spatial-contact']
         self.assertEqual((edge['target'], edge['atom_names'], edge['distance_angstrom']),
@@ -55,7 +58,7 @@ class TestNeighbors(unittest.TestCase):
         self.assertNotIn('hydrogen-bond-candidate',result['contact_types'])
         # The existing base-neighbors API remains the owner of sequence/alignment
         # context. Its closest base contact must agree with the geometry result.
-        mapping=json.loads((FIX / '1ehz-g19-c56-map.json').read_text())
+        mapping=parse_toon((FIX / '1ehz-g19-c56-map.toon').read_bytes())
         with (FIX / 'tRNA5.sto').open() as f:
             graph=neighbors(f,'tRNA1',19,structure=parsed,mapping=mapping)
         edge,=[e for e in graph['edges'] if e['kind']=='spatial-contact']
@@ -65,7 +68,7 @@ class TestNeighbors(unittest.TestCase):
     def test_invalid_coordinate_mappings(self):
         structure = parse_structure((FIX / '1ehz-g19-c56.pdb').read_text(), format='pdb')
         for change in ('wrong-chain', 'wrong-base', 'duplicate', 'unmapped-focus'):
-            mapping = json.loads((FIX / '1ehz-g19-c56-map.json').read_text())
+            mapping = parse_toon((FIX / '1ehz-g19-c56-map.toon').read_bytes())
             if change == 'wrong-chain':
                 mapping['chain'] = 'B'
             elif change == 'wrong-base':
