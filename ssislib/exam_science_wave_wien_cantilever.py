@@ -4,7 +4,7 @@ Registered automatically by exam_science_catalog; do not append to its
 frozen base.
 """
 import math
-from ssislib.exam_science_common import E_CHARGE, H_PLANCK, M_ELECTRON, R_GAS, _positive_int
+from ssislib.exam_science_common import E_CHARGE, FARADAY_C_PER_MOL, H_PLANCK, M_ELECTRON, R_GAS, _positive_int
 from ssislib.vacuum_validation import _finite
 
 
@@ -98,10 +98,9 @@ def chemiosmotic_proton_motive(
     dph = _finite(delta_ph, "delta_ph")
     temp = _finite(temperature_k, "temperature_k", positive=True)
     n_h = _finite(h_per_atp, "h_per_atp", positive=True)
-    faraday = 96485.33212331001
-    nernst_mv = (1000.0 * math.log(10.0) * R_GAS * temp) / faraday
+    nernst_mv = (1000.0 * math.log(10.0) * R_GAS * temp) / FARADAY_C_PER_MOL
     pmf_mv = dpsi_mv + nernst_mv * dph
-    dg_h_kj_mol = -(faraday * (pmf_mv * 1.0e-3)) / 1000.0
+    dg_h_kj_mol = -(FARADAY_C_PER_MOL * (pmf_mv * 1.0e-3)) / 1000.0
     return {
         "nernst_slope_mv": nernst_mv,
         "proton_motive_force_mv": pmf_mv,

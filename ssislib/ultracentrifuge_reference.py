@@ -2,9 +2,8 @@
 
 import math
 
+from ssislib.exam_science_common import R_GAS
 from ssislib.vacuum_validation import _finite
-
-R_GAS = 8.31446261815324
 
 
 def ultracentrifuge_equilibrium(

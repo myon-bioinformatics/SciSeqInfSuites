@@ -8,11 +8,16 @@ and registers wave modules automatically.
 from typing import Any
 
 G_GRAV = 6.67430e-11
-E_CHARGE = 1.602176634e-19
+E_CHARGE = 1.602176634e-19  # C; SI defining constant
 M_ELECTRON = 9.1093837015e-31
 H_PLANCK = 6.62607015e-34
 C_LIGHT = 299792458.0
-R_GAS = 8.31446261815324
+# SI defining constants (exact decimal values, represented as Python floats):
+# https://www.bipm.org/en/measurement-units/si-defining-constants/
+K_BOLTZMANN = 1.380649e-23  # J/K
+AVOGADRO_PER_MOL = 6.02214076e23  # 1/mol
+R_GAS = K_BOLTZMANN * AVOGADRO_PER_MOL  # J/(mol K); 8.31446261815324
+FARADAY_C_PER_MOL = E_CHARGE * AVOGADRO_PER_MOL  # C/mol; 96485.3321233100184
 RYDBERG_EV = 13.605693122994
 
 

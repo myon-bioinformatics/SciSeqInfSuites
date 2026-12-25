@@ -1,7 +1,9 @@
 """Shared electrochemistry cases: batteries, electrolysis and half reactions."""
 import math, unittest
+from decimal import Decimal
 
 from ssislib import electrochemistry as ec, load_vendored
+from ssislib.nernst_cell_reference import nernst_concentration_cell, electrochemical_gibbs_energy
 
 _conditions = load_vendored("ssis_pyth_conditions", "vendor/pyth_conditions.py")
 _xprobe = load_vendored("ssis_xprobe", "vendor/xprobe.py")
@@ -29,6 +31,24 @@ def balance(coefficients):
 
 
 class ElectrochemistryTests(unittest.TestCase):
+    def test_si_faraday_and_nernst_from_independent_defining_constants(self):
+        exact_f = Decimal("1.602176634e-19") * Decimal("6.02214076e23")
+        exact_r = Decimal("1.380649e-23") * Decimal("6.02214076e23")
+        self.assertEqual(ec.FARADAY_C_PER_MOL, float(exact_f))
+        self.assertEqual(ec.GAS_CONSTANT_J_PER_MOL_K, float(exact_r))
+        self.assertEqual(ec.charge_from_extent(1.0, 1)["charge_c"], float(exact_f))
+        self.assertEqual(electrochemical_gibbs_energy(1, 1.0), -float(exact_f))
+        self.assertEqual(ec.faraday_from_charge(float(exact_f), 1)["electrons_mol"], 1.0)
+        # Reversing concentrations reverses the voltage; equal concentrations
+        # remain exactly zero. Decimal ln is independent of math.log.
+        for anode, cathode in (("0.01", "1"), ("1", "0.01"), ("1", "1")):
+            with self.subTest(anode=anode, cathode=cathode):
+                exact_v = exact_r * Decimal("298.15") / (2 * exact_f) * (Decimal(cathode) / Decimal(anode)).ln()
+                result = nernst_concentration_cell(c_anode_m=float(anode), c_cathode_m=float(cathode))
+                expected = float(exact_v)
+                self.assertLessEqual(abs(result["e_cell_v"] - expected), 3 * math.ulp(expected))
+                self.assertAlmostEqual(result["delta_g_j_per_mol"], float(-2 * exact_f * exact_v), places=10)
+
     def test_half_and_full_reaction_balance(self):
         reactions = {
             "zinc_oxidation": {"Zn": -1, "Zn2+": 1, "e-": 2},

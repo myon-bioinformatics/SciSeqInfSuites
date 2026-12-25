@@ -40,8 +40,8 @@ class KineticTheoryReferenceTests(unittest.TestCase):
     def test_molar_mean_equals_avogadro_times_molecular_mean(self):
         temperature = 273.15
         n_a = avogadro_number()
-        self.assertAlmostEqual(n_a, R_GAS / K_BOLTZMANN, places=12)
-        self.assertAlmostEqual(n_a / 6.02214076e23, 1.0, places=6)
+        self.assertEqual(n_a, 6.02214076e23)
+        self.assertLessEqual(abs(n_a - R_GAS / K_BOLTZMANN), math.ulp(n_a))
         molecular = mean_molecular_translational_energy(temperature)
         molar = molar_mean_translational_energy(temperature)
         self.assertAlmostEqual(molar, n_a * molecular, places=8)

@@ -2,11 +2,9 @@
 
 import math
 
+from ssislib.exam_science_common import FARADAY_C_PER_MOL, R_GAS
 from ssislib.math_primitives import quadratic_largest_nonneg_root
 from ssislib.vacuum_validation import _finite
-
-R_GAS = 8.31446261815324
-FARADAY_C_PER_MOL = 96485.33212331001
 
 
 def donnan_equilibrium_state(

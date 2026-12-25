@@ -4,7 +4,7 @@ Registered automatically by exam_science_catalog; do not append to its
 frozen base. Formulas transferred unchanged from SSIS #246.
 """
 import math
-from ssislib.exam_science_common import _positive_int, E_CHARGE, G_GRAV, H_PLANCK, M_ELECTRON, R_GAS
+from ssislib.exam_science_common import _positive_int, E_CHARGE, G_GRAV, H_PLANCK, K_BOLTZMANN, M_ELECTRON, R_GAS
 from ssislib.vacuum_validation import _finite
 
 
@@ -76,9 +76,8 @@ def einstein_smoluchowski_diffusion(
     temp = _finite(temperature_k, "temperature_k", positive=True)
     z_val = _positive_int(charge_valence, "charge_valence")
     d_dim = _positive_int(dimension, "dimension")
-    kb = 1.380649e-23
     gamma = 6.0 * math.pi * eta * r
-    diff_coeff = (kb * temp) / gamma
+    diff_coeff = (K_BOLTZMANN * temp) / gamma
     mobility = (z_val * E_CHARGE) / gamma
     return {
         "diffusion_coeff_m2_s": diff_coeff,

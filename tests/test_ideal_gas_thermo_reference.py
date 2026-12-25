@@ -1,8 +1,11 @@
 """Scientific acceptance of ideal-gas thermodynamic closed forms."""
 
 import math
+from importlib import import_module
+from decimal import Decimal
 import unittest
 
+from ssislib import exam_science_common as si
 from ssislib.exam_science_common import R_GAS
 from ssislib.ideal_gas_thermo_reference import (
     adiabatic_pressure,
@@ -27,6 +30,52 @@ from ssislib.ideal_gas_thermo_reference import (
 
 
 class IdealGasThermoReferenceTests(unittest.TestCase):
+    def test_shared_si_constant_owner(self):
+        # Existing public names are references to the canonical value, not
+        # separate decimal literals (which could drift again).
+        for name in (
+            "exam_science_catalog", "exam_science_wave_wien_cantilever",
+            "atmospheric_profile_reference", "donnan_equilibrium_reference",
+            "kinetic_theory_reference", "nernst_cell_reference",
+            "osmotic_pressure_reference", "thermal_runaway_reference",
+            "ultracentrifuge_reference", "van_der_waals_reference",
+        ):
+            with self.subTest(module=name):
+                self.assertIs(import_module(f"ssislib.{name}").R_GAS, si.R_GAS)
+        for name, field in (
+            ("nernst_cell_reference", "FARADAY"),
+            ("donnan_equilibrium_reference", "FARADAY_C_PER_MOL"),
+            ("electrochemistry", "FARADAY_C_PER_MOL"),
+            ("exam_science_catalog", "FARADAY_C_PER_MOL"),
+            ("exam_science_wave_wien_cantilever", "FARADAY_C_PER_MOL"),
+        ):
+            with self.subTest(module=name):
+                self.assertIs(getattr(import_module(f"ssislib.{name}"), field), si.FARADAY_C_PER_MOL)
+        self.assertIs(import_module("ssislib.electrochemistry").GAS_CONSTANT_J_PER_MOL_K, si.R_GAS)
+        for name in (
+            "kinetic_theory_reference", "plasma_oscillation_reference",
+            "exam_science_wave_rayleigh_shockley", "exam_science_wave_induced_loop_jeans",
+            "exam_science_wave_helmholtz_lithosphere",
+        ):
+            with self.subTest(module=name):
+                self.assertIs(import_module(f"ssislib.{name}").K_BOLTZMANN, si.K_BOLTZMANN)
+
+    def test_si_defining_constants_and_ideal_gas_pressure(self):
+        # Independent decimal SI defining constants, not derived from the
+        # binary64 values under test. Pressure uses mol, K, m³ -> Pa.
+        exact_r = Decimal("1.380649e-23") * Decimal("6.02214076e23")
+        self.assertEqual(R_GAS, float(exact_r))
+        for n, temperature, volume in (
+            ("1", "273.15", "0.022414"),
+            ("2", "300", "0.05"),
+            ("0.125", "350", "0.001"),
+        ):
+            with self.subTest(n=n, temperature=temperature, volume=volume):
+                expected = float(Decimal(n) * exact_r * Decimal(temperature) / Decimal(volume))
+                pressure = ideal_gas_pressure(float(n), float(temperature), float(volume))
+                self.assertLessEqual(abs(pressure - expected), 2 * math.ulp(expected))
+                self.assertNotEqual(pressure, float(n) * 8.314462618 * float(temperature) / float(volume))
+
     def test_ideal_gas_solvers_recover_each_variable(self):
         n, temperature, volume = 2.0, 300.0, 0.05
         pressure = ideal_gas_pressure(n, temperature, volume)
