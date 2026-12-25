@@ -2,7 +2,7 @@
 
 from ssislib.vacuum_validation import _finite
 
-R_GAS = 8.314462618
+R_GAS = 8.31446261815324
 
 
 def osmotic_equilibrium_height(

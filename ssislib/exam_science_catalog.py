@@ -283,7 +283,7 @@ def faraday_electrolysis(
     t = _finite(duration_s, "duration_s", nonnegative=True)
     mm = _finite(molar_mass_g_per_mol, "molar_mass_g_per_mol", positive=True)
     z = _positive_int(valence, "valence")
-    faraday = 96485.33212
+    faraday = 96485.33212331001
     charge_c = curr * t
     moles_e = charge_c / faraday
     moles_metal = moles_e / z
@@ -486,7 +486,7 @@ def goldman_hodgkin_katz_potential(
     den = pk * ki + pna * nai + pcl * clo
     if num <= 0.0 or den <= 0.0:
         raise ValueError("GHK numerator and denominator must be > 0")
-    faraday = 96485.33212
+    faraday = 96485.33212331001
     v_m = (R_GAS * temp / faraday) * math.log(num / den)
     return {"membrane_potential_v": v_m, "membrane_potential_mv": 1000.0 * v_m}
 
@@ -1142,7 +1142,7 @@ def donnan_membrane_equilibrium(
     na1 = 0.5 * (-zp + math.sqrt(zp * zp + 4.0 * c2 * c2))
     cl1 = na1 + zp
     r_donnan = na1 / c2
-    faraday = 96485.33212
+    faraday = 96485.33212331001
     membrane_potential_v = -(R_GAS * temp / faraday) * math.log(r_donnan)
     osmotic_excess_pa = (na1 + cl1 + p - 2.0 * c2) * R_GAS * temp * 1000.0
     return {
@@ -1534,7 +1534,7 @@ def butler_volmer_kinetics(
     n_e = _positive_int(n_electrons, "n_electrons")
     eta = _finite(overpotential_v, "overpotential_v")
     temp = _finite(temperature_k, "temperature_k", positive=True)
-    faraday = 96485.33212
+    faraday = 96485.33212331001
     f_rt = (n_e * faraday) / (R_GAS * temp)
     j_anodic = j0 * math.exp(alpha * f_rt * eta)
     j_cathodic = j0 * math.exp(-(1.0 - alpha) * f_rt * eta)
