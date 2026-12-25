@@ -4,7 +4,7 @@ Registered automatically by exam_science_catalog; do not append to its
 frozen base.
 """
 import math
-from ssislib.exam_science_common import E_CHARGE
+from ssislib.exam_science_common import E_CHARGE, K_BOLTZMANN
 from ssislib.vacuum_validation import _finite
 
 
@@ -171,8 +171,7 @@ def shockley_diode_iv(
     i_s = _finite(saturation_current_a, "saturation_current_a", positive=True)
     n_id = _finite(ideality_n, "ideality_n", positive=True)
     temp = _finite(temperature_k, "temperature_k", positive=True)
-    kb = 1.380649e-23
-    v_t = (n_id * kb * temp) / E_CHARGE
+    v_t = (n_id * K_BOLTZMANN * temp) / E_CHARGE
     if not math.isfinite(v_t) or v_t <= 0.0:
         raise ValueError("thermal voltage is outside representable range")
     arg = v / v_t

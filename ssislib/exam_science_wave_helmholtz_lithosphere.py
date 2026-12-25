@@ -14,6 +14,7 @@ from ssislib.exam_science_common import (
     C_LIGHT,
     E_CHARGE,
     G_GRAV,
+    K_BOLTZMANN,
     M_ELECTRON,
     _positive_int,
 )
@@ -380,9 +381,8 @@ def marcus_electron_transfer(
     dg0 = _finite(delta_g0_ev, "delta_g0_ev")
     k0 = _finite(prefactor_per_s, "prefactor_per_s", positive=True)
     temp = _finite(temperature_k, "temperature_k", positive=True)
-    kb = 1.380649e-23
     dg_star = ((lam + dg0) ** 2) / (4.0 * lam)
-    rate = k0 * math.exp(-(dg_star * E_CHARGE) / (kb * temp))
+    rate = k0 * math.exp(-(dg_star * E_CHARGE) / (K_BOLTZMANN * temp))
     return {
         "activation_energy_ev": dg_star,
         "rate_constant_per_s": rate,
