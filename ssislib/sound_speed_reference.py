@@ -22,6 +22,7 @@ from __future__ import annotations
 import math
 
 from ssislib.exam_science_common import R_GAS
+from ssislib.ideal_gas_thermo_reference import _gamma
 from ssislib.vacuum_validation import _finite
 
 __all__ = (
@@ -29,13 +30,6 @@ __all__ = (
     "sound_speed_from_density",
     "sound_speed_from_molar_mass",
 )
-
-
-def _gamma(value: float) -> float:
-    gamma = _finite(value, "gamma")
-    if gamma <= 1.0:
-        raise ValueError("gamma must be greater than 1")
-    return gamma
 
 
 def sound_speed_from_molar_mass(
