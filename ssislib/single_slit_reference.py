@@ -3,6 +3,7 @@
 import math
 from typing import Any
 
+from ssislib.simulation_inputs import validate_positive_int
 from ssislib.vacuum_validation import _finite
 
 
@@ -17,8 +18,7 @@ def single_slit_minima(
     a = _finite(slit_width_m, "slit_width_m", positive=True)
     lam = _finite(wavelength_m, "wavelength_m", positive=True)
     dist = _finite(screen_distance_m, "screen_distance_m", positive=True)
-    if isinstance(max_order, bool) or not isinstance(max_order, int) or max_order <= 0:
-        raise ValueError("max_order must be a positive integer")
+    max_order = validate_positive_int(max_order, "max_order")
 
     angles_rad: list[float] = []
     positions_m: list[float] = []

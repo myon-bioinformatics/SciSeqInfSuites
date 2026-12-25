@@ -2,6 +2,7 @@
 
 import math
 
+from ssislib.simulation_inputs import validate_positive_int
 from ssislib.vacuum_validation import _finite
 
 
@@ -14,10 +15,8 @@ def vibrating_string_mode(
     spacing_m: float = 0.05,
 ) -> dict[str, float]:
     """Return exact discrete normal-mode frequency and continuum-limit frequency."""
-    if isinstance(mode_n, bool) or not isinstance(mode_n, int) or mode_n <= 0:
-        raise ValueError("mode_n must be a positive integer")
-    if isinstance(num_masses, bool) or not isinstance(num_masses, int) or num_masses <= 0:
-        raise ValueError("num_masses must be a positive integer")
+    mode_n = validate_positive_int(mode_n, "mode_n")
+    num_masses = validate_positive_int(num_masses, "num_masses")
     if mode_n > num_masses:
         raise ValueError("mode_n must be <= num_masses")
 

@@ -2,6 +2,7 @@
 
 import math
 
+from ssislib.simulation_inputs import validate_positive_int
 from ssislib.vacuum_validation import _finite
 
 R_GAS = 8.314462618
@@ -10,8 +11,7 @@ FARADAY = 96485.33212
 
 def electrochemical_gibbs_energy(valence_z: int, cell_potential_v: float) -> float:
     """Return cell Gibbs energy ``ΔG = −z F E`` [J/mol]."""
-    if isinstance(valence_z, bool) or not isinstance(valence_z, int) or valence_z <= 0:
-        raise ValueError("valence_z must be a positive integer")
+    valence_z = validate_positive_int(valence_z, "valence_z")
     potential = _finite(cell_potential_v, "cell_potential_v")
     energy = -valence_z * FARADAY * potential
     if not math.isfinite(energy):
@@ -29,8 +29,7 @@ def nernst_concentration_cell(
     """Return Nernst open-circuit cell potential, equilibrium concentration, and Gibbs drop."""
     ca = _finite(c_anode_m, "c_anode_m", positive=True)
     cc = _finite(c_cathode_m, "c_cathode_m", positive=True)
-    if isinstance(valence_z, bool) or not isinstance(valence_z, int) or valence_z <= 0:
-        raise ValueError("valence_z must be a positive integer")
+    valence_z = validate_positive_int(valence_z, "valence_z")
     temp = _finite(temp_k, "temp_k", positive=True)
 
     e_cell = ((R_GAS * temp) / (valence_z * FARADAY)) * math.log(cc / ca)

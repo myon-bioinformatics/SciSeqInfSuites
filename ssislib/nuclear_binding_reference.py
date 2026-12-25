@@ -20,6 +20,7 @@ Sign conventions
 from __future__ import annotations
 
 from ssislib.exam_science_common import C_LIGHT
+from ssislib.simulation_inputs import validate_nonnegative_int
 from ssislib.vacuum_validation import _finite
 
 __all__ = (
@@ -30,12 +31,6 @@ __all__ = (
 )
 
 
-def _nucleon_count(value, name: str) -> int:
-    if type(value) is not int or value < 0:
-        raise ValueError(f"{name} must be a nonnegative integer")
-    return value
-
-
 def mass_defect(
     proton_count: int,
     neutron_count: int,
@@ -44,8 +39,8 @@ def mass_defect(
     nucleus_mass_kg: float,
 ) -> float:
     """Return signed mass defect ``Δm = Z mp + N mn − M_nucleus`` [kg]."""
-    z = _nucleon_count(proton_count, "proton_count")
-    n = _nucleon_count(neutron_count, "neutron_count")
+    z = validate_nonnegative_int(proton_count, "proton_count")
+    n = validate_nonnegative_int(neutron_count, "neutron_count")
     if z + n <= 0:
         raise ValueError("nucleon number A = Z+N must be positive")
     proton_mass = _finite(proton_mass_kg, "proton_mass_kg", positive=True)
@@ -82,8 +77,8 @@ def binding_energy_per_nucleon(
     nucleus_mass_kg: float,
 ) -> float:
     """Return signed binding energy per nucleon ``E / A`` [J], with ``A = Z+N > 0``."""
-    z = _nucleon_count(proton_count, "proton_count")
-    n = _nucleon_count(neutron_count, "neutron_count")
+    z = validate_nonnegative_int(proton_count, "proton_count")
+    n = validate_nonnegative_int(neutron_count, "neutron_count")
     nucleon_number = z + n
     if nucleon_number <= 0:
         raise ValueError("nucleon number A = Z+N must be positive")
