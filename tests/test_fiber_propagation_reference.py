@@ -8,7 +8,9 @@ from ssislib.fiber_propagation_reference import (
     fiber_propagation_display_facts,
     medium_light_speed_mps,
     model_fiber_delay_s,
+    model_fiber_rate_per_s,
     propagation_delay_s,
+    propagation_rate_per_s,
 )
 from ssislib.maxwell_vacuum_reference import vacuum_light_speed_mps
 
@@ -25,6 +27,9 @@ class FiberPropagationReferenceTests(unittest.TestCase):
             places=15,
         )
         self.assertAlmostEqual(model_fiber_delay_s(), propagation_delay_s(8000.0, 1.468), places=15)
+        delay = model_fiber_delay_s()
+        self.assertAlmostEqual(model_fiber_rate_per_s() * delay, 1.0, places=12)
+        self.assertAlmostEqual(propagation_rate_per_s(c, 1.0), 1.0, places=12)
 
     def test_display_facts_and_invalid_inputs(self):
         facts = fiber_propagation_display_facts()
@@ -35,6 +40,8 @@ class FiberPropagationReferenceTests(unittest.TestCase):
             medium_light_speed_mps(0.9)
         with self.assertRaises(ValueError):
             propagation_delay_s(-1.0, 1.5)
+        with self.assertRaises(ValueError):
+            propagation_rate_per_s(0.0, 1.5)
         with self.assertRaises(ValueError):
             medium_light_speed_mps(1.5, c_mps=0.0)
 
