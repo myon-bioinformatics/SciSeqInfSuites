@@ -1,0 +1,43 @@
+"""Scientific acceptance of optical-fiber propagation closed forms."""
+
+import unittest
+
+from ssislib.fiber_propagation_reference import (
+    MODEL_FIBER_INDEX,
+    MODEL_FIBER_LENGTH_M,
+    fiber_propagation_display_facts,
+    medium_light_speed_mps,
+    model_fiber_delay_s,
+    propagation_delay_s,
+)
+from ssislib.maxwell_vacuum_reference import vacuum_light_speed_mps
+
+
+class FiberPropagationReferenceTests(unittest.TestCase):
+    def test_speed_and_delay_match_the_index(self):
+        c = vacuum_light_speed_mps()
+        self.assertAlmostEqual(medium_light_speed_mps(1.0), c, places=6)
+        self.assertAlmostEqual(medium_light_speed_mps(2.0), c / 2.0, places=6)
+        self.assertAlmostEqual(propagation_delay_s(c, 1.0), 1.0, places=12)
+        self.assertAlmostEqual(
+            propagation_delay_s(MODEL_FIBER_LENGTH_M, MODEL_FIBER_INDEX),
+            MODEL_FIBER_INDEX * MODEL_FIBER_LENGTH_M / c,
+            places=15,
+        )
+        self.assertAlmostEqual(model_fiber_delay_s(), propagation_delay_s(8000.0, 1.468), places=15)
+
+    def test_display_facts_and_invalid_inputs(self):
+        facts = fiber_propagation_display_facts()
+        self.assertFalse(facts["video_prints_fiber_length"])
+        self.assertFalse(facts["video_prints_refractive_index"])
+        self.assertFalse(facts["ssis_owns_message_walk"])
+        with self.assertRaises(ValueError):
+            medium_light_speed_mps(0.9)
+        with self.assertRaises(ValueError):
+            propagation_delay_s(-1.0, 1.5)
+        with self.assertRaises(ValueError):
+            medium_light_speed_mps(1.5, c_mps=0.0)
+
+
+if __name__ == "__main__":
+    unittest.main()
