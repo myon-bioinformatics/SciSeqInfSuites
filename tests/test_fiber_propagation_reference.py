@@ -1,5 +1,6 @@
 """Scientific acceptance of optical-fiber propagation closed forms."""
 
+import math
 import unittest
 
 from ssislib.fiber_propagation_reference import (
@@ -30,6 +31,22 @@ class FiberPropagationReferenceTests(unittest.TestCase):
         delay = model_fiber_delay_s()
         self.assertAlmostEqual(model_fiber_rate_per_s() * delay, 1.0, places=12)
         self.assertAlmostEqual(propagation_rate_per_s(c, 1.0), 1.0, places=12)
+
+    def test_representability_rejects_underflow_and_keeps_zero_length(self):
+        tiny = math.ulp(0.0)
+        self.assertEqual(medium_light_speed_mps(1.0, c_mps=tiny), tiny)
+        self.assertEqual(propagation_delay_s(0.0, 1.0, c_mps=tiny), 0.0)
+        self.assertEqual(propagation_delay_s(tiny, 1.0, c_mps=1.0), tiny)
+        with self.assertRaisesRegex(ValueError, "speed.*positive"):
+            medium_light_speed_mps(2.0, c_mps=tiny)
+        with self.assertRaisesRegex(ValueError, "speed.*positive"):
+            propagation_delay_s(1.0, 2.0, c_mps=tiny)
+        with self.assertRaisesRegex(ValueError, "delay.*represent"):
+            propagation_delay_s(tiny, 1.0, c_mps=1e308)
+        with self.assertRaisesRegex(ValueError, "delay.*represent"):
+            propagation_rate_per_s(tiny, 1.0, c_mps=1e308)
+        with self.assertRaisesRegex(ValueError, "finite"):
+            propagation_rate_per_s(tiny, 1.0, c_mps=1.0)
 
     def test_display_facts_and_invalid_inputs(self):
         facts = fiber_propagation_display_facts()

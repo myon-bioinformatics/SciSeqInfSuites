@@ -9,8 +9,8 @@ import math
 
 from ssislib.vacuum_validation import _finite
 
-FARADAY_C_PER_MOL = 96485.33212
-GAS_CONSTANT_J_PER_MOL_K = 8.314462618
+FARADAY_C_PER_MOL = 96485.33212331001
+GAS_CONSTANT_J_PER_MOL_K = 8.31446261815324
 
 
 def _integer(value, name, *, positive=False, nonzero=False):

@@ -2,7 +2,6 @@
 from collections import Counter
 from fractions import Fraction
 from itertools import combinations
-import math
 import random
 import unittest
 

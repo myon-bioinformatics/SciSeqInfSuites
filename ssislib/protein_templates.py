@@ -8,7 +8,6 @@ import math
 import json
 from pathlib import Path
 import re
-from types import MappingProxyType
 
 from ssislib.ideal_protein import ideal_protein_backbone
 from ssislib.protein.residues import CANONICAL, RESIDUES

@@ -70,6 +70,6 @@ class JevClassifier:
             if (choice not in probabilities or probabilities[choice]!=max(probabilities.values()) or
                     type(confidence) not in (int,float) or not math.isfinite(confidence) or not 0<=confidence<=1):
                 raise ValueError('invalid Choice decision/confidence')
-        except (KeyError,TypeError,AttributeError) as error:
+        except (KeyError,TypeError,AttributeError):
             raise ValueError('invalid Jev response schema') from None
         return {'decision':choice,'confidence':confidence}
