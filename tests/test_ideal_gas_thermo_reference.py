@@ -1,6 +1,7 @@
 """Scientific acceptance of ideal-gas thermodynamic closed forms."""
 
 import math
+from decimal import Decimal
 import unittest
 
 from ssislib.exam_science_common import R_GAS
@@ -27,6 +28,22 @@ from ssislib.ideal_gas_thermo_reference import (
 
 
 class IdealGasThermoReferenceTests(unittest.TestCase):
+    def test_si_defining_constants_and_ideal_gas_pressure(self):
+        # Independent decimal SI defining constants, not derived from the
+        # binary64 values under test. Pressure uses mol, K, m³ -> Pa.
+        exact_r = Decimal("1.380649e-23") * Decimal("6.02214076e23")
+        self.assertEqual(R_GAS, float(exact_r))
+        for n, temperature, volume in (
+            ("1", "273.15", "0.022414"),
+            ("2", "300", "0.05"),
+            ("0.125", "350", "0.001"),
+        ):
+            with self.subTest(n=n, temperature=temperature, volume=volume):
+                expected = float(Decimal(n) * exact_r * Decimal(temperature) / Decimal(volume))
+                pressure = ideal_gas_pressure(float(n), float(temperature), float(volume))
+                self.assertLessEqual(abs(pressure - expected), 2 * math.ulp(expected))
+                self.assertNotEqual(pressure, float(n) * 8.314462618 * float(temperature) / float(volume))
+
     def test_ideal_gas_solvers_recover_each_variable(self):
         n, temperature, volume = 2.0, 300.0, 0.05
         pressure = ideal_gas_pressure(n, temperature, volume)

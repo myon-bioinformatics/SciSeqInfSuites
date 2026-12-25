@@ -74,7 +74,7 @@ class QuantumDebyeIsingActivationTests(unittest.TestCase):
             electrochemical_gibbs_energy(2, cell["e_cell_v"]),
             places=12,
         )
-        self.assertAlmostEqual(R_GAS, 8.314462618, places=9)
+        self.assertEqual(R_GAS, 8.31446261815324)
 
     def test_invalid_inputs_rejected(self):
         with self.assertRaises(ValueError):

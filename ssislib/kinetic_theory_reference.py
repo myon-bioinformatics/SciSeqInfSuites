@@ -5,9 +5,8 @@ joule (J). The gas constant ``R`` is reused from ``exam_science_common.R_GAS``.
 
 Boltzmann constant
 ------------------
-``exam_science_common`` does not export Boltzmann's constant. This module
-defines ``K_BOLTZMANN = 1.380649e-23`` (SI exact value) locally and does not
-copy ``R_GAS``. Avogadro's number is derived as ``N_A = R_GAS / K_BOLTZMANN``.
+Boltzmann's constant and Avogadro's number are SI defining constants.
+Reuse both from ``exam_science_common``, which derives ``R = N_A k_B``.
 
 Sign conventions
 ----------------
@@ -23,12 +22,8 @@ from __future__ import annotations
 
 import math
 
-from ssislib.exam_science_common import R_GAS
+from ssislib.exam_science_common import AVOGADRO_PER_MOL, K_BOLTZMANN, R_GAS
 from ssislib.vacuum_validation import _finite
-
-# SI exact Boltzmann constant. Defined here because exam_science_common has
-# no K_BOLTZMANN export; R_GAS is reused rather than copied.
-K_BOLTZMANN = 1.380649e-23
 
 __all__ = (
     "K_BOLTZMANN",
@@ -40,8 +35,8 @@ __all__ = (
 
 
 def avogadro_number() -> float:
-    """Return Avogadro's number ``N_A = R / k_B`` [1/mol]."""
-    return _finite(R_GAS / K_BOLTZMANN, "avogadro_number")
+    """Return the SI defining Avogadro constant ``N_A`` [1/mol]."""
+    return AVOGADRO_PER_MOL
 
 
 def rms_speed(temperature_k: float, molar_mass_kg_per_mol: float) -> float:

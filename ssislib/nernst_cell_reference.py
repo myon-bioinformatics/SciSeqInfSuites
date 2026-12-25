@@ -2,11 +2,9 @@
 
 import math
 
+from ssislib.exam_science_common import FARADAY_C_PER_MOL as FARADAY, R_GAS
 from ssislib.simulation_inputs import validate_positive_int
 from ssislib.vacuum_validation import _finite
-
-R_GAS = 8.314462618
-FARADAY = 96485.33212
 
 
 def electrochemical_gibbs_energy(valence_z: int, cell_potential_v: float) -> float:

@@ -1,8 +1,7 @@
 """Closed-form Semenov thermal explosion criticality reference."""
 
+from ssislib.exam_science_common import R_GAS
 from ssislib.vacuum_validation import _finite
-
-R_GAS = 8.314462618
 
 
 def semenov_critical_ambient(
