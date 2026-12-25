@@ -11,6 +11,7 @@ non-inertial frame, eliminating constraint tension via the Euler-Lagrange equati
 
 import math
 
+from ssislib import load_vendored
 from ssislib.math_primitives import clamp_unit, complete_elliptic_k, to_polar
 from ssislib.simulation_inputs import validate_nonnegative_int
 from ssislib.vacuum_validation import _finite
@@ -127,16 +128,10 @@ def simulate_rk4(length, theta0, omega0=0.0, a=0.0, g=9.80665, dt=1e-3, steps=10
     steps = validate_nonnegative_int(steps, "steps")
     g_eff, alpha = apparent_gravity(a=a, g=g)
     history = [(0.0, theta, omega)]
+    rk4_step = load_vendored("ssis_ffss_rk4", "vendor/ffss_rk4.py").rk4_step
     for step in range(1, steps + 1):
-        k1_t = omega
-        k1_w = -(g_eff / length) * math.sin(theta - alpha)
-        k2_t = omega + 0.5 * dt * k1_w
-        k2_w = -(g_eff / length) * math.sin(theta + 0.5 * dt * k1_t - alpha)
-        k3_t = omega + 0.5 * dt * k2_w
-        k3_w = -(g_eff / length) * math.sin(theta + 0.5 * dt * k2_t - alpha)
-        k4_t = omega + dt * k3_w
-        k4_w = -(g_eff / length) * math.sin(theta + dt * k3_t - alpha)
-        theta += (dt / 6.0) * (k1_t + 2.0 * k2_t + 2.0 * k3_t + k4_t)
-        omega += (dt / 6.0) * (k1_w + 2.0 * k2_w + 2.0 * k3_w + k4_w)
+        theta, omega = rk4_step(
+            lambda _t, s: (s[1], -(g_eff / length) * math.sin(s[0] - alpha)), (step - 1) * dt, (theta, omega), dt,
+        )
         history.append((step * dt, theta, omega))
     return history
