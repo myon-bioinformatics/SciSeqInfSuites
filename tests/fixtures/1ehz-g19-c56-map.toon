@@ -1,0 +1,6 @@
+record: tRNA1
+model: "1"
+chain: A
+residues[2]{position,residue_id,component}:
+  19,"19",G
+  56,"56",C

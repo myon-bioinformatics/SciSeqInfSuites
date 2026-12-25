@@ -1,0 +1,33 @@
+[2]:
+  - name: A
+    records[4]:
+      - [3]: a,20,1000
+      - [3]: b,8,40
+      - [3]: c,2,20
+      - [3]: d,5,80
+    objectives[3]:
+      - [2]:
+        - The record has at least 15 matches.
+        - a
+      - [2]:
+        - There are more than 150 matches per 1000 characters.
+        - b
+      - [2]:
+        - This record is less than 30 characters long.
+        - c
+  - name: B
+    records[4]:
+      - [3]: w,5,60
+      - [3]: x,3,30
+      - [3]: y,14,70
+      - [3]: z,22,550
+    objectives[3]:
+      - [2]:
+        - 一致箇所が20件以上ある。
+        - z
+      - [2]:
+        - 1000文字当たりの一致件数が150件を超える。
+        - y
+      - [2]:
+        - レコードの長さが40文字未満である。
+        - x

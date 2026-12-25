@@ -159,7 +159,7 @@ supplied record; FASTA headers give the offset for these UTR slices.
 
 ```sh
 python -S ssis.py base-neighbors tests/fixtures/tRNA5.sto --record tRNA1 --position 31
-python -S ssis.py base-neighbors tests/fixtures/tRNA5.sto --record tRNA1 --position 19 --structure tests/fixtures/1ehz-g19-c56.pdb --mapping tests/fixtures/1ehz-g19-c56-map.json
+python -S ssis.py base-neighbors tests/fixtures/tRNA5.sto --record tRNA1 --position 19 --structure tests/fixtures/1ehz-g19-c56.pdb --mapping tests/fixtures/1ehz-g19-c56-map.toon
 ```
 
 Positions count ungapped residues starting at one. Each node also gives its
@@ -267,7 +267,7 @@ testing only. Model downloads are needed on first setup. Review itself uses no s
 
 ```sh
 python -S ssis.py match input.fa --left AC --right GT --min-gap 1 --jsonl
-python -S ssis.py match input.jsonl --sequence-path /payload/sequence --id-path id --patterns examples/patterns.json --jsonl
+python -S ssis.py match input.jsonl --sequence-path /payload/sequence --id-path id --patterns examples/patterns.toon --jsonl
 python -S ssis.py match genome.fa.gz --input-format fasta --chunk-size 65536 --left AC --right GT --min-gap 1 --jsonl
 python -S ssis.py nucleotide-features input.fa --alphabet dna --k 3 --codon-frame 0 --jsonl
 python -S ssis.py translate input.fa --frame 0 --strand + --jsonl
