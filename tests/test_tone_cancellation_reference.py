@@ -36,6 +36,22 @@ class ToneCancellationReferenceTests(unittest.TestCase):
         self.assertAlmostEqual(row["second_pa"], 1.0, places=12)
         self.assertAlmostEqual(row["sum_pa"], 1.0, places=12)
 
+    def test_half_period_identity_survives_large_phase(self) -> None:
+        for time_s in (-1e16, 0.0003, 1e16):
+            for shift in (math.pi, -math.pi, 3 * math.pi):
+                with self.subTest(time_s=time_s, shift=shift):
+                    row = tone_pair_reference(time_s, phase_shift_rad=shift)
+                    self.assertEqual(row["second_pa"], -row["first_pa"])
+                    self.assertEqual(row["sum_pa"], 0.0)
+            self.assertEqual(ideal_cancellation_reference(time_s)["residual_pa"], 0.0)
+        self.assertEqual(tone_pair_reference(0.0003, amplitude_pa=0.0)["sum_pa"], 0.0)
+
+    def test_negative_amplitude_and_overflow_are_not_valid_pressures(self) -> None:
+        with self.assertRaises(ValueError):
+            pure_tone_pressure(0.0003, amplitude_pa=-1.0)
+        with self.assertRaises(ValueError):
+            tone_pair_reference(1.0 / (4 * 440), amplitude_pa=1e308, phase_shift_rad=0.0)
+
     def test_rejects_bad_inputs(self) -> None:
         with self.assertRaises(ValueError):
             pure_tone_pressure(0.0, frequency_hz=0.0)
