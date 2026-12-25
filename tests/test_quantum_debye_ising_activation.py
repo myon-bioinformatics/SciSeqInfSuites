@@ -74,7 +74,7 @@ class QuantumDebyeIsingActivationTests(unittest.TestCase):
             electrochemical_gibbs_energy(2, cell["e_cell_v"]),
             places=12,
         )
-        self.assertAlmostEqual(R_GAS, 8.314462618, places=9)
+        self.assertEqual(R_GAS, 6.02214076e23 * 1.380649e-23)  # N_A·k_B（SI 2019 の定義値の積）
 
     def test_invalid_inputs_rejected(self):
         with self.assertRaises(ValueError):

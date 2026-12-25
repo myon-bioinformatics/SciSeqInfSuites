@@ -1,6 +1,5 @@
 """Closed-form Langmuir adsorption isotherm and first-order relaxation reference."""
 
-import math
 
 from ssislib.math_primitives import first_order_relaxation
 from ssislib.vacuum_validation import _finite

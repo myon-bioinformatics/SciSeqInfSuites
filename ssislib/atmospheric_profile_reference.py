@@ -5,7 +5,7 @@ import math
 from ssislib.math_primitives import log_ratio_over_diff
 from ssislib.vacuum_validation import _finite
 
-R_GAS = 8.314462618
+R_GAS = 8.31446261815324
 
 
 def atmospheric_pressure_profile(

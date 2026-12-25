@@ -1,4 +1,4 @@
-import csv, unittest
+import unittest
 from pathlib import Path
 
 from ssislib.comparison import sliding_identity

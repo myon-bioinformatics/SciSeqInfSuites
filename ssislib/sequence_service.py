@@ -10,7 +10,7 @@ from ssislib.ambiguity_candidates import generate_candidates
 from ssislib.anchor_matcher import find_matches
 from ssislib.comparison import compare_aligned, project_interval
 from ssislib.protein_ionization import ionization
-from ssislib.sequence_analysis import nucleotide_features, marker_clues, fold_rna
+from ssislib.sequence_analysis import nucleotide_features, fold_rna
 from ssislib.transcript_regions import transcript_regions
 from ssislib.structured_readers import strict_json
 

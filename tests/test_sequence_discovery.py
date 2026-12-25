@@ -1,5 +1,5 @@
 """Native discovery contracts run in both pytest and stdlib-only environments."""
-import json, subprocess, sys, tempfile, unittest
+import json, tempfile, unittest
 from pathlib import Path; from unittest.mock import patch
 
 from ssislib.sequence_readers import discover_sequences
