@@ -519,12 +519,12 @@ The example uses injected local/Pro handlers. Live llama.cpp and commercial serv
 ## Inspect deposited 3D coordinates
 
 Export PDB or mmCIF coordinates for one model. With sibling checkouts the same
-JSON can be drawn by DRAgoWing and classified by TaxOntOy using ONTO.
+JSON can be drawn by DRAgoWing and classified by TaxOntOy using its pinned ONTO graph procedures (no separate ONTO checkout needed for this command).
 
 ```sh
 python -S ssis.py structure tests/fixtures/1ehz-g19-c56.pdb --input-format pdb --output graph > model.json
 python -S ../DRAgoWing/dragowing.py --structure-graph model.json --embed > model.html
-python -S ../TaxOntOy/taxontoy.py structure model.json --onto-root ../ONTO
+python -S ../TaxOntOy/taxontoy.py structure model.json
 ```
 
 The fixture contains a tRNA residue pair. Try `tests/fixtures/1crn-sulfur.pdb`
