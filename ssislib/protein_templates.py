@@ -39,7 +39,6 @@ _SIDE = {
     'V':'CA-CB CB-CG1 CB-CG2',
 }
 _BACKBONE = ('N','CA','C','O')
-_RESIDUE_CODES = {RESIDUES[c].name3.upper():c for c in CANONICAL}
 _CCD_URL = 'https://files.rcsb.org/ligands/download/'
 MAX_CCD_BYTES = 256*1024
 
