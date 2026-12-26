@@ -17,6 +17,21 @@ Sign conventions
   Passive coupling requires ``|M| ≤ sqrt(L1 L2)``.
 - AC generator, cosine-flux / sine-emf: Φ(t) = B A cos(ω t),
   ε(t) = N B A ω sin(ω t) = −N dΦ/dt, so ε_max = N B A ω.
+- Rotating rod: ε = (1/2) B ω ℓ² (V), the integral of B (ω r) dr from the
+  pivot to the tip. Signed ω follows the signed-speed convention of the
+  motional emf.
+- Mutual induction: ε₂ = −M dI₁/dt (V). Signed M follows the winding sense.
+- Induced current: I = ε / R (A), delegated to ``circuit_law_reference.ohm_current``.
+- Eddy current: circulating induced current I = B w v / R (A) of a loop
+  crossing a field edge, from the motional emf and Ohm's law.
+- Eddy-current drag on a loop of leading-edge width w moving at speed v into
+  or out of a field region: F = −(B² w² / R) v (N), opposite to v (Lenz).
+- Inductive reactance: X_L = 2 π f L = ω L (Ω).
+- Ideal transformer ratio V_s / V_p = N_s / N_p stays in
+  ``ac_transmission_reference.ideal_transformer``.
+
+``INDUCTION_RELATIONS`` lists the fifteen electromagnetic-induction
+relationships with the module and function that owns each closed form.
 
 Video display values N = 8 turns, B = 0.5 T and L = 0.2 m are labels from the
 source infographic, not a measured laboratory calibration.
@@ -27,8 +42,10 @@ Vacuum permeability μ₀ is reused from ``maxwell_vacuum_reference.MU_0``.
 
 from __future__ import annotations
 
+import importlib
 import math
 
+from ssislib.circuit_law_reference import ohm_current
 from ssislib.maxwell_vacuum_reference import MU_0
 from ssislib.vacuum_validation import _finite
 
@@ -151,3 +168,89 @@ def mutual_inductor_energy(
         + mutual * current1 * current2
     )
     return _finite(energy, "mutual_inductor_energy")
+
+
+def rotating_rod_emf(
+    b_tesla: float,
+    length_m: float,
+    omega_rad_s: float,
+) -> float:
+    """Return rotating-rod emf ε = (1/2) B ω ℓ² [V] between pivot and tip, signed ω."""
+    b = _finite(b_tesla, "b_tesla")
+    length = _finite(length_m, "length_m", positive=True)
+    omega = _finite(omega_rad_s, "omega_rad_s")
+    return _finite(0.5 * b * omega * length * length, "rotating_rod_emf")
+
+
+def mutual_induction_emf(mutual_h: float, di1_dt: float) -> float:
+    """Return mutually induced emf ε₂ = −M dI₁/dt [V] with signed mutual inductance M."""
+    mutual = _finite(mutual_h, "mutual_h")
+    di = _finite(di1_dt, "di1_dt")
+    return _finite(-mutual * di, "mutual_induction_emf")
+
+
+def induced_current(emf_v: float, resistance_ohm: float) -> float:
+    """Return induced current ``I = ε / R`` [A] through ``circuit_law_reference.ohm_current``."""
+    emf = _finite(emf_v, "emf_v")
+    return ohm_current(emf, resistance_ohm)
+
+
+def eddy_circulating_current(
+    b_tesla: float,
+    width_m: float,
+    velocity_m_s: float,
+    resistance_ohm: float,
+) -> float:
+    """Return the circulating eddy current ``I = B w v / R`` [A] of a loop crossing a field edge."""
+    emf = motional_emf(b_tesla, width_m, velocity_m_s)
+    return induced_current(emf, resistance_ohm)
+
+
+def eddy_current_drag_force(
+    b_tesla: float,
+    width_m: float,
+    velocity_m_s: float,
+    resistance_ohm: float,
+) -> float:
+    """Return eddy-current drag ``F = −(B² w² / R) v`` [N], opposite to the signed speed v."""
+    b = _finite(b_tesla, "b_tesla")
+    width = _finite(width_m, "width_m", positive=True)
+    velocity = _finite(velocity_m_s, "velocity_m_s")
+    resistance = _finite(resistance_ohm, "resistance_ohm", positive=True)
+    return _finite(-(b * b * width * width / resistance) * velocity, "eddy_current_drag_force")
+
+
+def inductive_reactance(frequency_hz: float, inductance_h: float) -> float:
+    """Return inductive reactance ``X_L = 2 π f L`` [Ω] for nonnegative frequency f."""
+    frequency = _finite(frequency_hz, "frequency_hz", nonnegative=True)
+    inductance = _finite(inductance_h, "inductance_h", positive=True)
+    return _finite(2.0 * math.pi * frequency * inductance, "inductive_reactance")
+
+
+# Fifteen electromagnetic-induction relationships: (number, name, closed form,
+# owning module, owning function). Existing owners are reused, not copied.
+INDUCTION_RELATIONS = (
+    (1, "magnetic_flux", "Φ = B A cos θ", "faraday_induction_reference", "uniform_flux"),
+    (2, "faraday_law", "ε = −N dΦ/dt", "faraday_induction_reference", "faraday_emf"),
+    (3, "lenz_law", "sign ε = −sign dΦ/dt", "faraday_induction_reference", "lenz_emf_sign"),
+    (4, "motional_emf", "ε = B ℓ v", "faraday_induction_reference", "motional_emf"),
+    (5, "rotating_rod", "ε = (1/2) B ω ℓ²", "faraday_induction_reference", "rotating_rod_emf"),
+    (6, "rotating_coil_flux", "Φ = B A cos(ω t)", "faraday_induction_reference", "generator_flux"),
+    (7, "ac_generator", "ε = N B A ω sin(ω t)", "faraday_induction_reference", "ac_generator_emf"),
+    (8, "induced_current", "I = ε / R", "faraday_induction_reference", "induced_current"),
+    (9, "self_induction", "ε = −L dI/dt", "faraday_induction_reference", "inductor_emf"),
+    (10, "mutual_induction", "ε₂ = −M dI₁/dt", "faraday_induction_reference", "mutual_induction_emf"),
+    (11, "solenoid_inductance", "L = μ N² A / ℓ", "faraday_induction_reference", "solenoid_inductance"),
+    (12, "magnetic_energy", "U = (1/2) L I²", "faraday_induction_reference", "inductor_stored_energy"),
+    (13, "ideal_transformer", "V_s / V_p = N_s / N_p", "ac_transmission_reference", "ideal_transformer"),
+    (14, "eddy_currents", "I = B w v / R", "faraday_induction_reference", "eddy_circulating_current"),
+    (15, "inductive_reactance", "X_L = 2 π f L", "faraday_induction_reference", "inductive_reactance"),
+)
+
+
+def induction_relation_function(number: int):
+    """Return the callable that owns relationship ``number`` (1..15) in ``INDUCTION_RELATIONS``."""
+    if type(number) is not int or not 1 <= number <= len(INDUCTION_RELATIONS):
+        raise ValueError("number must be an integer from 1 to 15")
+    _, _, _, module, function = INDUCTION_RELATIONS[number - 1]
+    return getattr(importlib.import_module("ssislib." + module), function)
