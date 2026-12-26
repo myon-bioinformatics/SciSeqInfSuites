@@ -188,6 +188,54 @@ class JacobianFoldReferenceTests(unittest.TestCase):
         self.assertAlmostEqual(sigma1, (1.0 + math.sqrt(5.0)) / 2.0 + 1.0, places=12)
         self.assertAlmostEqual(sigma1 * sigma2, 1.0, places=12)
 
+    def test_principal_stretches_near_equal_stretch_points(self):
+        # Regression: trace - 2 |det F| cancels to a small negative value near (0, -1).
+        cases = (
+            (-8.795166933467607e-09, -1.0000000092052224),
+            (7.500000000000001e-09, -1.0),
+            (-7.500000000000001e-09, -1.0),
+            # Symmetric neighbourhood of (0, +1).
+            (8.795166933467607e-09, 1.0000000092052224),
+            (-8.795166933467607e-09, 1.0000000092052224),
+            (7.500000000000001e-09, 1.0),
+            (-7.500000000000001e-09, 1.0),
+            (0.0, -1.0),
+            (0.0, 1.0),
+            (1e-12, -1.0),
+            (1e-12, 1.0),
+        )
+        for x, y in cases:
+            with self.subTest(point=(x, y)):
+                sigma1, sigma2 = principal_stretches(x, y)
+                self.assertTrue(math.isfinite(sigma1) and math.isfinite(sigma2))
+                self.assertGreaterEqual(sigma1, 1.0)
+                self.assertGreaterEqual(sigma1, sigma2)
+                self.assertGreater(sigma2, 0.0)
+                self.assertAlmostEqual(sigma1, 1.0, places=6)
+                self.assertAlmostEqual(sigma2, 1.0, places=6)
+                self.assertAlmostEqual(sigma1 * sigma2, area_ratio(x, y), places=12)
+                # Closed form: sigma1 = (hypot(3x, y - 1) + hypot(x, y + 1)) / 2.
+                expected = 0.5 * (math.hypot(3.0 * x, y - 1.0) + math.hypot(x, y + 1.0))
+                self.assertEqual(sigma1, expected)
+        self.assertEqual(principal_stretches(0.0, -1.0), (1.0, 1.0))
+        self.assertEqual(principal_stretches(0.0, 1.0), (1.0, 1.0))
+
+    def test_principal_stretches_match_cauchy_green_eigenvalues_randomly(self):
+        import random
+
+        rng = random.Random(380)
+        for _ in range(2000):
+            x = rng.uniform(-5.0, 5.0)
+            y = rng.choice((rng.uniform(-5.0, 5.0), -1.0, 1.0, 2.0 * x * x)) + rng.uniform(-1e-8, 1e-8)
+            sigma1, sigma2 = principal_stretches(x, y)
+            c = right_cauchy_green(x, y)
+            trace = c[0][0] + c[1][1]
+            det_c = c[0][0] * c[1][1] - c[0][1] * c[1][0]
+            disc = math.sqrt(max(trace * trace - 4.0 * det_c, 0.0))
+            self.assertAlmostEqual(sigma1, math.sqrt(0.5 * (trace + disc)), places=9)
+            self.assertGreaterEqual(sigma1, 1.0)
+            self.assertAlmostEqual(sigma1 * sigma2, area_ratio(x, y), places=12)
+
     def test_green_lagrange_strain(self):
         for x in GRID:
             for y in GRID:

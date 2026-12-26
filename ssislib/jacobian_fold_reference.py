@@ -111,7 +111,7 @@ def jacobian_determinant(x: float, y: float) -> float:
 
 
 def area_ratio(x: float, y: float) -> float:
-    """Return the local area ratio ``|det F| = |2x^2 - y|`."""
+    """Return the local area ratio ``|det F| = |2x^2 - y|``."""
     return abs(jacobian_determinant(x, y))
 
 
@@ -132,13 +132,13 @@ def fold_curve_y(x: float) -> float:
 
 
 def caustic_point(x: float) -> tuple[float, float]:
-    """Return the fold image ``(u, v) = (3x^2, 2x^3)`` for the fold point ``(x, 2x^2)`."""
+    """Return the fold image ``(u, v) = (3x^2, 2x^3)`` for the fold point ``(x, 2x^2)``."""
     x = _finite(x, "x")
     return _result(3.0 * x * x, "u"), _result(2.0 * x * x * x, "v")
 
 
 def caustic_residual(u: float, v: float) -> float:
-    """Return ``4u^3 - 27v^2``, zero on the caustic ``4u^3 = 27v^2`."""
+    """Return ``4u^3 - 27v^2``, zero on the caustic ``4u^3 = 27v^2``."""
     u = _finite(u, "u")
     v = _finite(v, "v")
     return _result(4.0 * u * u * u - 27.0 * v * v, "caustic_residual")
@@ -173,14 +173,14 @@ def on_horizontal_line_image(u: float, v: float, y: float) -> bool:
 
 
 def vertical_line_image_v(u: float, x: float) -> float:
-    """Return ``v = x (u - x^2)`` on the image of the vertical line ``x = const`."""
+    """Return ``v = x (u - x^2)`` on the image of the vertical line ``x = const``."""
     u = _finite(u, "u")
     x = _finite(x, "x")
     return _result(x * (u - x * x), "v")
 
 
 def right_cauchy_green(x: float, y: float) -> Matrix2:
-    """Return ``C = F^T F = [[4x^2 + y^2, x (y + 2)], [x (y + 2), 1 + x^2]]`."""
+    """Return ``C = F^T F = [[4x^2 + y^2, x (y + 2)], [x (y + 2), 1 + x^2]]``."""
     x, y = _point(x, y)
     off = x * (y + 2.0)
     return _matrix_result(((4.0 * x * x + y * y, off), (off, 1.0 + x * x)), "right_cauchy_green")
@@ -189,24 +189,26 @@ def right_cauchy_green(x: float, y: float) -> Matrix2:
 def principal_stretches(x: float, y: float) -> tuple[float, float]:
     """Return ``(sigma1, sigma2)`` with ``sigma1 >= sigma2 >= 0``, the singular values of F.
 
-    ``sigma1^2 = (tr C + sqrt((tr C)^2 - 4 (det F)^2)) / 2`` and
-    ``sigma2 = |det F| / sigma1``. The discriminant is evaluated as
-    ``(tr C - 2 |det F|) (tr C + 2 |det F|)`` to avoid cancellation, and the
-    quotient keeps ``sigma2`` exact (zero) on the fold.
+    With ``a = hypot(3x, y - 1)`` and ``b = hypot(x, y + 1)``,
+    ``a^2 = tr C + 2 det F`` and ``b^2 = tr C - 2 det F``, so
+    ``a + b = sqrt(tr C + 2 |det F|) + sqrt(tr C - 2 |det F|)`` for either
+    sign of ``det F`` and ``sigma1 = (a + b) / 2``. Only non-negative terms
+    are added, so there is no cancellation near the points ``(0, -1)`` and
+    ``(0, 1)`` where the stretches are equal. Also
+    ``a + b >= |y - 1| + |y + 1| >= 2``, so ``sigma1 >= 1`` always.
+    ``sigma2 = |det F| / sigma1`` keeps ``sigma2`` exact (zero) on the fold.
     """
     x, y = _point(x, y)
-    (c11, c12), (_, c22) = right_cauchy_green(x, y)
-    trace = _result(c11 + c22, "trace")
     abs_det = area_ratio(x, y)
-    gap = trace - 2.0 * abs_det
-    spread = _result(math.sqrt(gap) * math.sqrt(trace + 2.0 * abs_det), "discriminant")
-    sigma1 = math.sqrt(0.5 * (trace + spread))
+    a = math.hypot(3.0 * x, y - 1.0)
+    b = math.hypot(x, y + 1.0)
+    sigma1 = 0.5 * (a + b)
     sigma2 = abs_det / sigma1
     return _result(sigma1, "sigma1"), _result(sigma2, "sigma2")
 
 
 def green_lagrange_strain(x: float, y: float) -> Matrix2:
-    """Return the Green-Lagrange strain ``E = (C - I) / 2`."""
+    """Return the Green-Lagrange strain ``E = (C - I) / 2``."""
     (c11, c12), (c21, c22) = right_cauchy_green(x, y)
     return _matrix_result(
         ((0.5 * (c11 - 1.0), 0.5 * c12), (0.5 * c21, 0.5 * (c22 - 1.0))),
@@ -215,7 +217,7 @@ def green_lagrange_strain(x: float, y: float) -> Matrix2:
 
 
 def jacobian_fold_state(x: float, y: float) -> dict[str, object]:
-    """Return the closed-form deformation state at the material point ``(x, y)`."""
+    """Return the closed-form deformation state at the material point ``(x, y)``."""
     x, y = _point(x, y)
     sigma1, sigma2 = principal_stretches(x, y)
     sign = orientation_sign(x, y)
