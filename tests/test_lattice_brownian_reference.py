@@ -4,8 +4,15 @@ from __future__ import annotations
 
 import math, unittest
 
+from ssislib.calculus import derivative, integrate_simpson
 from ssislib.exam_science_wave_induced_loop_jeans import einstein_smoluchowski_diffusion
 from ssislib.lattice_brownian_reference import (
+    absorbing_barrier_density,
+    barrier_hitting_probability,
+    barrier_survival_probability,
+    brownian_barrier_reference,
+    brownian_transition_density,
+    first_passage_density,
     lattice_brownian_reference,
     lattice_mean_squared_displacement,
     local_return_asymptotic,
@@ -65,6 +72,69 @@ class LatticeBrownianReferenceTests(unittest.TestCase):
             local_return_asymptotic(2, 0)
         with self.assertRaises(ValueError):
             lattice_mean_squared_displacement(3, step_length_m=0.0)
+
+    def test_unit_lattice_matches_one_dimensional_diffusion(self) -> None:
+        self.assertAlmostEqual(
+            matched_diffusion_coefficient(dimension=1, step_length_m=1.0, step_time_s=1.0),
+            0.5,
+            places=12,
+        )
+
+    def test_barrier_survival_and_hitting_sum_to_one(self) -> None:
+        row = brownian_barrier_reference(1.0, start_m=1.0, position_m=0.4, diffusivity_m2_s=0.5)
+        self.assertAlmostEqual(row["survival_probability"] + row["hitting_probability"], 1.0, places=12)
+        self.assertAlmostEqual(row["probability_gap"], 0.0, places=12)
+        self.assertAlmostEqual(barrier_survival_probability(0.0, start_m=1.0), 1.0, places=12)
+        self.assertGreater(row["absorbing_density_per_m"], 0.0)
+        self.assertLess(
+            row["absorbing_density_per_m"],
+            brownian_transition_density(1.0, 0.4 - 1.0, diffusivity_m2_s=0.5),
+        )
+
+    def test_reflection_density_matches_the_closed_survival(self) -> None:
+        survival = barrier_survival_probability(1.0, start_m=1.0, diffusivity_m2_s=0.5)
+        mass = integrate_simpson(
+            lambda position: absorbing_barrier_density(
+                1.0,
+                position,
+                start_m=1.0,
+                diffusivity_m2_s=0.5,
+            ),
+            1.0e-4,
+            12.0,
+            steps=400,
+        )
+        self.assertAlmostEqual(mass, survival, places=4)
+
+    def test_first_passage_integrates_to_the_hitting_probability(self) -> None:
+        hitting = barrier_hitting_probability(2.0, start_m=1.0, diffusivity_m2_s=0.5)
+        mass = integrate_simpson(
+            lambda time: first_passage_density(time, start_m=1.0, diffusivity_m2_s=0.5),
+            1.0e-3,
+            2.0,
+            steps=400,
+        )
+        self.assertAlmostEqual(mass, hitting, places=3)
+
+    def test_survival_derivative_is_minus_the_first_passage_density(self) -> None:
+        slope = derivative(
+            lambda time: barrier_survival_probability(time, start_m=1.0, diffusivity_m2_s=0.5),
+            1.0,
+        )
+        density = first_passage_density(1.0, start_m=1.0, diffusivity_m2_s=0.5)
+        self.assertAlmostEqual(slope, -density, places=6)
+
+    def test_barrier_rejects_bad_inputs(self) -> None:
+        with self.assertRaises(ValueError):
+            brownian_transition_density(0.0, 0.0)
+        with self.assertRaises(ValueError):
+            absorbing_barrier_density(1.0, 0.0)
+        with self.assertRaises(ValueError):
+            barrier_survival_probability(1.0, start_m=0.0)
+        with self.assertRaises(ValueError):
+            first_passage_density(-1.0)
+        with self.assertRaises(ValueError):
+            barrier_hitting_probability(1.0, diffusivity_m2_s=0.0)
 
 
 if __name__ == "__main__":
