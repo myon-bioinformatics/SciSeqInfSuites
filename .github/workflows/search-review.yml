@@ -3,6 +3,7 @@ on:
   pull_request:
     paths:
       - experiments/search_review/**
+      - experiments/search_review.py
       - tests/fixtures/tRNA5.sto
       - ssislib/stockholm.py
       - .github/workflows/search-review.yml

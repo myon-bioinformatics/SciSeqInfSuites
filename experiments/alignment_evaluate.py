@@ -9,7 +9,7 @@ import json
 from pathlib import Path
 import sys
 
-HERE = Path(__file__).resolve().parent
+HERE = Path(__file__).resolve().parent / 'alignment'
 sys.path.insert(0, str(HERE.parents[1]))
 from ssislib.alignment import align_records
 from ssislib.stockholm import read_stockholm
