@@ -164,12 +164,19 @@ def absorbing_barrier_density(
         position - start,
         diffusivity_m2_s=diffusivity_m2_s,
     )
-    reflected = brownian_transition_density(
-        time_s,
-        position + start,
-        diffusivity_m2_s=diffusivity_m2_s,
-    )
-    return direct - reflected
+    # The two densities coalesce near the absorbing wall; expm1 preserves
+    # their small positive difference instead of subtracting rounded equals.
+    time = _finite(time_s, "time_s", positive=True)
+    diffusion = _diffusivity(diffusivity_m2_s)
+    scale = 4.0 * diffusion * time
+    return direct * -math.expm1(-(4.0 * position * start) / scale)
+
+
+def _barrier_scaled_start(time_s, start_m, diffusivity_m2_s):
+    time = _finite(time_s, "time_s", nonnegative=True)
+    start = _finite(start_m, "start_m", positive=True)
+    diffusion = _diffusivity(diffusivity_m2_s)
+    return math.inf if time == 0.0 else start / math.sqrt(4.0 * diffusion * time)
 
 
 def barrier_survival_probability(
@@ -179,12 +186,7 @@ def barrier_survival_probability(
     diffusivity_m2_s: float = 0.5,
 ) -> float:
     """Return ``erf(start / sqrt(4 D t))``, the chance of staying above 0."""
-    time = _finite(time_s, "time_s", nonnegative=True)
-    start = _finite(start_m, "start_m", positive=True)
-    diffusion = _diffusivity(diffusivity_m2_s)
-    if time == 0.0:
-        return 1.0
-    return math.erf(start / math.sqrt(4.0 * diffusion * time))
+    return math.erf(_barrier_scaled_start(time_s, start_m, diffusivity_m2_s))
 
 
 def barrier_hitting_probability(
@@ -194,11 +196,8 @@ def barrier_hitting_probability(
     diffusivity_m2_s: float = 0.5,
 ) -> float:
     """Return the chance of hitting the origin by ``time_s``."""
-    return 1.0 - barrier_survival_probability(
-        time_s,
-        start_m=start_m,
-        diffusivity_m2_s=diffusivity_m2_s,
-    )
+    # erfc avoids rounding the rare hitting probability to zero when erf rounds to one.
+    return math.erfc(_barrier_scaled_start(time_s, start_m, diffusivity_m2_s))
 
 
 def first_passage_density(

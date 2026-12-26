@@ -91,6 +91,18 @@ class LatticeBrownianReferenceTests(unittest.TestCase):
             brownian_transition_density(1.0, 0.4 - 1.0, diffusivity_m2_s=0.5),
         )
 
+    def test_rare_hitting_probability_and_near_wall_density_do_not_cancel(self) -> None:
+        self.assertEqual(barrier_hitting_probability(0.0), 0.0)
+        self.assertEqual(barrier_survival_probability(1.0, start_m=10.0), 1.0)
+        rare = barrier_hitting_probability(1.0, start_m=10.0)
+        self.assertGreater(rare, 0.0)
+        self.assertTrue(math.isclose(rare, math.erfc(10 / math.sqrt(2)), rel_tol=1e-12))
+        position = 1.0e-20
+        density = absorbing_barrier_density(1.0, position)
+        first_order = 2 * position * brownian_transition_density(1.0, 1.0)
+        self.assertGreater(density, 0.0)
+        self.assertTrue(math.isclose(density, first_order, rel_tol=1e-12))
+
     def test_reflection_density_matches_the_closed_survival(self) -> None:
         survival = barrier_survival_probability(1.0, start_m=1.0, diffusivity_m2_s=0.5)
         mass = integrate_simpson(
