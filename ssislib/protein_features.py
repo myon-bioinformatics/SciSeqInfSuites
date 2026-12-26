@@ -34,9 +34,9 @@ Floats are rounded to 4 decimal places.
 import math
 from collections import Counter; from collections.abc import Mapping, Sequence; from fractions import Fraction; from functools import lru_cache; from itertools import accumulate
 
-from .parse import Prepared, SequenceError, prepare
-from .provenance import FIELD_CLASSES, SCHEMA, field_classes, provenance, sequence_sha256
-from .residues import AMBIGUOUS, CANONICAL, RESIDUES, TABLE_VERSION, WATER_AVG
+from .protein_parse import Prepared, SequenceError, prepare
+from .protein_provenance import FIELD_CLASSES, SCHEMA, field_classes, provenance, sequence_sha256
+from .protein_residues import AMBIGUOUS, CANONICAL, RESIDUES, TABLE_VERSION, WATER_AVG
 
 AMBIGUITY_POLICIES = ("exclude", "mean-of-candidates", "error")
 SCALES = ("kyte-doolittle",)

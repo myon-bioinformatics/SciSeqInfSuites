@@ -1,11 +1,11 @@
 import json, math, pathlib, random, unittest
 from collections import Counter; from fractions import Fraction
 
-from ssislib.protein import residues as R
-from ssislib.protein.features import (entropy_values, protein_features, protein_profiles,
+from ssislib import protein_residues as R
+from ssislib.protein_features import (entropy_values, protein_features, protein_profiles,
                                      window_values)
-from ssislib.protein.parse import SequenceError, prepare, read_fasta
-from ssislib.protein.provenance import EVIDENCE_CLASSES, FIELD_CLASSES, ROW_KEYS
+from ssislib.protein_parse import SequenceError, prepare, read_fasta
+from ssislib.protein_provenance import EVIDENCE_CLASSES, FIELD_CLASSES, ROW_KEYS
 
 FIXTURES = pathlib.Path(__file__).parent / "fixtures"
 # UniProt P00698 residues 1-18 (signal peptide); precursor = this + mature fixture.

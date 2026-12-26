@@ -1,6 +1,6 @@
 import hashlib, sys, unittest
 
-from ssislib.protein import provenance as P
+from ssislib import protein_provenance as P
 
 
 class TestConstants(unittest.TestCase):

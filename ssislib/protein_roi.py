@@ -29,8 +29,8 @@ residues) never triggers. Triggered positions are joined when at most
 import math
 from dataclasses import dataclass; from fractions import Fraction; from types import MappingProxyType
 
-from .provenance import SCHEMA, field_classes
-from .residues import RESIDUES
+from .protein_provenance import SCHEMA, field_classes
+from .protein_residues import RESIDUES
 
 ROI_METHOD = "simple-threshold/1"
 LABEL = "physicochemically notable region (not a functional-site prediction)"

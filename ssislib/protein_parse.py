@@ -8,7 +8,7 @@ layers can always report positions in the user's own coordinates.
 
 from dataclasses import dataclass
 
-from .residues import STOP, symbol_class
+from .protein_residues import STOP, symbol_class
 
 
 class SequenceError(ValueError):

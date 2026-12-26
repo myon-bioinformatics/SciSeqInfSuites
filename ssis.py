@@ -13,7 +13,7 @@
                                [--width 60]
 
 FILE may be "-" for standard input. Each subcommand only parses arguments,
-calls one function of the ssislib.protein package and writes the result; the
+calls one function of the ssislib.protein_* core modules and writes the result; the
 analysis itself lives in the package. Exit codes: 0 = ok, 2 = input error
 (unreadable file, invalid sequence, bad option).
 
@@ -29,10 +29,10 @@ from ssislib.comparison import (ALPHABETS, AMBIGUITY_POLICIES as COMPARE_AMBIGUI
                         sliding_identity)
 from ssislib.result_summary import summarize_windows
 from ssislib.sequence_commands import add_commands, dump
-from ssislib.protein.features import AMBIGUITY_POLICIES, protein_features, protein_profiles
-from ssislib.protein.parse import SequenceError, prepare, read_fasta
-from ssislib.protein.ssis_render import MIN_WIDTH, render_ascii
-from ssislib.protein.roi import DEFAULT_THRESHOLDS, regions_of_interest
+from ssislib.protein_features import AMBIGUITY_POLICIES, protein_features, protein_profiles
+from ssislib.protein_parse import SequenceError, prepare, read_fasta
+from ssislib.protein_ssis_render import MIN_WIDTH, render_ascii
+from ssislib.protein_roi import DEFAULT_THRESHOLDS, regions_of_interest
 
 EXIT_OK = 0
 EXIT_INPUT_ERROR = 2

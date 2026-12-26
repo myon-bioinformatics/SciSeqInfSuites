@@ -22,7 +22,7 @@ class TestLayerSnapshot(unittest.TestCase):
         self.addCleanup(self.subject.tearDownModule)
 
     def test_reuses_discovery_and_parsing_within_suite(self):
-        path = self.subject.PACKAGE / "sample.py"
+        path = self.subject.PACKAGE / "protein_sample.py"
         path.write_text("value = 1\n", encoding="utf-8")
         self.assertEqual(self.subject.package_modules(), ("sample",))
         self.assertIs(self.subject.package_modules(), self.subject.package_modules())
@@ -33,15 +33,15 @@ class TestLayerSnapshot(unittest.TestCase):
 
     def test_next_suite_sees_modified_added_and_removed_sources(self):
         root = self.subject.PACKAGE
-        (root / "old.py").write_text("old = 1\n", encoding="utf-8")
-        (root / "sample.py").write_text("value = 1\n", encoding="utf-8")
+        (root / "protein_old.py").write_text("old = 1\n", encoding="utf-8")
+        (root / "protein_sample.py").write_text("value = 1\n", encoding="utf-8")
         self.assertEqual(self.subject.package_modules(), ("old", "sample"))
         self.subject.parse_module("sample")
         self.subject.tearDownModule()
         self.assertEqual(self.subject.SNAPSHOT.cached_entries(), 0)
-        (root / "old.py").unlink()
-        (root / "new.py").write_text("new = 1\n", encoding="utf-8")
-        (root / "sample.py").write_text("value = 2\n", encoding="utf-8")
+        (root / "protein_old.py").unlink()
+        (root / "protein_new.py").write_text("new = 1\n", encoding="utf-8")
+        (root / "protein_sample.py").write_text("value = 2\n", encoding="utf-8")
         self.subject.setUpModule()
         self.assertEqual(self.subject.package_modules(), ("new", "sample"))
         self.assertEqual(ast.dump(self.subject.parse_module("sample")),
@@ -49,10 +49,10 @@ class TestLayerSnapshot(unittest.TestCase):
 
     def test_setup_clears_cache_even_without_previous_teardown(self):
         root = self.subject.PACKAGE
-        (root / "sample.py").write_text("value = 1\n", encoding="utf-8")
+        (root / "protein_sample.py").write_text("value = 1\n", encoding="utf-8")
         self.subject.package_modules()
         self.subject.parse_module("sample")
-        (root / "sample.py").write_text("value = 2\n", encoding="utf-8")
+        (root / "protein_sample.py").write_text("value = 2\n", encoding="utf-8")
         self.subject.setUpModule()
         self.assertEqual(self.subject.SNAPSHOT.cached_entries(), 0)
         self.assertEqual(ast.dump(self.subject.parse_module("sample")),
@@ -68,14 +68,14 @@ class TestCacheModes(unittest.TestCase):
         self.directory = tempfile.TemporaryDirectory()
         self.addCleanup(self.directory.cleanup)
         self.subject.PACKAGE = Path(self.directory.name)
-        (self.subject.PACKAGE / "sample.py").write_text("value = 1\n", encoding="utf-8")
+        (self.subject.PACKAGE / "protein_sample.py").write_text("value = 1\n", encoding="utf-8")
 
     def _edit_between_suites(self, mode):
         snap = self.subject.use_cache(mode)
         self.subject.setUpModule()
         first = self.subject.parse_module("sample")
         self.subject.tearDownModule()
-        (self.subject.PACKAGE / "sample.py").write_text("value = 2\n", encoding="utf-8")
+        (self.subject.PACKAGE / "protein_sample.py").write_text("value = 2\n", encoding="utf-8")
         self.subject.setUpModule()
         return snap, first, self.subject.parse_module("sample")
 
@@ -110,7 +110,7 @@ class TestCacheModes(unittest.TestCase):
         other = tempfile.TemporaryDirectory()
         self.addCleanup(other.cleanup)
         self.subject.PACKAGE = Path(other.name)
-        (self.subject.PACKAGE / "sample.py").write_text("other = 2\n", encoding="utf-8")
+        (self.subject.PACKAGE / "protein_sample.py").write_text("other = 2\n", encoding="utf-8")
         second = self.subject.parse_module("sample")
         self.assertIsNot(first, second)
         self.assertEqual(ast.dump(second), ast.dump(ast.parse("other = 2\n")))
@@ -119,7 +119,7 @@ class TestCacheModes(unittest.TestCase):
         snap = self.subject.use_cache("off")
         first = self.subject.package_modules()
         self.assertEqual(first, ("sample",))
-        (self.subject.PACKAGE / "added.py").write_text("x = 1\n", encoding="utf-8")
+        (self.subject.PACKAGE / "protein_added.py").write_text("x = 1\n", encoding="utf-8")
         self.assertEqual(self.subject.package_modules(), ("added", "sample"))
         self.assertEqual(snap.cached_entries(), 0)
         self.assertEqual(snap.misses, 0)
@@ -136,8 +136,8 @@ class TestCacheModes(unittest.TestCase):
         self.subject.setUpModule()
         self.assertEqual(self.subject.package_modules(), ("sample",))
         self.subject.tearDownModule()
-        (root / "sample.py").unlink()
-        (root / "added.py").write_text("x = 1\n", encoding="utf-8")
+        (root / "protein_sample.py").unlink()
+        (root / "protein_added.py").write_text("x = 1\n", encoding="utf-8")
         self.subject.setUpModule()
         self.assertEqual(self.subject.package_modules(), ("sample",))  # stale
 
