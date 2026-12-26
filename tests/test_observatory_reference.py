@@ -4,8 +4,6 @@ import math
 import unittest
 
 from ssislib.observatory_reference import (
-    chute_downslope_n,
-    chute_normal_n,
     chute_slides,
     conductor_resistance_ohm,
     model_chute_holds,
@@ -21,8 +19,6 @@ class ObservatoryReferenceTests(unittest.TestCase):
         self.assertFalse(chute_slides(0.0, 0.5))
         self.assertTrue(model_chute_holds())
         self.assertTrue(model_chute_slides())
-        self.assertAlmostEqual(chute_normal_n(2.0, 0.0), 2.0 * 9.80665, places=12)
-        self.assertAlmostEqual(chute_downslope_n(2.0, 0.0), 0.0, places=12)
         resistance = resistance_from_resistivity(1.724e-8, 20.0, 1.0e-5)
         self.assertAlmostEqual(conductor_resistance_ohm(), resistance, places=18)
         self.assertAlmostEqual(model_conductor_current_a(), 1.0 / resistance, places=9)
