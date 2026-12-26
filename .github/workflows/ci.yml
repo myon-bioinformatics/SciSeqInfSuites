@@ -104,7 +104,7 @@ jobs:
         include: ${{ fromJSON(github.event_name == 'pull_request' && '[{"os":"ubuntu-latest","python-version":"3.15","artifact":"py3.15","report":"pytest-3.15.xml","name":"unittest (Python 3.15, stdlib only)"},{"os":"ubuntu-latest","python-version":"3.12","artifact":"py3.12","report":"pytest-3.12.xml","name":"unittest (Python 3.12, stdlib only)","tests":"tests --ignore-glob=*/test_exam_*"},{"os":"ubuntu-latest","python-version":"3.12","artifact":"py3.12-exam","report":"pytest-3.12-exam.xml","name":"exam (Python 3.12, FFSS provider)","exam":"true","tests":"tests/test_exam_*.py","runtime":"3.14"}]' || (github.event_name == 'schedule' && github.event.schedule == '47 21 * * *') && '[{"os":"ubuntu-latest","python-version":"3.15","artifact":"py3.15","report":"pytest-3.15.xml","name":"unittest (Python 3.15, stdlib only)"},{"os":"ubuntu-latest","python-version":"3.12","artifact":"py3.12","report":"pytest-3.12.xml","name":"unittest (Python 3.12, stdlib only)","tests":"tests --ignore-glob=*/test_exam_*"},{"os":"ubuntu-latest","python-version":"3.12","artifact":"py3.12-exam","report":"pytest-3.12-exam.xml","name":"exam (Python 3.12, FFSS provider)","exam":"true","tests":"tests/test_exam_*.py","runtime":"3.14"},{"os":"windows-latest","python-version":"3.15","artifact":"portability-windows-latest","report":"portability-windows-latest.xml","name":"Locked development (windows-latest, Python 3.15)","runtime":"3.12"},{"os":"macos-latest","python-version":"3.15","artifact":"portability-macos-latest","report":"portability-macos-latest.xml","name":"Locked development (macos-latest, Python 3.15)","runtime":"3.12"}]' || '[{"os":"ubuntu-latest","python-version":"3.15","artifact":"py3.15","report":"pytest-3.15.xml","name":"unittest (Python 3.15, stdlib only)"},{"os":"ubuntu-latest","python-version":"3.12","artifact":"py3.12","report":"pytest-3.12.xml","name":"unittest (Python 3.12, stdlib only)","tests":"tests --ignore-glob=*/test_exam_*"},{"os":"ubuntu-latest","python-version":"3.12","artifact":"py3.12-exam","report":"pytest-3.12-exam.xml","name":"exam (Python 3.12, FFSS provider)","exam":"true","tests":"tests/test_exam_*.py","runtime":"3.14"},{"os":"windows-latest","python-version":"3.15","artifact":"portability-windows-latest","report":"portability-windows-latest.xml","name":"Locked development (windows-latest, Python 3.15)","runtime":"3.12"}]') }}
     env:
       PYTHONDONTWRITEBYTECODE: "1"
-      SSIS_EXAM_PROVIDER_SHA: ca0fd570edd49c1d046db6dc1bacd147580e72c4 # merged FFSS #287; R and F at the SI defining values
+      SSIS_EXAM_PROVIDER_SHA: 970ea7e4ddee38c11ab889d296a598c8d2496f32 # merged FFSS #313; shared RK4 and physical observation rates
     steps:
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -194,6 +194,7 @@ jobs:
             fluidlib/__init__.py
             fluidlib/simulation_inputs.py
             fluidlib/rk4.py
+            fluidlib/observation_axis.py
             fluidlib/generalized_exam_*.py
             fluidlib/*_sim.py
       - name: Stage ascii_artist structure provider (main)
