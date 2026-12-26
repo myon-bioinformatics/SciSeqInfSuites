@@ -59,5 +59,5 @@ class TestDeNovoAlignment(unittest.TestCase):
                      "the native pytest step runs this same python -S benchmark")
     def test_rfam_reference_benchmark(self):
         report = json.loads(subprocess.check_output(
-            [sys.executable, '-S', str(ROOT / 'experiments/alignment/evaluate.py'), '--check']))
+            [sys.executable, '-S', str(ROOT / 'experiments/alignment_evaluate.py'), '--check']))
         self.assertEqual(report['sequence_pairs'], 17800)

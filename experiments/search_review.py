@@ -7,7 +7,7 @@ import sys
 import tempfile
 from pathlib import Path
 
-HERE = Path(__file__).resolve().parent
+HERE = Path(__file__).resolve().parent / "search_review"
 ROOT = HERE.parents[1]
 
 

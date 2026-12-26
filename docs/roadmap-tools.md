@@ -33,7 +33,7 @@ open for claims about predictive quality.
 python -S ssis.py align transcripts.fa > aligned.sto
 python -S ssis.py annotated-match aligned.sto --track coverage --left GUUC --right GA
 python -S ssis.py align transcripts.fa --format fasta > aligned.fa
-python -S experiments/alignment/evaluate.py --check
+python -S experiments/alignment_evaluate.py --check
 ```
 
 Supply at least two ungapped, consistently oriented nucleotide sequences with unique FASTA IDs.
@@ -83,7 +83,7 @@ The benchmark uses [PythDRagoras' classification metrics](https://github.com/myo
 The test suite reruns the complete benchmark offline. The pinned fixture contains only the
 Stockholm sequence rows, family names and accessions for the selected families. To reproduce
 it, download the linked release and run
-`python -S experiments/alignment/evaluate.py --extract Rfam.seed.gz --check`.
+`python -S experiments/alignment_evaluate.py --extract Rfam.seed.gz --check`.
 The script checks the compressed source SHA-256 and records the SHA-256 of the uncompressed
 fixture. [Rfam data licence (CC0)](https://docs.rfam.org/#license).
 
@@ -248,9 +248,9 @@ git clone https://github.com/myon-bioinformatics/TalkCompress.git .talkcompress
 git -C .talkcompress checkout 2826357e2fd378438a1bb39c1513b8fe9ef757d7
 python3 .talkcompress/scripts/ai_readability.py fetch minilm-l6-xnli-onnx --dest /tmp/ssis-judge
 uv sync --project .talkcompress --locked --only-group judge --python 3.12
-.talkcompress/.venv/bin/python experiments/search_review/review.py --model-dir /tmp/ssis-judge evaluate
+.talkcompress/.venv/bin/python experiments/search_review.py --model-dir /tmp/ssis-judge evaluate
 python -S ssis.py match input.fa --left A --right T --top 10 > shortlist.json
-.talkcompress/.venv/bin/python experiments/search_review/review.py --model-dir /tmp/ssis-judge review shortlist.json --objective 'The record contains at least five matches.'
+.talkcompress/.venv/bin/python experiments/search_review.py --model-dir /tmp/ssis-judge review shortlist.json --objective 'The record contains at least five matches.'
 ```
 
 The six fixed, synthetic English/Japanese objectives each have one matching

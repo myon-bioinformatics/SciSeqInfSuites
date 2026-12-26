@@ -44,7 +44,7 @@ def cmd_search_review(talkcompress: Path, model_dir: Path, results: Path) -> int
     ranking = results / "ranking.json"
     with ranking.open("wb") as out:
         # The ranking may be large; preserve direct file streaming and inherited stderr.
-        argv = [str(talkcompress / ".venv/bin/python"), str(ROOT / "experiments/search_review/review.py"),
+        argv = [str(talkcompress / ".venv/bin/python"), str(ROOT / "experiments/search_review.py"),
                 "--model-dir", str(model_dir), "evaluate"]
         print("+", " ".join(argv), flush=True)
         _cli.run_command(_cli.Command(argv), capture=False, stdout_file=out,
