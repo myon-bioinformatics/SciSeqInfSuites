@@ -1,6 +1,6 @@
 """Closed-form 3D linear-transform and continuum-mechanics reference (stdlib only).
 
-Source: the @mathelirium animation "Linear Algebra in action"
+Source: the mathelirium animation "Linear Algebra in action"
 (https://x.com/mathelirium/status/2136819445154603510), which shows ten 3x3
 linear transformations acting on a bird model, each displayed with its matrix
 and determinant:
