@@ -127,7 +127,7 @@ def verify_exam_checkout(root, expected_sha=None):
     # Git's committed tree, not the sparse worktree, defines the expected
     # files. Include support modules and specialized simulations as well as
     # every generalized exam wave.
-    core = {"__init__.py", "simulation_inputs.py", "rk4.py",
+    core = {"__init__.py", "simulation_inputs.py", "rk4.py", "observation_axis.py",
             "generalized_exam_suite.py", "generalized_exam_engine.py"}
     blobs = {}
     for entry in exam_git(root, "ls-tree", "-rz", sha, "fluidlib").split("\0"):
@@ -932,7 +932,7 @@ class EvidenceTests(unittest.TestCase):
             exam_git(root, "init", "-q")
             package = root / "fluidlib"
             package.mkdir()
-            for name in ("__init__", "simulation_inputs", "rk4",
+            for name in ("__init__", "simulation_inputs", "rk4", "observation_axis",
                          "generalized_exam_suite", "generalized_exam_engine",
                          "generalized_exam_wave_fixture", "fixture_sim"):
                 (package / f"{name}.py").write_bytes(b"# fixture\n")
@@ -945,7 +945,7 @@ class EvidenceTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "SHA mismatch"):
                 verify_exam_checkout(root, "0" * 40)
             for name in ("generalized_exam_wave_fixture.py", "generalized_exam_engine.py",
-                         "simulation_inputs.py", "fixture_sim.py"):
+                         "simulation_inputs.py", "observation_axis.py", "fixture_sim.py"):
                 with self.subTest(name=name):
                     source = package / name
                     original = source.read_bytes()

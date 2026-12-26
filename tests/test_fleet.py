@@ -189,6 +189,7 @@ class UnifiedCIProducerTests(unittest.TestCase):
         self.assertIn("path: .test-deps/exam/FluidFullSpeedSimulation", exam_step)
         self.assertIn("sparse-checkout-cone-mode: false", exam_step)
         self.assertIn("fluidlib/generalized_exam_*.py", exam_step)
+        self.assertIn("fluidlib/observation_axis.py", exam_step)
         self.assertNotIn("fluidlib/generalized_exam_suite.py", exam_step)
         self.assertLess(job.index("- name: Stage pinned FFSS exam simulation provider"), group)
         for name in ("Preserve native observations", "Preserve raw JUnit"):
