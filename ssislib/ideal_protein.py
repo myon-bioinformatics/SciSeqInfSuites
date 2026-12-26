@@ -10,7 +10,7 @@ import math
 import re
 from types import MappingProxyType
 
-from ssislib.protein.residues import CANONICAL, RESIDUES
+from ssislib.protein_residues import CANONICAL, RESIDUES
 
 BACKBONE_TEMPLATE = MappingProxyType({
     'N_CA': 1.46, 'CA_C': 1.52, 'C_N': 1.33, 'C_O': 1.23,

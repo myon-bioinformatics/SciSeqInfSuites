@@ -29,7 +29,7 @@ the selected coordinate model, in input record order. For an illustrative
 For actual molecules, obtain **partial charges, protonation, atom typing,
 equilibrium distances, bonded topology and 1-4 pair scaling** from a
 consistent parameterized force field. The sequence charge proxies in
-ssislib/protein/features.py and ssislib/protein_ionization.py must not be silently
+ssislib/protein_features.py and ssislib/protein_ionization.py must not be silently
 substituted for atom-level force-field charges.
 
 Bond entries have fields:

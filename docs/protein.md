@@ -52,7 +52,7 @@ classes, ambiguity), `provenance` (tool and Python version, table version,
 parameters), `field_classes`, the data and `limitations`.
 
 Every data field has one of five evidence classes, set only in
-`ssislib/protein/provenance.py` (`FIELD_CLASSES`):
+`ssislib/protein_provenance.py` (`FIELD_CLASSES`):
 
 | Class | Meaning | Used for |
 | --- | --- | --- |

@@ -59,7 +59,7 @@ Complementary view of sequence readers, matching/candidate tools, and result sum
 ## Layout
 
 - Root: `ssis.py` is the sole supported CLI entry point, including MCP (`python -S ssis.py service stdio`) and HTTP (`python -S ssis.py service http`). Use `ssis.py match` for sequence searches. The historical chromosome-21 CSV records are preserved as regression fixtures under `tests/fixtures/`.
-- `ssislib/`: the helper modules (`sequence_readers.py`, `sequence_service.py`, matchers, comparison, summaries, and `ssislib/protein/`). Import them as `from ssislib.sequence_readers import ...`, `from ssislib.sequence_service import ...`, and `from ssislib.protein.features import ...`.
+- `ssislib/`: the helper modules (`sequence_readers.py`, `sequence_service.py`, matchers, comparison, summaries, and the protein core `ssislib/protein_*.py`). Import them as `from ssislib.sequence_readers import ...`, `from ssislib.sequence_service import ...`, and `from ssislib.protein_features import ...`.
 - `tests/`, `docs/`, `scripts/`, `examples/` and `vendor/` hold the rest.
 
 ### Renderer-independent spatial paths
@@ -97,7 +97,7 @@ The helper-module move is an intentional Python import-path change. Replace
 `from ssislib.sequence_readers import read_sequences`, replace
 `import anchor_matcher` with `from ssislib import anchor_matcher`, and update
 `sequence_service` and `protein` imports to `ssislib.sequence_service` and
-`ssislib.protein.*`. Apply the same `ssislib.` prefix to other helper imports and
+`ssislib.protein_*`. Apply the same `ssislib.` prefix to other helper imports and
 string-based mock/patch targets. There are no root-level compatibility aliases;
 `ssis.py` remains at the repository root. Copy the `ssislib/` directory alongside
 `ssis.py` when distributing the source runtime.

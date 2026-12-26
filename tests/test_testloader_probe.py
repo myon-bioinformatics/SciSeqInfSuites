@@ -146,7 +146,7 @@ for method in ('discover', 'names'):
         for mode in ('off', 'suite', 'reuse'):
             with tempfile.TemporaryDirectory() as directory:
                 package = Path(directory)
-                source = package / 'residues.py'
+                source = package / 'protein_residues.py'
                 source.write_text('value = 1\n', encoding='utf-8')
                 with patch.object(probe.subject, 'PACKAGE', package):
                     probe.subject.use_cache(mode)

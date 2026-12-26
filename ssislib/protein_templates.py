@@ -10,7 +10,7 @@ from pathlib import Path
 import re
 
 from ssislib.ideal_protein import ideal_protein_backbone
-from ssislib.protein.residues import CANONICAL, RESIDUES
+from ssislib.protein_residues import CANONICAL, RESIDUES
 from ssislib.structure_tools import _cif_rows
 from ssislib.structured_readers import strict_json
 

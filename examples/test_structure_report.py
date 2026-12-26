@@ -434,7 +434,7 @@ class StructureReportTest(unittest.TestCase):
         from ssislib.protein_templates import (residue_topology, acquire_template_bank,
                                              ideal_protein_heavy)
         from ssislib.ideal_protein import ideal_protein_backbone
-        from ssislib.protein.residues import CANONICAL, RESIDUES
+        from ssislib.protein_residues import CANONICAL, RESIDUES
         from cccc import BinaryCache
         from tempfile import TemporaryDirectory
         from copy import deepcopy

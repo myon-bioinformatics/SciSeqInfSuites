@@ -1,18 +1,26 @@
-"""Import-direction and no-dependency guard for the ssislib.protein package.
+"""Import-direction and no-dependency guard for the protein core (ssislib/protein_*.py).
 
-Every module under ssislib/protein/ (subpackages included) must be registered in
-LAYERS by its dotted name relative to the package ("parse", "sub.mod"; a
-subpackage's __init__.py is "sub", the package root is "__init__"). A module
-may import only the standard library and package modules in a lower layer
-(plus the explicit same-layer edges in SAME_LAYER_ALLOWED). Nothing may run
-I/O or print at import time.
+Every ssislib/protein_<name>.py must be registered by <name>: in LAYERS (or
+NO_PACKAGE_IMPORTS) as a core module, or in OUTSIDE_CORE as a module that only
+shares the prefix. A core module may import only the standard library and core
+modules in a lower layer (plus the explicit same-layer edges in
+SAME_LAYER_ALLOWED). Nothing may run I/O or print at import time.
+
+Layering, lowest first:
+
+    L0  residues, provenance   data and utilities, no core imports
+    L1  parse                  FASTA reading and symbol classification
+    L2  features               sequence-derived profiles
+    L3  hints, roi             heuristics
+    L4  ss                     predicted secondary structure
+        ssis_render            output sink: result dict -> text; imports no core module
 """
 
 import ast, pathlib, subprocess, sys, unittest
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-PACKAGE = ROOT / "ssislib" / "protein"
-ROOT_INIT = "__init__"
+PACKAGE = ROOT / "ssislib"
+PREFIX = "protein_"      # a core module <name> is PACKAGE / (PREFIX + name + ".py")
 
 # Lower number = lower layer. Modules not written yet are listed so the
 # intended structure is enforced as soon as they appear.
@@ -26,37 +34,27 @@ LAYERS = {
     "ss": 4,
 }
 SAME_LAYER_ALLOWED = {("roi", "hints")}
-# Modules that may not import any package module (package init, output sink).
-NO_PACKAGE_IMPORTS = {ROOT_INIT, "ssis_render"}
+# Modules that may not import any core module (output sink).
+NO_PACKAGE_IMPORTS = {"ssis_render"}
+# Same prefix, not core: they use other ssislib modules, so no core module may import them.
+OUTSIDE_CORE = {"forcefield", "ionization", "templates"}
 
 FORBIDDEN_TOP_LEVEL_CALLS = {"print", "open", "input", "exec", "eval", "breakpoint",
                              "__import__"}
 FORBIDDEN_ANY_CALLS = {"__import__", "import_module"}
 
 
-def _name_from_parts(parts):
-    return ".".join(parts) or ROOT_INIT
-
-
-def _parts_from_name(name):
-    return [] if name == ROOT_INIT else name.split(".")
-
-
-def _path_for(parts, package=None):
-    """File of a module given as parts relative to protein/, or None."""
-    base = pathlib.Path(PACKAGE if package is None else package).joinpath(*parts)
-    if (base / "__init__.py").is_file():
-        return base / "__init__.py"
-    if parts and base.with_suffix(".py").is_file():
-        return base.with_suffix(".py")
-    return None
+def _path_for(name, package=None):
+    """File of the module <name>, or None."""
+    path = pathlib.Path(PACKAGE if package is None else package) / f"{PREFIX}{name}.py"
+    return path if path.is_file() else None
 
 
 CACHE_MODES = ("off", "suite", "reuse")
 
 
 class SourceSnapshot:
-    """Discover and parse protein/ sources, with a selectable cache policy.
+    """Discover and parse protein_*.py sources, with a selectable cache policy.
 
     cache="off":   no caching; every call rescans and re-parses (main's behaviour).
     cache="suite": (default) reuse results inside one module suite; begin_suite()
@@ -113,17 +111,11 @@ class SourceSnapshot:
 
 
 def _scan_modules(package):
-    names = []
-    for path in pathlib.Path(package).rglob("*.py"):
-        parts = list(path.relative_to(package).with_suffix("").parts)
-        if parts[-1] == "__init__":
-            parts = parts[:-1]
-        names.append(_name_from_parts(parts))
-    return tuple(sorted(names))
+    return tuple(sorted(path.stem[len(PREFIX):] for path in pathlib.Path(package).glob(PREFIX + "*.py")))
 
 
 def _parse_file(package, name):
-    path = _path_for(_parts_from_name(name), package)
+    path = _path_for(name, package)
     return ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
 
 
@@ -141,6 +133,10 @@ def package_modules():
     return SNAPSHOT.modules(PACKAGE)
 
 
+def core_modules():
+    return tuple(name for name in package_modules() if name not in OUTSIDE_CORE)
+
+
 def parse_module(name):
     return SNAPSHOT.parse(PACKAGE, name)
 
@@ -154,42 +150,41 @@ def tearDownModule():
     SNAPSHOT.end_suite()
 
 
-def _resolve(base, alias):
-    """`from <base> import <alias>`: a submodule if one exists, else base."""
-    candidate = base + [alias]
-    return _name_from_parts(candidate if _path_for(candidate) else base)
+def _core_name(module):
+    """<name> for a sibling module spelled protein_<name>, else None."""
+    return module[len(PREFIX):] if module.startswith(PREFIX) else None
 
 
 def collect_imports(tree, name):
-    """Return (external_top_level_names, package_module_names) for module `name`."""
-    parts = _parts_from_name(name)
-    is_package = _path_for(parts).name == "__init__.py"
-    package_parts = parts if is_package else parts[:-1]
+    """Return (external_top_level_names, core_module_names) for module `name`."""
     external, internal = set(), set()
     for node in ast.walk(tree):
         if isinstance(node, ast.Import):
             for alias in node.names:
                 dotted = alias.name.split(".")
-                if dotted[:2] == ["ssislib", "protein"]:
-                    internal.add(_name_from_parts(dotted[2:]))
+                core = _core_name(dotted[1]) if dotted[0] == "ssislib" and len(dotted) > 1 else None
+                if core is None:
+                    external.add(dotted[0])
                 else:
-                    external.add(dotted[0])
+                    internal.add(core)
         elif isinstance(node, ast.ImportFrom):
-            if node.level:
-                up = node.level - 1
-                if up > len(package_parts):
+            dotted = (node.module or "").split(".") if node.module else []
+            if node.level > 1 or (not node.level and dotted[:1] != ["ssislib"]):
+                if node.level:
                     internal.add("<outside-package>")
-                    continue
-                base = package_parts[:len(package_parts) - up]
-                if node.module:
-                    base = base + node.module.split(".")
-            else:
-                dotted = (node.module or "").split(".")
-                if dotted[:2] != ["ssislib", "protein"]:
-                    external.add(dotted[0])
-                    continue
-                base = dotted[2:]
-            internal.update(_resolve(base, a.name) for a in node.names)
+                else:
+                    external.add(dotted[0] if dotted else "")
+                continue
+            rest = dotted if node.level else dotted[1:]            # relative to ssislib
+            targets = [rest[0]] if rest else [a.name for a in node.names]
+            for target in targets:
+                core = _core_name(target)
+                if core is not None:
+                    internal.add(core)
+                elif node.level:
+                    internal.add("<outside-package>")
+                else:
+                    external.add("ssislib")
     return external, internal
 
 
@@ -222,17 +217,18 @@ def top_level_calls(tree):
 class TestLayers(unittest.TestCase):
     def test_every_module_is_registered(self):
         for name in package_modules():
-            self.assertTrue(name in LAYERS or name in NO_PACKAGE_IMPORTS,
-                            f"protein module {name!r} is not registered in LAYERS")
+            self.assertTrue(name in LAYERS or name in NO_PACKAGE_IMPORTS or name in OUTSIDE_CORE,
+                            f"protein module {name!r} is not registered in LAYERS or OUTSIDE_CORE")
+        self.assertFalse(OUTSIDE_CORE & (set(LAYERS) | NO_PACKAGE_IMPORTS))
 
     def test_only_standard_library_is_imported(self):
-        for name in package_modules():
+        for name in core_modules():
             external, _ = collect_imports(parse_module(name), name)
             third_party = {m for m in external if m not in sys.stdlib_module_names}
             self.assertEqual(third_party, set(), f"protein module {name!r} imports {third_party}")
 
     def test_package_imports_point_to_lower_layers_only(self):
-        for name in package_modules():
+        for name in core_modules():
             _, internal = collect_imports(parse_module(name), name)
             internal.discard(name)
             if name in NO_PACKAGE_IMPORTS:
@@ -247,13 +243,13 @@ class TestLayers(unittest.TestCase):
                                     f"{target!r} (L{LAYERS[target]})")
 
     def test_no_dynamic_imports(self):
-        for name in package_modules():
+        for name in core_modules():
             calls = {call_name(n) for n in ast.walk(parse_module(name))
                      if isinstance(n, ast.Call)}
             self.assertFalse(calls & FORBIDDEN_ANY_CALLS, f"protein module {name!r}")
 
     def test_no_io_at_import_time(self):
-        for name in package_modules():
+        for name in core_modules():
             calls = set(top_level_calls(parse_module(name)))
             self.assertFalse(calls & FORBIDDEN_TOP_LEVEL_CALLS,
                              f"protein module {name!r} calls "
@@ -280,14 +276,14 @@ class TestCommandLineEntryPoint(unittest.TestCase):
         self.assertTrue(project_modules <= imported)
 
     def test_package_does_not_import_the_entry_point(self):
-        for name in package_modules():
+        for name in core_modules():
             external, _ = collect_imports(parse_module(name), name)
             self.assertNotIn("ssis", external, f"protein module {name!r}")
 
 
 class TestRuntimeWithoutSitePackages(unittest.TestCase):
     def test_imports_cleanly_with_site_disabled(self):
-        modules = ", ".join(f"ssislib.protein.{m}" for m in package_modules() if m != ROOT_INIT)
+        modules = ", ".join(f"ssislib.{PREFIX}{m}" for m in core_modules())
         code = (
             "import sys\n"
             "assert not any(p.endswith(('site-packages', 'dist-packages')) for p in sys.path), sys.path\n"
