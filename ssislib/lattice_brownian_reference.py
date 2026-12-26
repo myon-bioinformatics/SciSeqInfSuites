@@ -15,9 +15,17 @@ The probability of being back at the origin after ``2n`` steps tends to
 
     2 (d / (4 π n))^(d/2)
 
-Exact binomial and multinomial counts, the renewal probabilities and
-the Watson integral stay in Aoi. Ensemble walks and return counts stay
-in FluidFullSpeedSimulation. No animation.
+A one-dimensional Brownian path that starts at ``x > 0`` and is absorbed
+at the origin has the reflection closed forms
+
+    P(survive past t) = erf(x / sqrt(4 D t))
+    f(t) = x / sqrt(4 π D t^3) exp(-x^2 / (4 D t))
+
+The free transition density and its reflection through the origin give
+the absorbing density on the half-line. Exact binomial and multinomial
+counts, the renewal probabilities, the Watson integral and the ballot
+counts stay in Aoi. Ensemble walks, return counts and vote shuffles
+stay in FluidFullSpeedSimulation. No animation.
 
 Sign conventions
 ----------------
@@ -36,6 +44,12 @@ from ssislib.simulation_inputs import validate_nonnegative_int, validate_positiv
 from ssislib.vacuum_validation import _finite
 
 __all__ = (
+    "absorbing_barrier_density",
+    "barrier_hitting_probability",
+    "barrier_survival_probability",
+    "brownian_barrier_reference",
+    "brownian_transition_density",
+    "first_passage_density",
     "lattice_brownian_reference",
     "lattice_mean_squared_displacement",
     "local_return_asymptotic",
@@ -114,4 +128,135 @@ def lattice_brownian_reference(
             time_s,
             dimension=axes,
         )["msd_m2"],
+    }
+
+
+def _diffusivity(value: float) -> float:
+    return _finite(value, "diffusivity_m2_s", positive=True)
+
+
+def brownian_transition_density(
+    time_s: float,
+    displacement_m: float,
+    *,
+    diffusivity_m2_s: float = 0.5,
+) -> float:
+    """Return the free 1D Brownian density at ``displacement_m`` after ``time_s``."""
+    time = _finite(time_s, "time_s", positive=True)
+    displacement = _finite(displacement_m, "displacement_m")
+    diffusion = _diffusivity(diffusivity_m2_s)
+    scale = 4.0 * diffusion * time
+    return math.exp(-(displacement * displacement) / scale) / math.sqrt(math.pi * scale)
+
+
+def absorbing_barrier_density(
+    time_s: float,
+    position_m: float,
+    *,
+    start_m: float = 1.0,
+    diffusivity_m2_s: float = 0.5,
+) -> float:
+    """Return the absorbing-barrier density by reflecting the free density at 0."""
+    position = _finite(position_m, "position_m", positive=True)
+    start = _finite(start_m, "start_m", positive=True)
+    direct = brownian_transition_density(
+        time_s,
+        position - start,
+        diffusivity_m2_s=diffusivity_m2_s,
+    )
+    # The two densities coalesce near the absorbing wall; expm1 preserves
+    # their small positive difference instead of subtracting rounded equals.
+    time = _finite(time_s, "time_s", positive=True)
+    diffusion = _diffusivity(diffusivity_m2_s)
+    scale = 4.0 * diffusion * time
+    return direct * -math.expm1(-(4.0 * position * start) / scale)
+
+
+def _barrier_scaled_start(time_s, start_m, diffusivity_m2_s):
+    time = _finite(time_s, "time_s", nonnegative=True)
+    start = _finite(start_m, "start_m", positive=True)
+    diffusion = _diffusivity(diffusivity_m2_s)
+    return math.inf if time == 0.0 else start / math.sqrt(4.0 * diffusion * time)
+
+
+def barrier_survival_probability(
+    time_s: float,
+    *,
+    start_m: float = 1.0,
+    diffusivity_m2_s: float = 0.5,
+) -> float:
+    """Return ``erf(start / sqrt(4 D t))``, the chance of staying above 0."""
+    return math.erf(_barrier_scaled_start(time_s, start_m, diffusivity_m2_s))
+
+
+def barrier_hitting_probability(
+    time_s: float,
+    *,
+    start_m: float = 1.0,
+    diffusivity_m2_s: float = 0.5,
+) -> float:
+    """Return the chance of hitting the origin by ``time_s``."""
+    # erfc avoids rounding the rare hitting probability to zero when erf rounds to one.
+    return math.erfc(_barrier_scaled_start(time_s, start_m, diffusivity_m2_s))
+
+
+def first_passage_density(
+    time_s: float,
+    *,
+    start_m: float = 1.0,
+    diffusivity_m2_s: float = 0.5,
+) -> float:
+    """Return the first-passage density at the origin."""
+    time = _finite(time_s, "time_s", positive=True)
+    start = _finite(start_m, "start_m", positive=True)
+    diffusion = _diffusivity(diffusivity_m2_s)
+    return (
+        start
+        / math.sqrt(4.0 * math.pi * diffusion * time ** 3)
+        * math.exp(-(start * start) / (4.0 * diffusion * time))
+    )
+
+
+def brownian_barrier_reference(
+    time_s: float = 1.0,
+    *,
+    start_m: float = 1.0,
+    position_m: float = 1.0,
+    diffusivity_m2_s: float = 0.5,
+) -> dict[str, float]:
+    """Return the free density, the absorbing density, survival and first passage."""
+    survival = barrier_survival_probability(
+        time_s,
+        start_m=start_m,
+        diffusivity_m2_s=diffusivity_m2_s,
+    )
+    hitting = barrier_hitting_probability(
+        time_s,
+        start_m=start_m,
+        diffusivity_m2_s=diffusivity_m2_s,
+    )
+    return {
+        "time_s": _finite(time_s, "time_s", positive=True),
+        "start_m": _finite(start_m, "start_m", positive=True),
+        "position_m": _finite(position_m, "position_m", positive=True),
+        "diffusivity_m2_s": _diffusivity(diffusivity_m2_s),
+        "free_density_per_m": brownian_transition_density(
+            time_s,
+            position_m - start_m,
+            diffusivity_m2_s=diffusivity_m2_s,
+        ),
+        "absorbing_density_per_m": absorbing_barrier_density(
+            time_s,
+            position_m,
+            start_m=start_m,
+            diffusivity_m2_s=diffusivity_m2_s,
+        ),
+        "survival_probability": survival,
+        "hitting_probability": hitting,
+        "first_passage_density_per_s": first_passage_density(
+            time_s,
+            start_m=start_m,
+            diffusivity_m2_s=diffusivity_m2_s,
+        ),
+        "probability_gap": survival + hitting - 1.0,
     }
