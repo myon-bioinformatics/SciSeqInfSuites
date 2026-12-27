@@ -66,7 +66,7 @@ documented alternating protocol is therefore reported separately as planned
 order, not as observed order. New measurements record the actual method order,
 raw nanoseconds, output parity at every pair, and Yourself environment facts.
 
-| Workload | Pairs improved | Median paired difference (ns) | P25 | P75 | P95 | Total improvement (ns) | Total adverse (ns) |
+| Workload | Pairs improved | Median paired difference (ns) | P25 (ns) | P75 (ns) | P95 (ns) | Total improvement (ns) | Total adverse (ns) |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | Whole | 9/9 | -15939901 | -16629191 | -13851706 | -6910419 | 136666867 | 0 |
 | Chunks 1024 | 9/9 | -14114842 | -18430944 | -13516811 | -5502971 | 146176622 | 0 |

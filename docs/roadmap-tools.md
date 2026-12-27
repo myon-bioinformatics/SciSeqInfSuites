@@ -330,7 +330,7 @@ length validation and full GenBank semantics are not implemented. Extensions are
 
 The original `find_sequence_matches` still streams **whole records**. The new
 `streaming_matcher.match_chunks` / `match_large_file` APIs keep only a pattern-span
-lookbehind plus one chunk. The maximum pattern span defaults to 1,000,000;
+lookbehind plus one chunk. The maximum pattern span defaults to 1,000,000 characters;
 file chunks are at most 1 Mi characters (default 65,536). Long unwrapped lines
 are read in bounded pieces. FASTA/FASTQ headers and FASTQ `+` headers must fit a
 chunk. This explicit mode supports FASTA/FASTQ/text, compression, both strands
@@ -357,7 +357,7 @@ python -S ssis.py compare a.fa b.fa --alphabet dna --window 21 --step 5 --summar
 CSV clustering uses **distance between consecutive sorted start coordinates**,
 with inclusive `<= gap_merge`; `gap_merge=0` disables merging even for duplicates.
 Intervals cover the minimum start and maximum input end. The checked-in 5,966-row
-example yields 1,246 regions at 10,000 and top counts 49/38/35. Its original file
+example yields 1,246 regions at 10,000 bases and top counts 49/38/35. Its original file
 is never written. The legacy coordinate default is `0-based-half-open`; callers
 can select `1-based-inclusive`. Saved coordinates are preserved as-is; this does
 not correct the legacy script's historical N-removal/offset behavior or certify
@@ -421,7 +421,7 @@ The library `stop_symbol` option accepts a single character (default `*`) for re
 stop detection and counts always follow the genetic code, independent of that symbol.
 `nucleotide_pairwise` reuses aligned comparison and counts transitions/transversions only for canonical substitutions.
 RNA fold accepts canonical RNA, AU/GC and optional GU pairing, default minimum
-loop 3, default length cap 300 (library ceiling 1,000). Ties prefer an unpaired
+loop 3 bases, default length cap 300 bases (library ceiling 1,000 bases). Ties prefer an unpaired
 right endpoint, then the smallest partner. It maximizes noncrossing pairs;
 it is not a free-energy model, pseudoknot predictor, or validated structure.
 Small exhaustive tests compare scores against an independent recurrence.

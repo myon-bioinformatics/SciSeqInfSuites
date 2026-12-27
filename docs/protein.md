@@ -71,7 +71,7 @@ Every data field has one of five evidence classes, set only in
 | `molecular_weight_avg` | sum of average residue masses + one water; unmodified, no disulfides | Expasy average residue masses |
 | `net_charge_simplified` | D,E = -1; K,R = +1; H and termini = 0 | tool convention (about pH 7) |
 | `cys_positions` etc. | input positions of C, P, G, F/W/Y | - |
-| `hydropathy`, `hydropathy_window` | Kyte-Doolittle value, mean over a centred odd window (default 9) | Kyte & Doolittle 1982 |
+| `hydropathy`, `hydropathy_window` | Kyte-Doolittle value, mean over a centred odd window (default 9 residues) | Kyte & Doolittle 1982 |
 | `charge`, `charge_window` | simplified charge; window net charge = window x mean over usable residues (the plain sum when all are usable) | - |
 | `entropy_window` | Shannon entropy (bits) of residues of known identity over 12 residues starting 6 before the position | - |
 
@@ -110,7 +110,7 @@ simplified net charge inside it, `boundary_uncertainty` (half a window) and
 that trigger's own evaluable sequence boundary. Coverage above 50% adds a warning. Override thresholds with
 `--threshold NAME=VALUE`; the provenance then marks them as `user`.
 
-`--ascii` prints tracks per block (`--width`, default 60, minimum 20; every
+`--ascii` prints tracks per block (`--width`, default 60 residues, minimum 20; every
 line fits in width + 8 characters, no colour):
 
 ```text
@@ -132,7 +132,7 @@ Measured on 2026-09-26 on the two test fixtures (hen lysozyme mature chain,
 P00698 residues 19-147; human alpha-synuclein, P37840), and reproduced by
 `tests/test_roi.py`:
 
-| Setting | Lysozyme: ROIs / coverage / longest | Alpha-synuclein |
+| Setting | Lysozyme: ROIs / coverage / longest (residues) | Alpha-synuclein |
 | --- | --- | --- |
 | defaults | 2 / 10% / 7 (75-80, 111-117) | 4 / 40% / 30 (14-20, 47-52, 62-74, 107-136) |
 | charge >= 2 | 2 / 14% / 10 | 5 / 49% / 31 |
