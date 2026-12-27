@@ -29,7 +29,7 @@ net process-memory reduction is claimed.
 
 Raw samples and environment are in [iupac-mask-measurement.json](iupac-mask-measurement.json).
 CPython 3.12.14 on Linux, seed 20261104, 20,000 synthetic concrete DNA bases,
-IUPAC anchors ACR/YGT, both strands, gap range 0–2; output construction and
+IUPAC anchors ACR/YGT, both strands, gap range 0–2 bases; output construction and
 normalization are included. Reference commit: `5ab1885919c52c46a255c7944ef475ae8061c46d`.
 
 | Path | Previous median | Mask median |

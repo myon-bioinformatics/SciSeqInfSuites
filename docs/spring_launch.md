@@ -48,6 +48,7 @@ from dragowing import figure_markdown
 from fluidlib.spring_launch_verlet import simulate_spring_launch
 from ssislib.spring_launch_reference import analytic_launch
 
+# launch angle in degrees, gravity in m/s^2
 analytic = analytic_launch(39.3, gravity=9.8)
 numeric = simulate_spring_launch(39.3, gravity=9.8)
 timing = figure_markdown(

@@ -318,9 +318,9 @@ def _build_parser() -> argparse.ArgumentParser:
     compare.add_argument("--end", type=_int_at_least(1),
                          help="1-based inclusive aligned end (default: final column)")
     compare.add_argument("--window", type=_int_at_least(1),
-                         help="S2 sliding-window size; emits only complete windows")
+                         help="S2 sliding-window size in aligned columns; emits only complete windows")
     compare.add_argument("--step", type=_int_at_least(1), default=1,
-                         help="S2 sliding-window step (default: 1)")
+                         help="S2 sliding-window step in aligned columns (default: 1)")
     compare.add_argument("--ascii", action="store_true",
                          help="render an aligned ASCII diff instead of JSON")
     compare.add_argument("--width", type=_int_at_least(10), default=60,
@@ -360,9 +360,9 @@ def _build_parser() -> argparse.ArgumentParser:
 
     window_options = argparse.ArgumentParser(add_help=False, parents=[analysis_options])
     window_options.add_argument("--window", type=_odd_positive_int, default=9,
-                                help="hydropathy and charge window, odd (default: 9)")
+                                help="hydropathy and charge window in residues, odd (default: 9)")
     window_options.add_argument("--entropy-window", type=_int_at_least(1), default=12,
-                                help="entropy window (default: 12)")
+                                help="entropy window in residues (default: 12)")
 
     profile = protein_commands.add_parser("profile", parents=[window_options],
                                           help="per-residue window profiles")
@@ -375,7 +375,7 @@ def _build_parser() -> argparse.ArgumentParser:
     roi.add_argument("--merge-gap", type=_int_at_least(0), default=2,
                      help="join regions separated by at most this many residues (default: 2)")
     roi.add_argument("--min-len", type=_int_at_least(1), default=5,
-                     help="drop regions shorter than this (default: 5)")
+                     help="drop regions shorter than this many residues (default: 5)")
     roi.add_argument("--threshold", type=_threshold, action="append", default=[],
                      metavar="NAME=VALUE",
                      help="override a trigger threshold, e.g. charge_cluster=4 (repeatable)")

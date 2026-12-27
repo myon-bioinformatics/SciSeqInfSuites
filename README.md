@@ -150,6 +150,8 @@ FFSS retains its flow engine, experiment measurements and model-limit checks.
 python -S ssis.py wave --sample-rate 100 --samples 100 --component 3 0.5 0 --component 7 1.5 0.2 --offset 0.3
 ```
 
+`--sample-rate` is in Hz; each `--component` gives frequency (Hz), amplitude and phase (rad).
+
 The JSON `ssis-wave/1` contains explicit time coordinates, amplitudes, input components and sampling parameters. Limits: 32 components, 100,000 samples and 1,000,000 component evaluations. Floating-point results are deterministic for the same runtime; use tolerance-based numerical comparisons across runtimes.
 
 ## Closed-form samples

@@ -400,7 +400,7 @@ def main():
     parser.add_argument('--preview-rank', type=int)
     parser.add_argument('--preview-max-error', type=float, help='reject preview above this max distance in Å')
     parser.add_argument('--littlebit-rank', type=int, help='explicit lossy candidate for protein template')
-    parser.add_argument('--littlebit-max-error', type=float)
+    parser.add_argument('--littlebit-max-error', type=float, help='reject the LittleBit candidate above this max distance in Å')
     parser.add_argument('--out', type=Path, required=True)
     args = parser.parse_args()
     if args.preview_step is None and (args.preview_basis!='identity' or args.preview_rank is not None
