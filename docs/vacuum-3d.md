@@ -121,7 +121,7 @@ minimum_nm = bracketed_pair_minimum(two_sites, 0.30, 0.40)
 The radial derivative is that of
 `E(r) = C*q0*q1/r + 4*epsilon*((sigma/r)^12 - (sigma/r)^6)`,
 with the optional `coulomb_scale` and `lj_scale` each in [0,1].
-`C=138.935458` is the common physical Coulomb constant, while the oracle
+`C=138.935458 kJ nm/(mol e^2)` is the common physical Coulomb constant, while the oracle
 uses a **separate scalar derivation**, not the Cartesian SSIS evaluator.
 For sites on the x-axis at `x0 < x1`, the first atom's x-force equals
 `dE/dr`, the second's is its negative. Distances are nm; energies are
