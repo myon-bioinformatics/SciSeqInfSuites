@@ -48,7 +48,7 @@ own colors and backgrounds. Select **DNA only**,
 **PROTEIN only**, **All polymer guides**, or
 **All atoms + guides**. Click individual legend entries to inspect chains and
 contact candidates. 📏 Below it, DRAgoWing's `contact_distance_figure` shows the model's contact-distance
-distribution: every contact within 3 Å, from `structure_graph(..., distance_bin=0.1)`, counted before the
+distribution: every contact within 3 Å, from `structure_graph(..., distance_bin=0.1)` (0.1 Å bins), counted before the
 top-100 edge listing. The text table and raw graph, guide and figure JSON are also
 written. The fetched input receipt is kept separately to preserve the exact
 source coordinates; the report checks its SHA-256 before using it.
@@ -171,7 +171,7 @@ python -S examples/structure_report.py --pdb 3KMD --preview-step 0.01 --preview-
 
 The DNA guide is a B-like idealized residue model with explicit antiparallel
 base-pair and backbone guide edges; it is not an atom model or fold
-prediction. Both paths use PythDRagoras #110 for identity-basis quantization
+prediction. `--preview-step` and `--preview-max-error` are in Å. Both paths use PythDRagoras #110 for identity-basis quantization
 (or explicit `--preview-basis svd --preview-rank 2`), TalkCompress #258 TNI1
 integer rows and CCCC's verified cache. Preview options never change the
 authoritative coordinates, input topology or vacuum evaluation. The preview

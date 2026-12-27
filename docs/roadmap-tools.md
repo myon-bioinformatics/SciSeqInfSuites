@@ -282,7 +282,7 @@ python -S ssis.py fetch --operation records --database structure --ids 1CRN --fo
 python -S ssis.py fetch --operation records --database structure --ids 1CRN --format pdb
 ```
 
-📏 `structure … --distance-bin 0.1` adds `distance_histogram` (`bin_angstrom`, `counts`): every contact within the cutoff,
+📏 `structure … --distance-bin 0.1` (Å) adds `distance_histogram` (`bin_angstrom`, `counts`): every contact within the cutoff,
 counted before `--top` truncates the list; `counts[i]` holds `i*bin <= d < (i+1)*bin` and the last bin also holds `d == cutoff`.
 The portfolio's ⚛️ molecule viewer draws it beside `contact_types` (`geometry(..., distance_bin=0.1)` in Pyodide).
 🏷️ `--contact-label hydrogen-bond-candidate` (repeatable; `CONTACT_LABELS`) lists only contacts with one of those labels,
@@ -354,7 +354,7 @@ python -S ssis.py summarize-hits hits.csv --gap-merge 10000 --top 3
 python -S ssis.py compare a.fa b.fa --alphabet dna --window 21 --step 5 --summary --identity-threshold 90 --min-coverage 50 --top 10
 ```
 
-CSV clustering uses **distance between consecutive sorted start coordinates**,
+CSV clustering uses **distance in bases between consecutive sorted start coordinates**,
 with inclusive `<= gap_merge`; `gap_merge=0` disables merging even for duplicates.
 Intervals cover the minimum start and maximum input end. The checked-in 5,966-row
 example yields 1,246 regions at 10,000 bases and top counts 49/38/35. Its original file

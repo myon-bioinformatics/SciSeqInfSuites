@@ -21,7 +21,7 @@ Checked against independent values when the files were created (2026-09-27):
   (lysozyme Cys 6, 30, 64, 76, 80, 94, 115, 127 in mature numbering).
 - `hydropathy_window`, `charge_window` and `entropy_window` agree at every
   position with the separate prototype used for the ROI threshold
-  measurements (window 9, entropy window 12).
+  measurements (window 9 residues, entropy window 12 residues).
 
 - ROIs: lysozyme 75-80 and 111-117 (coverage 10%), alpha-synuclein 14-20,
   47-52, 62-74 and 107-136 (coverage 40%), the [measured] defaults of the

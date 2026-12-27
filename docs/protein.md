@@ -84,25 +84,26 @@ arithmetic, so results are the same on every Python version.
 A region of interest is a run of residues where at least one value crosses
 an absolute threshold. It says where to look first and always lists why.
 It is a heuristic, not a functional, binding, interface or drug site, and no
-score is given.
+score is given. In the rules `w` is the window in residues, KD is the
+Kyte-Doolittle value, and charges are in elementary charges (e).
 
 | Trigger | Rule (default) | Threshold source |
 | --- | --- | --- |
 | `charge_cluster` | \|window net charge, w=9\| >= 3 | tool default |
 | `charge_transition` | net charge of 5 residues left and 5 right: opposite signs, difference >= 4 | tool default |
-| `hydropathy_peak` | mean KD, w=9 >= 1.5 | tool default (Kyte-Doolittle's 1.6 is for window 19, not reused) |
+| `hydropathy_peak` | mean KD, w=9 >= 1.5 | tool default (Kyte-Doolittle's 1.6 is for window 19 residues, not reused) |
 | `hydropathy_gradient` | \|mean KD 5 right - 5 left\| >= 3.0 | tool default |
 | `cys_cluster` | literal known-residue Cys count in w=9 >= 2 | tool default |
 | `aromatic_cluster` | literal known-residue F/W/Y count in w=9 >= 3 | tool default |
 | `pro_gly_cluster` | literal known-residue P+G count in w=9 >= 4 | tool default |
-| `low_complexity` | entropy, w=12 <= 2.2 bits | SEG-like defaults (window 12, 2.2); not SEG itself |
+| `low_complexity` | entropy, w=12 <= 2.2 bits | SEG-like defaults (window 12 residues, 2.2 bits); not SEG itself |
 
 For the three count triggers, ambiguous residues are excluded and the known
 matching residues are counted literally; missing/ambiguous positions are not
 extrapolated to a full window.
 
 Triggered positions are joined across gaps of at most `--merge-gap` (2)
-residues, runs shorter than `--min-len` (5) are dropped, and a stop marker
+residues, runs shorter than `--min-len` (5 residues) are dropped, and a stop marker
 ends a run. Each region reports its triggers with residue counts, the rule
 and threshold source, the sequence context (6 residues each side), the
 simplified net charge inside it, `boundary_uncertainty` (half a window) and
@@ -132,7 +133,7 @@ Measured on 2026-09-26 on the two test fixtures (hen lysozyme mature chain,
 P00698 residues 19-147; human alpha-synuclein, P37840), and reproduced by
 `tests/test_roi.py`:
 
-| Setting | Lysozyme: ROIs / coverage / longest (residues) | Alpha-synuclein |
+| Setting (charge in e; window, gap, length in residues) | Lysozyme: ROIs / coverage / longest (residues) | Alpha-synuclein |
 | --- | --- | --- |
 | defaults | 2 / 10% / 7 (75-80, 111-117) | 4 / 40% / 30 (14-20, 47-52, 62-74, 107-136) |
 | charge >= 2 | 2 / 14% / 10 | 5 / 49% / 31 |
