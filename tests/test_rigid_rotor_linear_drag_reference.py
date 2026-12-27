@@ -9,6 +9,7 @@ from ssislib.pickup_bed_drag_reference import bed_drag_coefficients
 from ssislib.rigid_rotor_linear_drag_reference import (
     rigid_rotor_linear_drag_facts,
     rigid_rotor_linear_drag_state,
+    rigid_rotor_linear_drag_rotation,
     rigid_rotor_vacuum_limit,
 )
 from ssislib.rotation_line_mechanisms_reference import oldham_coupling_state
@@ -66,6 +67,29 @@ class RigidRotorLinearDragReferenceTests(unittest.TestCase):
         nearly = rigid_rotor_linear_drag_state(2.0, drag_b=1.0e-12, omega0_rad_s=5.0)
         self.assertAlmostEqual(nearly["omega_rad_s"], vacuum["omega_rad_s"], places=9)
         self.assertAlmostEqual(nearly["kinetic_energy_j"], vacuum["kinetic_energy_j"], places=9)
+
+    def test_rotation_angle_and_loss_follow_same_reference(self):
+        inertia, omega0 = 0.4, -8.0
+        for drag in (0.0, 1e-12, 0.2, 1.0):
+            for t in (0.0, 0.25, 4.0):
+                state = rigid_rotor_linear_drag_rotation(
+                    t, inertia_kg_m2=inertia, drag_b=drag, omega0_rad_s=omega0)
+                original = rigid_rotor_linear_drag_state(
+                    t, inertia_kg_m2=inertia, drag_b=drag, omega0_rad_s=omega0)
+                self.assertEqual(original, {key: state[key] for key in original})
+                expected = omega0 * t if drag == 0 else omega0 * (-math.expm1(-drag*t/inertia)) * (inertia/drag)
+                self.assertAlmostEqual(state["angle_rad"], expected, places=11)
+                energy_lost = original["energy0_j"] * (-math.expm1(-2*drag*t/inertia))
+                self.assertAlmostEqual(state["energy_lost_j"], energy_lost, places=11)
+                self.assertAlmostEqual(state["loss_power_w"], drag * state["omega_rad_s"] ** 2, places=11)
+                self.assertAlmostEqual(state["kinetic_energy_j"] + state["energy_lost_j"], state["energy0_j"], places=11)
+        nearly = rigid_rotor_linear_drag_rotation(4.0, drag_b=1e-300)
+        self.assertAlmostEqual(nearly["angle_rad"], 40.0, places=12)
+        self.assertGreater(nearly["energy_lost_j"], 0.0)
+        with self.assertRaises(ValueError):
+            rigid_rotor_linear_drag_rotation(-1.0)
+        with self.assertRaises(ValueError):
+            rigid_rotor_linear_drag_rotation(1.0, drag_b=-1.0)
 
     def test_strong_wind_and_golden_ratio_are_not_this_law(self):
         facts = rigid_rotor_linear_drag_facts()
