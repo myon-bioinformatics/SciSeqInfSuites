@@ -43,7 +43,7 @@ def coordinate_preview(ids, positions, *, step, basis="identity", rank=None,
 def _preview_section(manifest, figure):
     from ascii_artist import render_table
     from pswlib.browser import mount_html
-    from pysaiyanweboo import UI_FONT
+    from pswlib.shared import UI_FONT  # 🧩 #710: UI_FONT lives in pswlib/shared.py
     errors = manifest["error"]
     table = render_table([["Basis",manifest["basis_kind"]],
                           ["Rank",manifest["rank"]],
@@ -83,7 +83,7 @@ def build_dna_report(sequence, *, preview_options=None):
     from ssislib.ideal_dna import ideal_dna_helix
     from ascii_artist import render_table
     from pswlib.browser import mount_html
-    from pysaiyanweboo import render_document
+    from pswlib.page import render_document  # 📄 #710: render_document lives in pswlib/page.py
 
     model = ideal_dna_helix(sequence)
     figure = _dna_figure(model, model["positions"])
@@ -190,7 +190,7 @@ def build_protein_report(sequence, *, preview_options=None, littlebit_rank=None,
     from ssislib.ideal_protein import ideal_protein_backbone
     from ascii_artist import render_table
     from pswlib.browser import mount_html
-    from pysaiyanweboo import render_document
+    from pswlib.page import render_document  # 📄 #710: render_document lives in pswlib/page.py
     if ccd_bank is None:
         model=ideal_protein_backbone(sequence)
     else:
@@ -279,7 +279,8 @@ def build_report(record, *, model=None, parameters=None, allow_partial=False,
     from ascii_artist import render_table
     from dragowing import contact_distance_figure, structure_figure
     from pswlib.browser import mount_html
-    from pysaiyanweboo import render_document, UI_FONT
+    from pswlib.page import render_document  # 📄 #710: render_document lives in pswlib/page.py
+    from pswlib.shared import UI_FONT  # 🧩 #710: UI_FONT lives in pswlib/shared.py
 
     codecs = {}
     if parsed_cache is not None:
