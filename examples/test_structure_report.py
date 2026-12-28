@@ -129,7 +129,7 @@ class StructureReportTest(unittest.TestCase):
             tracemalloc.stop()
 
     def test_four_provider_report(self):
-        from pysaiyanweboo import UI_FONT
+        from pswlib.shared import UI_FONT  # 🧩 #710: UI_FONT lives in pswlib/shared.py
         data = '\n'.join([pdb_line(1, 'CA', 'ALA', 'A', 1, 0., 0.),
                           pdb_line(2, 'CA', 'GLY', 'A', 2, 3.8, 0.),
                           pdb_line(3, "C4'", 'DA', 'E', 1, 0., 5.),
