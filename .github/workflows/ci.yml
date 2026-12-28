@@ -219,8 +219,7 @@ jobs:
           sparse-checkout-cone-mode: false
           sparse-checkout: |
             pysaiyanweboo.py
-            pswlib/__init__.py
-            pswlib/browser.py
+            pswlib/
             vendor/ironlib/html_structure.py
       - name: Stage verified TalkCompress structure and transform provider
         if: matrix.os == 'ubuntu-latest' && matrix.python-version == '3.15'
