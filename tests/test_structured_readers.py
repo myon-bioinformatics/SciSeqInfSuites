@@ -1,4 +1,4 @@
-import gzip, io, tempfile, unittest
+import gzip, io, subprocess, sys, tempfile, unittest
 from pathlib import Path; from unittest.mock import patch
 
 from ssislib.sequence_readers import read_sequences, SequenceReadError
@@ -18,6 +18,28 @@ ORIGIN
 class StructuredReadersTests(unittest.TestCase):
     def read(self,text,format='json',**options):
         return list(read_sequences(io.StringIO(text),format=format,**options))
+
+    def test_cold_parallel_json_or_toon(self):
+        # A fresh interpreter is essential: another test may have initialized both providers.
+        code = """
+from concurrent.futures import ThreadPoolExecutor
+from threading import Barrier
+from ssislib.structured_readers import json_or_toon
+barrier = Barrier(16)
+source = 'patterns[2]: ACG,TTA\\nlabel: fixture\\n'
+expected = {'patterns': ['ACG', 'TTA'], 'label': 'fixture'}
+def read(_):
+    barrier.wait(timeout=10)
+    return [json_or_toon(source) for _ in range(25)]
+with ThreadPoolExecutor(16) as pool:
+    result = [value for batch in pool.map(read, range(16)) for value in batch]
+if result != [expected] * 400:
+    raise RuntimeError('parallel TOON values differ')
+"""
+        result = subprocess.run([sys.executable, '-S', '-c', code],
+                                cwd=Path(__file__).resolve().parents[1],
+                                capture_output=True, text=True, timeout=30)
+        self.assertEqual(result.returncode, 0, result.stderr)
 
     def test_json_pointer_and_bounding_span(self):
         text='[\n{"id":"α", "payload":{"a/b":["a c\\nT"]}}\n]'
