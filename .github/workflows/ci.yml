@@ -192,6 +192,7 @@ jobs:
           sparse-checkout-cone-mode: false
           sparse-checkout: |
             fluidlib/__init__.py
+            fluidlib/exam_science_common.py
             fluidlib/simulation_inputs.py
             fluidlib/rk4.py
             fluidlib/observation_axis.py
