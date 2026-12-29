@@ -8,6 +8,7 @@ the lowest point (moving upward and toward the wall).
 import math
 
 from ssislib.collision_primitives import collide_rigid_boundary
+from ssislib.exam_science_common import STANDARD_GRAVITY_MPS2
 from ssislib.math_primitives import cos_diff
 from ssislib.vacuum_validation import _finite
 
@@ -31,7 +32,7 @@ def _validate_restitution(e):
     return e
 
 
-def impact_speed(length, theta0, theta, g=9.80665):
+def impact_speed(length, theta0, theta, g=STANDARD_GRAVITY_MPS2):
     """Speed just before hitting the wall: sqrt(2 * g * length * (cos(theta) - cos(theta0)))."""
     length = _finite(length, "length", positive=True)
     g = _finite(g, "g", positive=True)
@@ -39,7 +40,7 @@ def impact_speed(length, theta0, theta, g=9.80665):
     return math.sqrt(2.0 * g * length * cos_diff(theta, theta0))
 
 
-def string_post_impact_trajectory(length, theta0, theta, e, g=9.80665):
+def string_post_impact_trajectory(length, theta0, theta, e, g=STANDARD_GRAVITY_MPS2):
     """Post-impact parabolic trajectory parameters (relative to pivot O) for a string-held bob."""
     v0 = impact_speed(length, theta0, theta, g=g)
     e = _validate_restitution(e)
@@ -67,7 +68,7 @@ def string_apex_restitution(theta0, theta):
     return 1.0 / (2.0 * cos_diff(theta, theta0) * math.cos(theta))
 
 
-def rod_impulse(m, length, theta0, theta, e=1.0, g=9.80665):
+def rod_impulse(m, length, theta0, theta, e=1.0, g=STANDARD_GRAVITY_MPS2):
     """Wall and rod impulses for general restitution e in [0, 1] when the string is replaced by a rigid rod."""
     m = _finite(m, "m", positive=True)
     e = _validate_restitution(e)
@@ -84,6 +85,6 @@ def rod_impulse(m, length, theta0, theta, e=1.0, g=9.80665):
     }
 
 
-def rod_elastic_impulse(m, length, theta0, theta, g=9.80665):
+def rod_elastic_impulse(m, length, theta0, theta, g=STANDARD_GRAVITY_MPS2):
     """Wall and rod impulses for an elastic collision (e=1) when the string is replaced by a rigid rod."""
     return rod_impulse(m, length, theta0, theta, e=1.0, g=g)

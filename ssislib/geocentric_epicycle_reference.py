@@ -27,7 +27,7 @@ from __future__ import annotations
 
 import math
 
-from ssislib.exam_science_common import G_GRAV
+from ssislib.exam_science_common import G_GRAV, SOLAR_MASS_KG
 from ssislib.kepler_orbit_reference import kepler_orbit_elements
 from ssislib.orbital_speed_reference import circular_orbit_speed
 from ssislib.vacuum_validation import _finite
@@ -42,7 +42,6 @@ __all__ = (
 )
 
 ASTRONOMICAL_UNIT_M = 1.495978707e11
-SOLAR_MASS_KG = 1.98847e30
 MARS_ORBIT_RADIUS_M = 1.523679 * ASTRONOMICAL_UNIT_M
 
 

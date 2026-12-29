@@ -3,7 +3,7 @@
 import math
 
 from ssislib.math_primitives import log_ratio_over_diff
-from ssislib.exam_science_common import R_GAS
+from ssislib.exam_science_common import R_GAS, STANDARD_GRAVITY_MPS2
 from ssislib.vacuum_validation import _finite
 
 
@@ -14,7 +14,7 @@ def atmospheric_pressure_profile(
     t0_k: float = 288.15,
     lapse_rate_k_per_m: float = 0.0065,
     molar_mass_kg_per_mol: float = 0.0289644,
-    g_mps2: float = 9.80665,
+    g_mps2: float = STANDARD_GRAVITY_MPS2,
 ) -> dict[str, float]:
     """Return exact hydrostatic pressure, temperature, density, and scale height."""
     z = _finite(altitude_m, "altitude_m", nonnegative=True)

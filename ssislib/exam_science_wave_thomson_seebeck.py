@@ -4,7 +4,7 @@ Registered automatically by exam_science_catalog; do not append to its
 frozen base.
 """
 import math
-from ssislib.exam_science_common import E_CHARGE, M_ELECTRON, R_GAS
+from ssislib.exam_science_common import E_CHARGE, M_ELECTRON, R_GAS, STANDARD_GRAVITY_MPS2
 from ssislib.vacuum_validation import _finite
 
 
@@ -107,7 +107,7 @@ def hodgkin_potassium_gate(
 def gravity_wave_dispersion(
     wavelength_m: float = 100.0,
     *,
-    gravity_mps2: float = 9.80665,
+    gravity_mps2: float = STANDARD_GRAVITY_MPS2,
 ) -> dict[str, float]:
     """Deep-water surface gravity wave dispersion: angular frequency, phase speed, and group speed."""
     lam = _finite(wavelength_m, "wavelength_m", positive=True)

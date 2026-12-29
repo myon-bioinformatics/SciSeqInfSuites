@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import math
 
+from ssislib.exam_science_common import EXAM_GRAVITY_MPS2
+
 
 def _real(value: float, name: str) -> float:
     if type(value) not in (int, float):
@@ -18,7 +20,7 @@ def semicircular_rail_ranges(
     *,
     v0_m_s: float = 10.0,
     radius_m: float = 1.0,
-    g_m_s2: float = 9.8,
+    g_m_s2: float = EXAM_GRAVITY_MPS2,
 ) -> dict:
     """Compare horizontal range from bottom (height R) vs. top (height 3R) of a semicircular rail.
 

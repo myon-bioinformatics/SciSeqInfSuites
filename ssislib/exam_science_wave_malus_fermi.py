@@ -4,7 +4,7 @@ Registered automatically by exam_science_catalog; do not append to its
 frozen base.
 """
 import math
-from ssislib.exam_science_common import E_CHARGE, _positive_int
+from ssislib.exam_science_common import EARTH_OMEGA_RAD_S, E_CHARGE, STANDARD_GRAVITY_MPS2, _positive_int
 from ssislib.vacuum_validation import _finite
 
 
@@ -112,7 +112,7 @@ def thermal_wind_shear(
     meridional_temp_grad_k_m: float = -8.0e-6,
     ref_temp_k: float = 270.0,
     surface_u_mps: float = 5.0,
-    gravity_mps2: float = 9.80665,
+    gravity_mps2: float = STANDARD_GRAVITY_MPS2,
 ) -> dict[str, float]:
     """Atmospheric thermal wind vertical shear and zonal geostrophic wind speed."""
     z = _finite(altitude_m, "altitude_m", nonnegative=True)
@@ -123,7 +123,7 @@ def thermal_wind_shear(
     t0 = _finite(ref_temp_k, "ref_temp_k", positive=True)
     u0 = _finite(surface_u_mps, "surface_u_mps")
     g = _finite(gravity_mps2, "gravity_mps2", positive=True)
-    omega_earth = 7.2921159e-5
+    omega_earth = EARTH_OMEGA_RAD_S
     f_cor = 2.0 * omega_earth * math.sin(math.radians(lat))
     du_dz = -(g / (f_cor * t0)) * dt_dy
     return {

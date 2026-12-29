@@ -7,6 +7,8 @@ See LICENSE.ffss-MIT. All lengths, areas, time and gravity are SI.
 """
 import math
 
+from ssislib.exam_science_common import STANDARD_GRAVITY_MPS2
+
 
 def _number(value, name, *, positive=False):
     if type(value) not in (int, float):
@@ -31,7 +33,7 @@ def poiseuille_head(h0, t, tau):
     return h0 * math.exp(-t / tau)
 
 
-def torricelli_empty_time(h0, tank_area, orifice_area, cd, g=9.80665):
+def torricelli_empty_time(h0, tank_area, orifice_area, cd, g=STANDARD_GRAVITY_MPS2):
     """Empty time under dh/dt=-(Cd*a/A)*sqrt(2*g*h), with no inflow."""
     h0 = _number(h0, "h0")
     tank_area = _number(tank_area, "tank_area", positive=True)
@@ -49,7 +51,7 @@ def torricelli_empty_time(h0, tank_area, orifice_area, cd, g=9.80665):
     return duration
 
 
-def torricelli_head(h0, t, tank_area, orifice_area, cd, g=9.80665):
+def torricelli_head(h0, t, tank_area, orifice_area, cd, g=STANDARD_GRAVITY_MPS2):
     """Return h0*(1-t/T)^2 before T, and exactly zero at and after T."""
     h0 = _number(h0, "h0")
     t = _number(t, "t")

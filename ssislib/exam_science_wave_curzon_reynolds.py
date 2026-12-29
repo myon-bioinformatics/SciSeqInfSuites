@@ -4,7 +4,7 @@ Registered automatically by exam_science_catalog; do not append to its
 frozen base.
 """
 import math
-from ssislib.exam_science_common import E_CHARGE
+from ssislib.exam_science_common import E_CHARGE, STANDARD_GRAVITY_MPS2
 from ssislib.vacuum_validation import _finite
 
 
@@ -85,7 +85,7 @@ def brunt_vaisala_buoyancy(
     ref_temp_k: float = 280.0,
     lapse_rate_dt_dz_k_m: float = -0.0065,
     dry_adiabatic_lapse_k_m: float = 0.0098,
-    gravity_mps2: float = 9.80665,
+    gravity_mps2: float = STANDARD_GRAVITY_MPS2,
 ) -> dict[str, float]:
     """Atmospheric Brunt-Vaisala buoyancy frequency squared and parcel oscillation period."""
     t0 = _finite(ref_temp_k, "ref_temp_k", positive=True)

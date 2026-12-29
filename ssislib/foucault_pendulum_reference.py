@@ -2,6 +2,7 @@
 
 import math
 
+from ssislib.exam_science_common import EARTH_OMEGA_RAD_S, STANDARD_GRAVITY_MPS2
 from ssislib.math_primitives import spherical_normal_rate
 from ssislib.vacuum_validation import _finite
 
@@ -9,9 +10,9 @@ from ssislib.vacuum_validation import _finite
 def foucault_pendulum_precession(
     *,
     length_m: float = 10.0,
-    g_mps2: float = 9.8,
+    g_mps2: float = STANDARD_GRAVITY_MPS2,
     latitude_deg: float = 35.0,
-    omega_earth_rad_s: float = 7.292115e-5,
+    omega_earth_rad_s: float = EARTH_OMEGA_RAD_S,
 ) -> dict[str, float]:
     """Return natural frequency, precession rate, precession period, and hourly rotation (deg)."""
     length = _finite(length_m, "length_m", positive=True)

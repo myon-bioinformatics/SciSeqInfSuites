@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import math
 
+from ssislib.exam_science_common import STANDARD_GRAVITY_MPS2
 from ssislib.vacuum_validation import _finite
 
 __all__ = (
@@ -30,7 +31,6 @@ __all__ = (
 
 # The printed wake table 23.1 m, 41.0 m, 64.0 m matches g = 9.81 m/s^2.
 PRINTED_GRAVITY_MPS2 = 9.81
-STANDARD_GRAVITY_MPS2 = 9.80665
 
 
 def deep_water_transverse_wavelength(speed_mps, *, gravity_mps2=STANDARD_GRAVITY_MPS2) -> float:

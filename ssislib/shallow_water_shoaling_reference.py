@@ -2,13 +2,14 @@
 
 import math
 
+from ssislib.exam_science_common import STANDARD_GRAVITY_MPS2
 from ssislib.vacuum_validation import _finite
 
 
 def shallow_water_wave_speed(
     *,
     depth_m: float = 4000.0,
-    gravity_mps2: float = 9.80665,
+    gravity_mps2: float = STANDARD_GRAVITY_MPS2,
     shelf_depth_m: float = 40.0,
     deep_amplitude_m: float = 0.5,
 ) -> dict[str, float]:

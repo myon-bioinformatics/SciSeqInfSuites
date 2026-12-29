@@ -4,7 +4,7 @@ Registered automatically by exam_science_catalog; do not append to its
 frozen base.
 """
 import math
-from ssislib.exam_science_common import E_CHARGE, K_BOLTZMANN
+from ssislib.exam_science_common import E_CHARGE, K_BOLTZMANN, STANDARD_GRAVITY_MPS2
 from ssislib.vacuum_validation import _finite
 
 
@@ -32,7 +32,7 @@ def physical_pendulum_steiner(
     *,
     mass_kg: float = 2.0,
     i_cm_kg_m2: float = 0.125,
-    gravity_mps2: float = 9.80665,
+    gravity_mps2: float = STANDARD_GRAVITY_MPS2,
 ) -> dict[str, float]:
     """Rigid-body physical pendulum period via Steiner parallel-axis theorem."""
     d = _finite(pivot_distance_m, "pivot_distance_m", positive=True)

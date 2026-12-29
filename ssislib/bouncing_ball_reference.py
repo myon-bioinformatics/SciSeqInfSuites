@@ -2,6 +2,7 @@
 
 import math
 
+from ssislib.exam_science_common import STANDARD_GRAVITY_MPS2
 from ssislib.vacuum_validation import _finite
 
 
@@ -9,7 +10,7 @@ def bouncing_ball_totals(
     *,
     height_m: float = 5.0,
     restitution: float = 0.8,
-    g_mps2: float = 9.8,
+    g_mps2: float = STANDARD_GRAVITY_MPS2,
 ) -> dict[str, float]:
     """Return total stopping time, total path length, and initial impact speed."""
     h = _finite(height_m, "height_m", positive=True)

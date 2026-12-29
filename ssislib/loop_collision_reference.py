@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import math
 
+from ssislib.exam_science_common import STANDARD_GRAVITY_MPS2
 from ssislib.math_primitives import clamp_unit, normalized_pair
 from ssislib.vacuum_validation import _finite
 
@@ -56,7 +57,7 @@ def loop_state(
     mass_a_kg: float = 1.0,
     mass_b_kg: float = 1.0,
     restitution: float = 1.0,
-    gravity: float = 9.80665,
+    gravity: float = STANDARD_GRAVITY_MPS2,
 ) -> dict[str, float | bool | None]:
     """Return closed-form post-collision speed and vertical-loop outcomes."""
     h = _finite(release_height_m, "release_height_m", nonnegative=True)

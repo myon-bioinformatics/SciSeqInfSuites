@@ -2,17 +2,16 @@
 
 import math
 
+from ssislib.exam_science_common import EARTH_OMEGA_RAD_S, STANDARD_GRAVITY_MPS2
 from ssislib.math_primitives import spherical_normal_rate
 from ssislib.vacuum_validation import _finite
-
-EARTH_OMEGA_RAD_S = 7.2921159e-5
 
 
 def geostrophic_equilibrium_state(
     *,
     latitude_deg: float = 35.0,
     depth_m: float = 1000.0,
-    gravity_mps2: float = 9.80665,
+    gravity_mps2: float = STANDARD_GRAVITY_MPS2,
     geostrophic_u_mps: float = 10.0,
     omega_rad_s: float = EARTH_OMEGA_RAD_S,
 ) -> dict[str, float]:

@@ -1,5 +1,6 @@
 """Closed-form Stokes viscous settling reference (gravity - buoyancy - Stokes drag)."""
 
+from ssislib.exam_science_common import STANDARD_GRAVITY_MPS2
 from ssislib.math_primitives import integrated_relaxation_weights
 from ssislib.vacuum_validation import _finite
 
@@ -11,7 +12,7 @@ def stokes_settling_state(
     rho_particle_kg_m3: float = 2500.0,
     rho_fluid_kg_m3: float = 1000.0,
     viscosity_pa_s: float = 0.05,
-    g_mps2: float = 9.8,
+    g_mps2: float = STANDARD_GRAVITY_MPS2,
 ) -> dict[str, float]:
     """Return terminal velocity, relaxation time, Reynolds number, and exact (z, v) at time_s."""
     t = _finite(time_s, "time_s", nonnegative=True)

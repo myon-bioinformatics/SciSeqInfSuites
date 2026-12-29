@@ -2,12 +2,9 @@
 
 import math
 
-from ssislib.exam_science_common import E_CHARGE, K_BOLTZMANN
+from ssislib.exam_science_common import EPSILON_0, E_CHARGE, K_BOLTZMANN, M_ELECTRON
 from ssislib.math_primitives import harmonic_state
 from ssislib.vacuum_validation import _finite
-
-EPSILON_0 = 8.8541878128e-12
-M_ELECTRON = 9.1093837015e-31
 
 
 def plasma_frequency_state(
