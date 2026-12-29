@@ -4,7 +4,17 @@ Registered automatically by exam_science_catalog; do not append to its
 frozen base. Formulas transferred unchanged from SSIS #246.
 """
 import math
-from ssislib.exam_science_common import _positive_int, E_CHARGE, G_GRAV, H_PLANCK, K_BOLTZMANN, M_ELECTRON, R_GAS
+from ssislib.exam_science_common import (
+    EARTH_MASS_KG,
+    EARTH_RADIUS_M,
+    E_CHARGE,
+    G_GRAV,
+    H_PLANCK,
+    K_BOLTZMANN,
+    M_ELECTRON,
+    R_GAS,
+    _positive_int,
+)
 from ssislib.vacuum_validation import _finite
 
 
@@ -129,8 +139,8 @@ def guyton_cardiac_equilibrium(
 
 def jeans_atmospheric_escape(
     *,
-    planet_mass_kg: float = 5.9722e24,
-    planet_radius_m: float = 6.371e6,
+    planet_mass_kg: float = EARTH_MASS_KG,
+    planet_radius_m: float = EARTH_RADIUS_M,
     exobase_temp_k: float = 1000.0,
     molar_mass_kg_mol: float = 0.00201588,
 ) -> dict[str, float]:

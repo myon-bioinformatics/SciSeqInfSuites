@@ -5,6 +5,7 @@ from __future__ import annotations
 import math
 
 from ssislib.calculus import solve_ode_rk4
+from ssislib.exam_science_common import EXAM_GRAVITY_MPS2
 from ssislib.vacuum_validation import _finite
 
 
@@ -12,7 +13,7 @@ def stacked_spring_cycle(
     *,
     mass_kg: float = 1.0,
     k_n_m: float = 40.0,
-    g_m_s2: float = 9.8,
+    g_m_s2: float = EXAM_GRAVITY_MPS2,
     steps_per_period: int = 200,
 ) -> dict:
     """Model separation at natural length and elastic re-collision after one SHM period.

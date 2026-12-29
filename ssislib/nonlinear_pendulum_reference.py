@@ -3,6 +3,7 @@
 import math
 
 from ssislib.archimedes_buoyancy_reference import STANDARD_GRAVITY_MPS2
+from ssislib.exam_science_common import STANDARD_GRAVITY_MPS2
 from ssislib.math_primitives import complete_elliptic_k, versine
 from ssislib.vacuum_validation import _finite
 
@@ -27,7 +28,7 @@ def pendulum_potential_energy(
 def simple_pendulum_period(
     *,
     length_m: float = 1.0,
-    gravity_mps2: float = 9.80665,
+    gravity_mps2: float = STANDARD_GRAVITY_MPS2,
 ) -> float:
     """Return the small-angle period ``2 π sqrt(L / g)`` [s]."""
     length = _finite(length_m, "length_m", positive=True)
@@ -38,7 +39,7 @@ def simple_pendulum_period(
 def nonlinear_pendulum_period(
     *,
     length_m: float = 1.0,
-    gravity_mps2: float = 9.80665,
+    gravity_mps2: float = STANDARD_GRAVITY_MPS2,
     theta0_rad: float = 1.2,
     mass_kg: float = 1.0,
 ) -> dict[str, float]:

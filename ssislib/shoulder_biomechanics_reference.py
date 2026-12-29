@@ -36,8 +36,9 @@ from __future__ import annotations
 import math
 from dataclasses import dataclass
 
+from ssislib.exam_science_common import STANDARD_GRAVITY_MPS2
+
 SOURCE_URL = "https://x.com/nabe_ai_dev_pt/status/2136456780381372462"
-STANDARD_GRAVITY_M_S2 = 9.80665
 
 # ---------------------------------------------------------------------------
 # Validation helpers
@@ -224,7 +225,7 @@ def gravitational_torque_nm(
     mass_kg: float,
     lever_arm_m: float,
     elevation_from_vertical_deg: float,
-    gravity_m_s2: float = STANDARD_GRAVITY_M_S2,
+    gravity_m_s2: float = STANDARD_GRAVITY_MPS2,
 ) -> float:
     """Return the gravity torque about the GH center, tau = m g r sin(theta).
 

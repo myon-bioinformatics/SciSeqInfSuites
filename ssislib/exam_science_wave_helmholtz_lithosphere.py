@@ -12,10 +12,14 @@ import math
 
 from ssislib.exam_science_common import (
     C_LIGHT,
+    EARTH_OMEGA_RAD_S,
+    EPSILON_0,
     E_CHARGE,
     G_GRAV,
     K_BOLTZMANN,
     M_ELECTRON,
+    SOLAR_MASS_KG,
+    STANDARD_GRAVITY_MPS2,
     _positive_int,
 )
 from ssislib.vacuum_validation import _finite
@@ -56,8 +60,8 @@ def foucault_coriolis_precession(
     *,
     latitude_deg: float = 35.6762,
     drop_height_m: float = 100.0,
-    earth_omega_rad_s: float = 7.2921159e-5,
-    gravity_mps2: float = 9.80665,
+    earth_omega_rad_s: float = EARTH_OMEGA_RAD_S,
+    gravity_mps2: float = STANDARD_GRAVITY_MPS2,
 ) -> dict[str, float]:
     """Foucault pendulum precession rate/period and Coriolis eastward deflection of a falling body."""
     lat = _finite(latitude_deg, "latitude_deg")
@@ -155,7 +159,7 @@ def water_wave_dispersion(
     depth_m: float = 10.0,
     surface_tension_n_m: float = 0.0728,
     density_kg_m3: float = 1000.0,
-    gravity_mps2: float = 9.80665,
+    gravity_mps2: float = STANDARD_GRAVITY_MPS2,
 ) -> dict[str, float]:
     """Gravity-capillary water wave dispersion, phase velocity, and group velocity."""
     lam = _finite(wavelength_m, "wavelength_m", positive=True)
@@ -230,7 +234,7 @@ def dielectric_capacitor_energy(
     if x > l_p:
         raise ValueError("insertion_x_m must be <= plate_length_m")
     v0 = _finite(voltage_v, "voltage_v", nonnegative=True)
-    eps0 = 8.8541878128e-12
+    eps0 = EPSILON_0
     c_x = ((eps0 * w_p) / d_p) * (l_p + (kappa - 1.0) * x)
     from ssislib.parallel_plate_capacitor_reference import capacitor_energy_from_voltage
 
@@ -311,7 +315,7 @@ def seir_epidemic_threshold(
 
 def eddington_luminosity_limit(
     *,
-    stellar_mass_kg: float = 1.98847e30,
+    stellar_mass_kg: float = SOLAR_MASS_KG,
     luminosity_w: float = 3.828e26,
     opacity_m2_kg: float = 0.0398,
 ) -> dict[str, float]:
@@ -351,7 +355,7 @@ def coupled_pendulum_beats(
     mass_kg: float = 0.5,
     length_m: float = 1.0,
     coupling_k_n_per_m: float = 1.0,
-    gravity_mps2: float = 9.80665,
+    gravity_mps2: float = STANDARD_GRAVITY_MPS2,
 ) -> dict[str, float]:
     """Coupled identical pendulums normal-mode frequencies, beat frequency, and energy-transfer time."""
     m = _finite(mass_kg, "mass_kg", positive=True)
@@ -442,7 +446,7 @@ def renal_clearance_gfr(
 def mantle_rayleigh_convection(
     *,
     thermal_expansivity_per_k: float = 3.0e-5,
-    gravity_mps2: float = 9.80665,
+    gravity_mps2: float = STANDARD_GRAVITY_MPS2,
     delta_temp_k: float = 1500.0,
     layer_depth_m: float = 2.9e6,
     thermal_diffusivity_m2_s: float = 1.0e-6,

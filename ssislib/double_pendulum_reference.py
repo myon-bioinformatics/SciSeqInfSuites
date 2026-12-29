@@ -2,6 +2,7 @@
 
 import math
 
+from ssislib.exam_science_common import EXAM_GRAVITY_MPS2
 from ssislib.math_primitives import quadratic_positive_roots
 from ssislib.vacuum_validation import _finite
 
@@ -12,7 +13,7 @@ def double_pendulum_small_modes(
     m2_kg: float = 1.0,
     l1_m: float = 1.0,
     l2_m: float = 1.0,
-    g_mps2: float = 9.8,
+    g_mps2: float = EXAM_GRAVITY_MPS2,
 ) -> dict[str, float]:
     """Return exact small-oscillation normal-mode frequencies and periods for a double pendulum."""
     m1 = _finite(m1_kg, "m1_kg", positive=True)

@@ -23,11 +23,10 @@ from __future__ import annotations
 
 import math
 
-from ssislib.exam_science_common import C_LIGHT, H_PLANCK
+from ssislib.exam_science_common import C_LIGHT, H_PLANCK, STEFAN_BOLTZMANN
 from ssislib.kinetic_theory_reference import K_BOLTZMANN
 from ssislib.vacuum_validation import _finite
 
-STEFAN_BOLTZMANN = 5.670374419e-8
 WIEN_DISPLACEMENT_M_K = 2.897771955e-3
 
 __all__ = (

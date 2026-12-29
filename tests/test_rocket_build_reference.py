@@ -3,10 +3,9 @@
 import math
 import unittest
 
+from ssislib.exam_science_common import EARTH_MASS_KG, EARTH_RADIUS_M
 from ssislib.orbital_speed_reference import circular_orbit_speed, escape_speed
 from ssislib.rocket_build_reference import (
-    MODEL_EARTH_MASS_KG,
-    MODEL_EARTH_RADIUS_M,
     kmh_to_mps,
     model_burnout,
     model_circular_orbit_mps,
@@ -24,9 +23,9 @@ class RocketBuildReferenceTests(unittest.TestCase):
         self.assertAlmostEqual(printed_exhaust_mps(), 10000.0 / 3.6, places=12)
         self.assertAlmostEqual(printed_orbit_mps(), 28000.0 / 3.6, places=12)
         self.assertGreater(printed_orbit_mps(), printed_exhaust_mps())
-        circular = circular_orbit_speed(MODEL_EARTH_MASS_KG, MODEL_EARTH_RADIUS_M)
+        circular = circular_orbit_speed(EARTH_MASS_KG, EARTH_RADIUS_M)
         self.assertAlmostEqual(model_circular_orbit_mps(), circular, places=12)
-        self.assertAlmostEqual(model_escape_mps(), escape_speed(MODEL_EARTH_MASS_KG, MODEL_EARTH_RADIUS_M), places=12)
+        self.assertAlmostEqual(model_escape_mps(), escape_speed(EARTH_MASS_KG, EARTH_RADIUS_M), places=12)
         self.assertAlmostEqual(model_escape_mps(), math.sqrt(2.0) * circular, places=9)
         self.assertEqual(model_burnout(), rocket_tsiolkovsky_burnout())
         facts = rocket_build_display_facts()

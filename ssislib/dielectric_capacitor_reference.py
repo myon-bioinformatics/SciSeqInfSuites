@@ -1,9 +1,8 @@
 """Closed-form electrostatic capacitance, energy, and force on a dielectric slab."""
 
+from ssislib.exam_science_common import EPSILON_0
 from ssislib.parallel_plate_capacitor_reference import capacitor_energy_from_voltage
 from ssislib.vacuum_validation import _finite
-
-EPSILON_0 = 8.8541878128e-12
 
 
 def dielectric_capacitor_force(

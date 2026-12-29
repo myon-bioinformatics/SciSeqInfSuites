@@ -3,8 +3,8 @@
 import math
 import unittest
 
+from ssislib.exam_science_common import C_LIGHT
 from ssislib.klein_gordon_reference import (
-    C_MPS,
     HBAR_J_S,
     compton_wavenumber,
     dispersion_omega,
@@ -49,7 +49,7 @@ class KleinGordonReferenceTests(unittest.TestCase):
 
     def test_compton_wavenumber(self):
         self.assertAlmostEqual(compton_wavenumber(2.0, c=3.0, hbar=4.0), 1.5, places=15)
-        self.assertAlmostEqual(compton_wavenumber(0.0, c=C_MPS, hbar=HBAR_J_S), 0.0, places=15)
+        self.assertAlmostEqual(compton_wavenumber(0.0, c=C_LIGHT, hbar=HBAR_J_S), 0.0, places=15)
 
     def test_tweet_example_near_half_and_sqrt_two(self):
         row = tweet_example_velocities(mass=1.0, c=1.0, hbar=1.0)

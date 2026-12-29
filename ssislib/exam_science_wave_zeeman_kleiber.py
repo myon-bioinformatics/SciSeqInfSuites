@@ -4,7 +4,7 @@ Registered automatically by exam_science_catalog; do not append to its
 frozen base.
 """
 import math
-from ssislib.exam_science_common import C_LIGHT, E_CHARGE, H_PLANCK, M_ELECTRON
+from ssislib.exam_science_common import C_LIGHT, E_CHARGE, H_PLANCK, M_ELECTRON, STANDARD_GRAVITY_MPS2
 from ssislib.vacuum_validation import _finite
 
 
@@ -38,7 +38,7 @@ def quadratic_drag_fall(
     *,
     mass_kg: float = 1.0,
     drag_coeff_kg_m: float = 0.25,
-    gravity_mps2: float = 9.80665,
+    gravity_mps2: float = STANDARD_GRAVITY_MPS2,
 ) -> dict[str, float]:
     """Vertical free fall with quadratic air drag: speed, distance, and terminal speed."""
     t = _finite(time_s, "time_s", nonnegative=True)

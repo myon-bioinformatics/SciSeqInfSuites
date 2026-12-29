@@ -7,6 +7,7 @@ laser interferometry fringes (v = N * lambda / (2 * T)).
 
 from __future__ import annotations
 
+from ssislib.exam_science_common import STANDARD_GRAVITY_MPS2
 from ssislib.vacuum_validation import _finite
 
 
@@ -27,7 +28,7 @@ def watt_balance_mass(
     current_a: float,
     velocity_mps: float,
     *,
-    gravity: float = 9.80665,
+    gravity: float = STANDARD_GRAVITY_MPS2,
 ) -> float:
     """Return mass m = (V * I) / (g * v) without requiring B or L."""
     v_emf = _finite(voltage_v, "voltage_v", positive=True)
@@ -44,7 +45,7 @@ def watt_balance_reference(
     wavelength_m: float,
     duration_s: float,
     *,
-    gravity: float = 9.80665,
+    gravity: float = STANDARD_GRAVITY_MPS2,
 ) -> dict[str, float]:
     """Compute velocity, electrical power, and mass from laser-interferometer Watt balance."""
     v_emf = _finite(voltage_v, "voltage_v", positive=True)

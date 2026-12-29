@@ -1,5 +1,6 @@
 """Closed-form Hall effect equilibrium voltage and drift-velocity reference."""
 
+from ssislib.exam_science_common import E_CHARGE
 from ssislib.vacuum_validation import _finite
 
 
@@ -10,7 +11,7 @@ def hall_voltage_equilibrium(
     width_m: float = 0.01,
     thickness_m: float = 0.001,
     carrier_density_per_m3: float = 8.5e28,
-    carrier_charge_c: float = 1.602176634e-19,
+    carrier_charge_c: float = E_CHARGE,
 ) -> dict[str, float]:
     """Return drift velocity, Hall field, Hall voltage, and Hall coefficient."""
     curr = _finite(current_a, "current_a")

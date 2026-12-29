@@ -2,6 +2,7 @@
 
 import math
 
+from ssislib.exam_science_common import EXAM_GRAVITY_MPS2
 from ssislib.vacuum_validation import _finite
 
 
@@ -12,7 +13,7 @@ def rolling_incline_kinematics(
     shape_factor: float = 0.5,
     incline_deg: float = 30.0,
     length_m: float = 2.0,
-    g_mps2: float = 9.8,
+    g_mps2: float = EXAM_GRAVITY_MPS2,
 ) -> dict[str, float]:
     """Return acceleration, bottom speed, transit time, and KE split for rolling down an incline."""
     m = _finite(mass_kg, "mass_kg", positive=True)

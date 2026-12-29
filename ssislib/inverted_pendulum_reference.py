@@ -8,6 +8,7 @@ cosine trajectory that brings both rod and cart to rest simultaneously.
 
 import math
 
+from ssislib.exam_science_common import STANDARD_GRAVITY_MPS2
 from ssislib.math_primitives import harmonic_basis, hill_saturation
 from ssislib.vacuum_validation import _finite
 
@@ -19,7 +20,7 @@ def stop_tilt_ratio(t1=1.0, t2=1.0):
     return hill_saturation(t1, t2)
 
 
-def pendulum_stop_trajectory(theta0, length, *, g=9.80665, half_period=0.5, steps_per_phase=20):
+def pendulum_stop_trajectory(theta0, length, *, g=STANDARD_GRAVITY_MPS2, half_period=0.5, steps_per_phase=20):
     """Return analytic (t, theta, cart_accel, cart_vel) for equal-phase T1 = T2 = half_period."""
     theta0 = _finite(theta0, "theta0", positive=True)
     length = _finite(length, "length", positive=True)

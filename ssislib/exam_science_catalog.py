@@ -18,19 +18,24 @@ import ssislib
 from ssislib.collision_primitives import collide_spheres
 from ssislib.exam_science_common import (
     C_LIGHT,
+    EARTH_MASS_KG,
+    EARTH_OMEGA_RAD_S,
+    EARTH_RADIUS_M,
     E_CHARGE,
     FARADAY_C_PER_MOL,
     G_GRAV,
     H_PLANCK,
     M_ELECTRON,
     R_GAS,
+    STANDARD_GRAVITY_MPS2,
+    STEFAN_BOLTZMANN,
     _positive_int,
 )
 from ssislib.math_primitives import EPS_ODE_REGIME, near_zero, normalized_pair
 from ssislib.vacuum_validation import _finite
 
 
-def atwood_machine(*, m1_kg: float = 3.0, m2_kg: float = 2.0, incline_deg: float = 90.0, mu_k: float = 0.0, gravity_mps2: float = 9.80665) -> dict[str, float]:
+def atwood_machine(*, m1_kg: float = 3.0, m2_kg: float = 2.0, incline_deg: float = 90.0, mu_k: float = 0.0, gravity_mps2: float = STANDARD_GRAVITY_MPS2) -> dict[str, float]:
     """Atwood / inclined pulley acceleration and tension."""
     m1 = _finite(m1_kg, "m1_kg", positive=True)
     m2 = _finite(m2_kg, "m2_kg", positive=True)
@@ -53,7 +58,7 @@ def atwood_machine(*, m1_kg: float = 3.0, m2_kg: float = 2.0, incline_deg: float
     return {"acceleration_mps2": acc, "tension_n": tension}
 
 
-def conical_pendulum(*, length_m: float = 1.0, angle_deg: float = 30.0, mass_kg: float = 1.0, gravity_mps2: float = 9.80665) -> dict[str, float]:
+def conical_pendulum(*, length_m: float = 1.0, angle_deg: float = 30.0, mass_kg: float = 1.0, gravity_mps2: float = STANDARD_GRAVITY_MPS2) -> dict[str, float]:
     """Conical pendulum angular speed, period, and string tension."""
     length = _finite(length_m, "length_m", positive=True)
     ang = _finite(angle_deg, "angle_deg", positive=True)
@@ -72,7 +77,7 @@ def conical_pendulum(*, length_m: float = 1.0, angle_deg: float = 30.0, mass_kg:
     }
 
 
-def banked_curve(*, radius_m: float = 50.0, bank_deg: float = 20.0, gravity_mps2: float = 9.80665) -> dict[str, float]:
+def banked_curve(*, radius_m: float = 50.0, bank_deg: float = 20.0, gravity_mps2: float = STANDARD_GRAVITY_MPS2) -> dict[str, float]:
     """Frictionless banked curve design speed v = sqrt(g R tan(theta))."""
     r = _finite(radius_m, "radius_m", positive=True)
     ang = _finite(bank_deg, "bank_deg", positive=True)
@@ -102,7 +107,7 @@ def elastic_head_on_collision(*, m1_kg: float = 2.0, m2_kg: float = 3.0, v1_mps:
     }
 
 
-def planetary_escape_orbit(*, central_mass_kg: float = 5.972e24, radius_m: float = 6.371e6) -> dict[str, float]:
+def planetary_escape_orbit(*, central_mass_kg: float = EARTH_MASS_KG, radius_m: float = EARTH_RADIUS_M) -> dict[str, float]:
     """First and second cosmic speeds for a spherical planet."""
     from ssislib.orbital_speed_reference import circular_orbit_speed, escape_speed
 
@@ -517,7 +522,7 @@ def rigid_body_rolling_energy(
     inertia_beta: float = 0.5,
     height_m: float = 2.0,
     mass_kg: float = 1.0,
-    gravity_mps2: float = 9.80665,
+    gravity_mps2: float = STANDARD_GRAVITY_MPS2,
 ) -> dict[str, float]:
     """Rolling rigid body acceleration, bottom speed, and translational/rotational split."""
     ang = _finite(incline_deg, "incline_deg", positive=True)
@@ -651,7 +656,7 @@ def two_layer_greenhouse(
     eps = _finite(emissivity, "emissivity", positive=True)
     if eps > 1.0:
         raise ValueError("emissivity must be <= 1.0")
-    sigma = 5.670374419e-8
+    sigma = STEFAN_BOLTZMANN
 
     flux_s = ((2.0 + eps) / (2.0 - eps)) * f_sol
     flux_1 = ((1.0 + eps) / (2.0 - eps)) * f_sol
@@ -793,7 +798,7 @@ def ekman_spiral_transport(
         raise ValueError("latitude_deg must be non-zero in [-90, 90]")
     rho = _finite(water_density_kg_m3, "water_density_kg_m3", positive=True)
 
-    f = abs(2.0 * 7.2921159e-5 * math.sin(math.radians(lat)))
+    f = abs(2.0 * EARTH_OMEGA_RAD_S * math.sin(math.radians(lat)))
     d_e = math.pi * math.sqrt((2.0 * az) / f)
     v0 = tau0 / (rho * math.sqrt(az * f))
     m_e = tau0 / f
@@ -828,7 +833,7 @@ def torricelli_tank_drain(
     tank_area_m2: float = 1.0,
     orifice_area_m2: float = 0.01,
     initial_height_m: float = 2.0,
-    gravity_mps2: float = 9.80665,
+    gravity_mps2: float = STANDARD_GRAVITY_MPS2,
 ) -> dict[str, float]:
     """Torricelli efflux speed and complete tank drain time."""
     a_tank = _finite(tank_area_m2, "tank_area_m2", positive=True)
@@ -1210,7 +1215,7 @@ def magnetic_rail_braking(
     resistance_ohm: float = 0.4,
     magnetic_field_t: float = 0.8,
     incline_deg: float = 30.0,
-    gravity_mps2: float = 9.80665,
+    gravity_mps2: float = STANDARD_GRAVITY_MPS2,
 ) -> dict[str, float]:
     """Eddy-current magnetic braking on inclined frictionless conducting rails."""
     t = _finite(time_s, "time_s", nonnegative=True)
@@ -1410,7 +1415,7 @@ def hydrostatic_barometric_atmosphere(
     surface_temp_k: float = 288.15,
     lapse_rate_k_per_m: float = 0.0065,
     molar_mass_kg_mol: float = 0.0289644,
-    gravity_mps2: float = 9.80665,
+    gravity_mps2: float = STANDARD_GRAVITY_MPS2,
 ) -> dict[str, float]:
     """Hydrostatic polytropic/isothermal barometric atmosphere pressure, density, and scale height."""
     z = _finite(altitude_m, "altitude_m", nonnegative=True)
@@ -1893,7 +1898,7 @@ def fick_cardiac_oxygen_uptake(
 
 def hohmann_orbital_transfer(
     *,
-    central_mass_kg: float = 5.9722e24,
+    central_mass_kg: float = EARTH_MASS_KG,
     r1_m: float = 6.771e6,
     r2_m: float = 4.2164e7,
 ) -> dict[str, float]:

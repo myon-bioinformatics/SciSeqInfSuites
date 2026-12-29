@@ -2,6 +2,7 @@
 
 import math
 
+from ssislib.exam_science_common import EARTH_OMEGA_RAD_S
 from ssislib.math_primitives import integrate_clockwise_rotation_2d, spherical_normal_rate
 from ssislib.vacuum_validation import _finite
 
@@ -9,7 +10,7 @@ from ssislib.vacuum_validation import _finite
 def coriolis_inertial_circle(
     time_s: float,
     *,
-    omega_earth_rad_s: float = 7.292115e-5,
+    omega_earth_rad_s: float = EARTH_OMEGA_RAD_S,
     latitude_deg: float = 35.0,
     vx0_mps: float = 10.0,
     vy0_mps: float = 0.0,

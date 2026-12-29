@@ -2,6 +2,7 @@
 
 import math
 
+from ssislib.exam_science_common import EXAM_GRAVITY_MPS2
 from ssislib.math_primitives import integrated_relaxation_square, integrated_relaxation_weights
 from ssislib.vacuum_validation import _finite
 
@@ -11,7 +12,7 @@ def viscous_projectile_state(
     *,
     mass_kg: float = 1.0,
     drag_coeff: float = 0.2,
-    g_mps2: float = 9.8,
+    g_mps2: float = EXAM_GRAVITY_MPS2,
     vx0_mps: float = 10.0,
     vy0_mps: float = 12.0,
 ) -> dict[str, float]:

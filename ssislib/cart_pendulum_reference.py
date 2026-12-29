@@ -2,6 +2,7 @@
 
 import math
 
+from ssislib.exam_science_common import STANDARD_GRAVITY_MPS2
 from ssislib.math_primitives import hill_saturation
 from ssislib.vacuum_validation import _finite
 
@@ -11,7 +12,7 @@ def cart_pendulum_small_oscillation(
     cart_mass_kg: float = 2.0,
     bob_mass_kg: float = 1.0,
     length_m: float = 0.8,
-    g_mps2: float = 9.8,
+    g_mps2: float = STANDARD_GRAVITY_MPS2,
 ) -> dict[str, float]:
     """Return exact small-oscillation frequency and period for a cart-pendulum system."""
     m_cart = _finite(cart_mass_kg, "cart_mass_kg", positive=True)

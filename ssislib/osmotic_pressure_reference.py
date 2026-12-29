@@ -1,6 +1,6 @@
 """Closed-form van 't Hoff osmotic pressure and hydrostatic equilibrium height reference."""
 
-from ssislib.exam_science_common import R_GAS
+from ssislib.exam_science_common import R_GAS, STANDARD_GRAVITY_MPS2
 from ssislib.vacuum_validation import _finite
 
 
@@ -10,7 +10,7 @@ def osmotic_equilibrium_height(
     vant_hoff_i: float = 2.0,
     temp_k: float = 298.15,
     density_kg_m3: float = 1000.0,
-    g_mps2: float = 9.8,
+    g_mps2: float = STANDARD_GRAVITY_MPS2,
 ) -> dict[str, float]:
     """Return van 't Hoff osmotic pressure (Pa) and equilibrium column height (m)."""
     mol_l = _finite(molarity_mol_per_l, "molarity_mol_per_l", nonnegative=True)

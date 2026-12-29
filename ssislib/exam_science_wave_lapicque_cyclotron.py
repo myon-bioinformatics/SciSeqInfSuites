@@ -4,7 +4,7 @@ Registered automatically by exam_science_catalog; do not append to its
 frozen base.
 """
 import math
-from ssislib.exam_science_common import C_LIGHT, E_CHARGE, H_PLANCK, M_ELECTRON, RYDBERG_EV, _positive_int
+from ssislib.exam_science_common import C_LIGHT, EPSILON_0, E_CHARGE, H_PLANCK, M_ELECTRON, RYDBERG_EV, _positive_int
 from ssislib.vacuum_validation import _finite
 
 
@@ -177,7 +177,7 @@ def cyclotron_larmor_radiation(
         raise ValueError("speed_mps must be < speed of light")
     q = _finite(charge_c, "charge_c", positive=True)
     m = _finite(mass_kg, "mass_kg", positive=True)
-    eps0 = 8.8541878128e-12
+    eps0 = EPSILON_0
     omega_c = (q * b) / m
     r_l = v / omega_c
     accel = omega_c * v

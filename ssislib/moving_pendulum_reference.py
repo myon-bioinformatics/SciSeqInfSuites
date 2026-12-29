@@ -11,13 +11,14 @@ non-inertial frame, eliminating constraint tension via the Euler-Lagrange equati
 
 import math
 
+from ssislib.exam_science_common import STANDARD_GRAVITY_MPS2
 from ssislib import load_vendored
 from ssislib.math_primitives import clamp_unit, complete_elliptic_k, to_polar
 from ssislib.simulation_inputs import validate_nonnegative_int
 from ssislib.vacuum_validation import _finite
 
 
-def apparent_gravity(a=0.0, g=9.80665):
+def apparent_gravity(a=0.0, g=STANDARD_GRAVITY_MPS2):
     """Return ``(g_eff, alpha)`` where ``g_eff = hypot(g, a)`` and ``alpha = atan2(a, g)``."""
     a = _finite(a, "a")
     g = _finite(g, "g", positive=True)
@@ -33,14 +34,14 @@ def sub_pendulum_length(total_length, upper_length=0.0):
     return total_length - upper_length
 
 
-def small_angle_period(length, a=0.0, g=9.80665):
+def small_angle_period(length, a=0.0, g=STANDARD_GRAVITY_MPS2):
     """Small-amplitude period ``2 * pi * sqrt(length / g_eff)``."""
     length = _finite(length, "length", positive=True)
     g_eff, _ = apparent_gravity(a=a, g=g)
     return 2.0 * math.pi * math.sqrt(length / g_eff)
 
 
-def exact_period(length, amplitude, a=0.0, g=9.80665):
+def exact_period(length, amplitude, a=0.0, g=STANDARD_GRAVITY_MPS2):
     """Exact large-amplitude period ``4 * sqrt(length / g_eff) * K(sin(amplitude / 2))``."""
     length = _finite(length, "length", positive=True)
     amplitude = _finite(amplitude, "amplitude", nonnegative=True)
@@ -53,7 +54,7 @@ def exact_period(length, amplitude, a=0.0, g=9.80665):
     return 4.0 * math.sqrt(length / g_eff) * complete_elliptic_k(k)
 
 
-def harmonic_angle(t, length, amplitude, a=0.0, g=9.80665, phase=0.0):
+def harmonic_angle(t, length, amplitude, a=0.0, g=STANDARD_GRAVITY_MPS2, phase=0.0):
     """Small-angle harmonic position ``alpha + amplitude * cos(omega_eff * t + phase)``."""
     t = _finite(t, "t")
     length = _finite(length, "length", positive=True)
@@ -64,7 +65,7 @@ def harmonic_angle(t, length, amplitude, a=0.0, g=9.80665, phase=0.0):
     return alpha + amplitude * math.cos(omega_eff * t + phase)
 
 
-def harmonic_time_to_angle(theta, length, amplitude, a=0.0, g=9.80665):
+def harmonic_time_to_angle(theta, length, amplitude, a=0.0, g=STANDARD_GRAVITY_MPS2):
     """First non-negative time in ``[0, T/2]`` reaching ``theta`` from ``alpha + amplitude`` via arccos."""
     theta = _finite(theta, "theta")
     length = _finite(length, "length", positive=True)
@@ -75,7 +76,7 @@ def harmonic_time_to_angle(theta, length, amplitude, a=0.0, g=9.80665):
     return math.acos(ratio) / omega_eff
 
 
-def separatrix_state(t, length, a=0.0, g=9.80665):
+def separatrix_state(t, length, a=0.0, g=STANDARD_GRAVITY_MPS2):
     """Exact critical (separatrix) trajectory reaching ``alpha + pi`` as ``t -> +inf`` via ``tanh`` / ``arcsin``."""
     t = _finite(t, "t")
     length = _finite(length, "length", positive=True)
@@ -90,7 +91,7 @@ def separatrix_state(t, length, a=0.0, g=9.80665):
     return {"theta": theta, "omega": omega, "alpha_dd": alpha_dd, "equilibrium": alpha}
 
 
-def angular_acceleration(theta, length, a=0.0, g=9.80665):
+def angular_acceleration(theta, length, a=0.0, g=STANDARD_GRAVITY_MPS2):
     """Exact polar Euler-Lagrange equation ``-(g_eff / length) * sin(theta - alpha)``."""
     theta = _finite(theta, "theta")
     length = _finite(length, "length", positive=True)
@@ -98,7 +99,7 @@ def angular_acceleration(theta, length, a=0.0, g=9.80665):
     return -(g_eff / length) * math.sin(theta - alpha)
 
 
-def cart_forces(cart_mass, bob_mass, length, a, theta, omega=0.0, g=9.80665):
+def cart_forces(cart_mass, bob_mass, length, a, theta, omega=0.0, g=STANDARD_GRAVITY_MPS2):
     """Cart driving force ``F`` and string tension ``T`` at state ``(theta, omega)``."""
     cart_mass = _finite(cart_mass, "cart_mass", positive=True)
     bob_mass = _finite(bob_mass, "bob_mass", positive=True)
@@ -119,7 +120,7 @@ def cart_forces(cart_mass, bob_mass, length, a, theta, omega=0.0, g=9.80665):
     }
 
 
-def simulate_rk4(length, theta0, omega0=0.0, a=0.0, g=9.80665, dt=1e-3, steps=1000):
+def simulate_rk4(length, theta0, omega0=0.0, a=0.0, g=STANDARD_GRAVITY_MPS2, dt=1e-3, steps=1000):
     """Integrate the exact polar equation of motion with fixed-step RK4."""
     length = _finite(length, "length", positive=True)
     theta = _finite(theta0, "theta0")

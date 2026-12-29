@@ -13,6 +13,7 @@ momentum conservation; it does not run a time-stepping simulation engine.
 
 import math
 
+from ssislib.exam_science_common import STANDARD_GRAVITY_MPS2
 from ssislib.math_primitives import bisect_root, clamp_unit, cos_diff
 from ssislib.vacuum_validation import _finite
 
@@ -45,7 +46,7 @@ def separation_cos(m_a, m_b, theta0=0.0):
                        0.0, c0, max_iter=100)
 
 
-def separation_state(m_a, m_b, length, g=9.80665, theta0=0.0):
+def separation_state(m_a, m_b, length, g=STANDARD_GRAVITY_MPS2, theta0=0.0):
     """Return the exact analytic state at the instant A separates from the wall."""
     m_a = _finite(m_a, "m_a", positive=True)
     m_b = _finite(m_b, "m_b", positive=True)
@@ -85,7 +86,7 @@ def separation_state(m_a, m_b, length, g=9.80665, theta0=0.0):
     }
 
 
-def floor_impact_and_apex(m_a, m_b, length, g=9.80665, theta0=0.0):
+def floor_impact_and_apex(m_a, m_b, length, g=STANDARD_GRAVITY_MPS2, theta0=0.0):
     """Return exact velocities when A reaches y=0 and max COM height after elastic bounce."""
     sep = separation_state(m_a, m_b, length, g=g, theta0=theta0)
     m_a = float(m_a)
