@@ -61,7 +61,7 @@ def unilateral_elastic_response(
     extension_velocity_meters_per_second: float,
     *,
     stiffness_newtons_per_meter: float,
-    damping_newton_seconds_per_meter: float = 0.0,
+    damping_newtons_times_seconds_per_meter: float = 0.0,
 ) -> dict[str, float]:
     """Tension-only linear spring plus passive clipped viscous damping.
 
@@ -73,7 +73,7 @@ def unilateral_elastic_response(
     x = _finite(extension_meters, "extension_meters")
     v = _finite(extension_velocity_meters_per_second, "extension velocity")
     k = _finite(stiffness_newtons_per_meter, "stiffness", positive=True)
-    c = _finite(damping_newton_seconds_per_meter, "damping", nonnegative=True)
+    c = _finite(damping_newtons_times_seconds_per_meter, "damping_newtons_times_seconds_per_meter", nonnegative=True)
     stretch = max(0.0, x)
     elastic_force = hooke_force(k, stretch)
     energy = hooke_elastic_energy(k, stretch)
