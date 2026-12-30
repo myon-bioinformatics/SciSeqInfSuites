@@ -130,11 +130,11 @@
     {
       "repository": "myon-bioinformatics/myon-bioinformatics",
       "ref": "main",
-      "commit": "f90b444383dd8c2570d36f949285f28020bba322",
+      "commit": "7e54e4706820ea51c261e76d0cf33007533d257f",
       "source": "templates/agents/SciSeqInfSuites.md",
       "destination": "AGENTS.md",
-      "blob_sha": "6fb4cc675e7776506f7f58d163ed4a8657cbb09e",
-      "sha256": "06187188bf18225946b1cb9cf1d46015d607ce7a142609ddff14d603f83a3b8a"
+      "blob_sha": "c938f974a822548a87ff689e83431d1d5d08c4b5",
+      "sha256": "851aa29fb3d5cc54f217a4913a166ccf9544357709559e368dc553938d8b9a40"
     },
     {
       "repository": "myon-bioinformatics/Ironmate",
