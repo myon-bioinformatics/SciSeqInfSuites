@@ -41,7 +41,7 @@ class TerrainMechanicsReferenceTests(unittest.TestCase):
             for v in (-4.0, -0.2, 0.0, 0.3, 4.0):
                 with self.subTest(x=x, v=v):
                     result = unilateral_elastic_response(x, v, stiffness_newtons_per_meter=20,
-                                                         damping_newton_seconds_per_meter=3)
+                                                         damping_newtons_times_seconds_per_meter=3)
                     force = result["restoring_force_newtons"]
                     energy = result["elastic_energy_joules"]
                     loss = result["dissipated_power_watts"]
@@ -57,7 +57,18 @@ class TerrainMechanicsReferenceTests(unittest.TestCase):
                                     stiffness_newtons_per_meter=20)["elastic_energy_joules"] for s in (-1, 1)]
                         self.assertAlmostEqual(force, -(energies[1]-energies[0])/(2*h), places=8)
         self.assertEqual(unilateral_elastic_response(0.1, -4, stiffness_newtons_per_meter=20,
-                         damping_newton_seconds_per_meter=3)["restoring_force_newtons"], 0)
+                         damping_newtons_times_seconds_per_meter=3)["restoring_force_newtons"], 0)
+
+    def test_explicit_damping_unit_keyword(self):
+        result = unilateral_elastic_response(extension_meters=0.1,
+            extension_velocity_meters_per_second=0.2, stiffness_newtons_per_meter=20,
+            damping_newtons_times_seconds_per_meter=3)
+        self.assertAlmostEqual(result["restoring_force_newtons"], -2.6)
+        self.assertAlmostEqual(result["elastic_energy_joules"], 0.1)
+        self.assertAlmostEqual(result["dissipated_power_watts"], 0.12)
+        with self.assertRaises(TypeError):
+            unilateral_elastic_response(0.1, 0.2, stiffness_newtons_per_meter=20,
+                damping_newton_seconds_per_meter=3)
 
     def test_energy_balance_matches_analytic_examples(self):
         for loss in (0, 4, 10):
@@ -87,7 +98,7 @@ class TerrainMechanicsReferenceTests(unittest.TestCase):
 
         def response(x, v):
             return unilateral_elastic_response(x, v, stiffness_newtons_per_meter=20,
-                                               damping_newton_seconds_per_meter=2)
+                                               damping_newtons_times_seconds_per_meter=2)
 
         def rhs(_t, state):
             x, v, _loss = state
@@ -135,7 +146,7 @@ class TerrainMechanicsReferenceTests(unittest.TestCase):
             lambda: terrain_acceleration(0, 0, support_acceleration_meters_per_second_squared=(1, 2)),
             lambda: terrain_acceleration(0, 0, gravity_meters_per_second_squared=-1),
             lambda: unilateral_elastic_response(-1, 0, stiffness_newtons_per_meter=0),
-            lambda: unilateral_elastic_response(1, 0, stiffness_newtons_per_meter=1, damping_newton_seconds_per_meter=-1),
+            lambda: unilateral_elastic_response(1, 0, stiffness_newtons_per_meter=1, damping_newtons_times_seconds_per_meter=-1),
             lambda: unilateral_elastic_response(1e308, 0, stiffness_newtons_per_meter=1e308),
             lambda: mechanical_energy_balance(mass_kilograms=1, initial_speed_meters_per_second=0,
                 final_speed_meters_per_second=0, initial_height_meters=0, final_height_meters=0,

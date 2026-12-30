@@ -11,6 +11,13 @@ class HookeLawReferenceTests(unittest.TestCase):
         self.assertAlmostEqual(hooke_force(stiffness, displacement), -10.0, places=15)
         self.assertAlmostEqual(hooke_elastic_energy(stiffness, displacement), 0.25, places=15)
 
+    def test_explicit_unit_keywords(self):
+        for function, expected in ((hooke_force, -2.0), (hooke_elastic_energy, 0.1)):
+            self.assertAlmostEqual(function(stiffness_newtons_per_meter=20, displacement_meters=0.1),
+                                   expected)
+            with self.assertRaises(TypeError):
+                function(spring_k=20, displacement_m=0.1)
+
     def test_restoring_force_sign_and_energy_evenness(self):
         self.assertLess(hooke_force(50.0, 0.1), 0.0)
         self.assertGreater(hooke_force(50.0, -0.1), 0.0)
