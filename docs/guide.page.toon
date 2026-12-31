@@ -19,27 +19,27 @@ blocks[3]:
               output,"git clone https://github.com/myon-bioinformatics/SciSeqInfSuites.git\ncd SciSeqInfSuites"
           - type: section
             title: ▶️ 実行
-            blocks[4]:
-              - type: card
-                title: 🔎 前後の配列で探す
-                text: 左右のアンカーと、間の長さの下限を渡します。
-                blocks[1]{type,text}:
-                  output,$ python -S ssis.py match input.fa --left AC --right GT --min-gap 1 --jsonl
-              - type: card
-                title: ↔️ 2つの配列を比べる
-                text: 窓幅を決めて比較します。
-                blocks[1]{type,text}:
-                  output,$ python -S ssis.py compare a.fa b.fa --alphabet dna --window 21 --summary
-              - type: card
-                title: 🔤 翻訳
-                text: 読み枠と鎖を指定します。
-                blocks[1]{type,text}:
-                  output,$ python -S ssis.py translate input.fa --frame 0 --strand + --jsonl
-              - type: card
-                title: ❓ ヘルプ
-                text: サブコマンドの一覧です。 入力ファイルを用意する前に、ここで使いたい操作名を探せます。一覧が出たら確認できたのは起動までです。比較結果はまだ作られていません。
-                blocks[1]{type,text}:
-                  output,$ python -S ssis.py --help
+            blocks[1]:
+              - type: gallery
+                label: 実行の例
+                look: wide
+                items[4]:
+                  - title: 🔎 前後の配列で探す
+                    note: 左右のアンカーと、間の長さの下限を渡します。
+                    blocks[1]{type,text}:
+                      output,$ python -S ssis.py match input.fa --left AC --right GT --min-gap 1 --jsonl
+                  - title: ↔️ 2つの配列を比べる
+                    note: 窓幅を決めて比較します。
+                    blocks[1]{type,text}:
+                      output,$ python -S ssis.py compare a.fa b.fa --alphabet dna --window 21 --summary
+                  - title: 🔤 翻訳
+                    note: 読み枠と鎖を指定します。
+                    blocks[1]{type,text}:
+                      output,$ python -S ssis.py translate input.fa --frame 0 --strand + --jsonl
+                  - title: ❓ ヘルプ
+                    note: サブコマンドの一覧です。 入力ファイルを用意する前に、ここで使いたい操作名を探せます。一覧が出たら確認できたのは起動までです。比較結果はまだ作られていません。
+                    blocks[1]{type,text}:
+                      output,$ python -S ssis.py --help
       - label: 🔬 検証ガイド
         blocks[1]:
           - type: runbook
