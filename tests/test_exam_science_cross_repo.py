@@ -451,13 +451,15 @@ class ExamScienceCrossRepo(ExamProvider, unittest.TestCase):
 
     def test_driven_oscillator_steady_and_transient(self):
         sim = self.simulator("damped_driven_oscillator")
-        ref = self.reference("damped_driven_oscillator", "damped_driven_oscillator_steady")()
+        parameters = {"stiffness_newtons_per_meter": 16.0,
+                      "damping_newtons_times_seconds_per_meter": 0.4}
+        ref = self.reference("damped_driven_oscillator", "damped_driven_oscillator_steady")(**parameters)
         fields = ("x_m", "v_mps")
-        runs, _ = self.runs(sim, fields)
+        runs, _ = self.runs(sim, fields, parameters)
         self.assertEqual([runs[0]["samples"][0][k] for k in fields], [0., 0.])
         self.self_convergence(runs, fields, 4)
         amp, phase, omega = ref["amplitude_m"], ref["phase_lag_rad"], 4.0
-        runs, end = self.runs(sim, fields, {"x0_m": amp * math.cos(phase),
+        runs, end = self.runs(sim, fields, {**parameters, "x0_m": amp * math.cos(phase),
                                              "v0_mps": amp * omega * math.sin(phase)})
         expected = [{"x_m": amp * math.cos(omega * end * i / 16 - phase),
                      "v_mps": -amp * omega * math.sin(omega * end * i / 16 - phase)}
@@ -905,8 +907,8 @@ class ExamScienceCrossRepo(ExamProvider, unittest.TestCase):
         unbound = self.simulator("kepler_orbit")(duration_s=.1, v_perp0_mps=2.)
         self.assertGreater(unbound["specific_energy_j_per_kg"], 0.)
         with self.assertRaises(ValueError):
-            self.reference("damped_driven_oscillator", "damped_driven_oscillator_steady")(damping_c=0.)
-        transient = self.simulator("damped_driven_oscillator")(duration_s=.1, damping_c=0.)
+            self.reference("damped_driven_oscillator", "damped_driven_oscillator_steady")(damping_newtons_times_seconds_per_meter=0.)
+        transient = self.simulator("damped_driven_oscillator")(duration_s=.1, damping_newtons_times_seconds_per_meter=0.)
         self.assertTrue(math.isfinite(transient["x_m"]))
         # The current analytic rail API is restricted to nonnegative speed,
         # whereas FFSS also allows a signed velocity. Do not compare outside
