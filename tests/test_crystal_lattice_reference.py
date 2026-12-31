@@ -9,6 +9,8 @@ from ssislib.crystal_lattice_reference import (
     bloch_ring_spectrum,
     crystallographic_restriction_check,
     lattice_2d_dispersion,
+    mass_spring_ring_spectrum,
+    mass_spring_ring_mode_state,
 )
 
 
@@ -76,6 +78,63 @@ class CrystalLatticeReferenceTests(unittest.TestCase):
         # Check the independent sine component as well as the real one.
         result = lattice_2d_dispersion(K, 1e-9, lattice="honeycomb")
         self.assertAlmostEqual(result["band_gap_ev"] / 3e-9, 1.0, places=6)
+
+    def test_mass_spring_ring_spectrum_and_cyclic_matrix(self) -> None:
+        for n in (3, 4, 5, 6, 7, 8, 31, 256):
+            omega = mass_spring_ring_spectrum(n, mass_kg=2, spring_constant_newtons_per_meter=8)["omega_by_k_rad_per_s"]
+            self.assertEqual(omega[0], 0)
+            self.assertAlmostEqual(sum(w*w for w in omega), 8*n, places=10)
+            for k in range(1, n):
+                self.assertEqual(omega[k], omega[n-k])
+                v = [complex(math.cos(math.tau*k*j/n), math.sin(math.tau*k*j/n)) for j in range(n)]
+                for j in range(n):
+                    residual = 4*(2*v[j]-v[j-1]-v[(j+1)%n])-omega[k]**2*v[j]
+                    self.assertLess(abs(residual), 4e-11)
+        self.assertEqual(mass_spring_ring_spectrum(4)["omega_by_k_rad_per_s"][-2], 2.0)
+        # κ/m may overflow or underflow although the frequency is representable.
+        self.assertTrue(math.isfinite(mass_spring_ring_spectrum(3, mass_kg=1e-200, spring_constant_newtons_per_meter=1e200)["omega_by_k_rad_per_s"][1]))
+        self.assertGreater(mass_spring_ring_spectrum(3, mass_kg=1e200, spring_constant_newtons_per_meter=1e-200)["omega_by_k_rad_per_s"][1], 0)
+
+    def test_mass_spring_ring_motion_conserves_energy_and_shift(self) -> None:
+        def energy(state, mass, spring):
+            x, v = state["displacements_m"], state["velocities_mps"]
+            return mass/2*sum(y*y for y in v)+spring/2*sum((x[j]-x[j-1])**2 for j in range(len(x)))
+
+        for n in (3, 4, 6, 7):
+            for k in range(n):
+                args = dict(mass_kg=2, spring_constant_newtons_per_meter=8, amplitude_m=0.7, initial_modal_velocity_mps=-0.3, phase_rad=0.37)
+                initial = mass_spring_ring_mode_state(n, k, 0, **args)
+                for t in (0.01, 0.23, 2.0):
+                    current = mass_spring_ring_mode_state(n, k, t, **args)
+                    self.assertAlmostEqual(energy(current, 2, 8), energy(initial, 2, 8), places=11)
+                    # Independently evaluate local acceleration using central time difference.
+                    dt = 1e-5
+                    before = mass_spring_ring_mode_state(n, k, t-dt, **args)
+                    after = mass_spring_ring_mode_state(n, k, t+dt, **args)
+                    shifted = mass_spring_ring_mode_state(n, k, t, **{**args, "phase_rad":0.37+math.tau*k/n})
+                    x = current["displacements_m"]
+                    for j in range(n):
+                        self.assertAlmostEqual((after["velocities_mps"][j]-before["velocities_mps"][j])/(2*dt), 4*(x[j-1]-2*x[j]+x[(j+1)%n]), delta=2e-8)
+                        self.assertAlmostEqual(shifted["displacements_m"][j], x[(j+1)%n], places=12)
+        for k, spring in ((0, 1), (2, 0)):
+            zero = mass_spring_ring_mode_state(4, k, 2, amplitude_m=1, initial_modal_velocity_mps=3, spring_constant_newtons_per_meter=spring)
+            self.assertEqual(zero["omega_rad_per_s"], 0.0)
+            self.assertEqual(zero["displacements_m"][0], 7.0)
+            self.assertEqual(zero["velocities_mps"][0], 3.0)
+
+    def test_mass_spring_ring_refuses_invalid_inputs(self) -> None:
+        for n in (True, 2, 257, 4.5):
+            with self.assertRaises(ValueError):
+                mass_spring_ring_spectrum(n)
+        for mass, spring in ((0,1),(-1,1),(1,-1),(1,math.nan),(math.inf,1),(True,1),(5e-324,1e308)):
+            with self.assertRaises(ValueError):
+                mass_spring_ring_spectrum(4, mass_kg=mass, spring_constant_newtons_per_meter=spring)
+        for k, time in ((-1,0),(4,0),(True,0),(0,-1),(0,math.inf)):
+            with self.assertRaises(ValueError):
+                mass_spring_ring_mode_state(4,k,time)
+        for name in ("amplitude_m","initial_modal_velocity_mps","phase_rad"):
+            with self.assertRaises(ValueError):
+                mass_spring_ring_mode_state(4,1,0,**{name: math.nan})
 
     def test_invalid_inputs_rejected(self) -> None:
         with self.assertRaises(ValueError):
