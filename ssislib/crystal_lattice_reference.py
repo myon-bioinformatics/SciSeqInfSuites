@@ -68,13 +68,16 @@ def bloch_ring_spectrum(
     alpha = _finite(on_site_ev, "on_site_ev")
     beta = _finite(hopping_ev, "hopping_ev")
 
+    # Quarter-turn cosine zeros are exact by integer index, not by
+    # discarding arbitrary small (but meaningful) energy values.
     levels = [
-        alpha + 2.0 * beta * math.cos(math.tau * k / n)
+        alpha if (4 * k == n or 4 * k == 3 * n)
+        else alpha + 2.0 * beta * math.cos(math.tau * k / n)
         for k in range(n)
     ]
-    cleaned = [0.0 if abs(v) < 1e-15 else v for v in levels]
-    sorted_levels = sorted(cleaned)
-    trace = math.fsum(cleaned)
+    sorted_levels = sorted(levels)
+    # The sum of all roots of unity is zero for n > 1.
+    trace = n * alpha if n > 1 else levels[0]
     bandwidth = sorted_levels[-1] - sorted_levels[0]
     return {
         "schema": "ssis-bloch-ring/1",
@@ -82,9 +85,9 @@ def bloch_ring_spectrum(
         "angle_step_deg": 360.0 / n,
         "on_site_ev": alpha,
         "hopping_ev": beta,
-        "levels_by_k": cleaned,
+        "levels_by_k": levels,
         "sorted_levels_ev": sorted_levels,
-        "trace_ev": 0.0 if abs(trace) < 1e-15 else trace,
+        "trace_ev": trace,
         "bandwidth_ev": bandwidth,
     }
 
@@ -111,7 +114,7 @@ def lattice_2d_dispersion(
             "symmetry": "C4_gaussian",
             "kx_rad": kx,
             "ky_rad": ky,
-            "energy_ev": 0.0 if abs(energy) < 1e-15 else energy,
+            "energy_ev": energy,
         }
     if lattice == "triangular":
         energy = alpha + 2.0 * beta * (math.cos(kx) + 2.0 * math.cos(0.5 * kx) * math.cos(0.5 * _SQRT3 * ky))
@@ -121,13 +124,14 @@ def lattice_2d_dispersion(
             "symmetry": "C6_eisenstein",
             "kx_rad": kx,
             "ky_rad": ky,
-            "energy_ev": 0.0 if abs(energy) < 1e-15 else energy,
+            "energy_ev": energy,
         }
     if lattice == "honeycomb":
         cx = math.cos(0.5 * _SQRT3 * kx)
-        cy = math.cos(1.5 * ky)
-        radicand = 1.0 + 4.0 * cx * cy + 4.0 * cx * cx
-        sf = math.sqrt(max(0.0, radicand))
+        angle = 1.5 * ky
+        # |1 + 2 cx exp(i angle)| avoids squaring/cancelling O(1)
+        # terms to recover a small gap near a Dirac point.
+        sf = math.hypot(1.0 + 2.0 * cx * math.cos(angle), 2.0 * cx * math.sin(angle))
         mag = abs(beta) * sf
         return {
             "schema": "ssis-lattice-2d-dispersion/1",

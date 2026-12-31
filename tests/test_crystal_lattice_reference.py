@@ -52,6 +52,31 @@ class CrystalLatticeReferenceTests(unittest.TestCase):
         self.assertAlmostEqual(dirac["structure_factor_abs"], 0.0, places=12)
         self.assertAlmostEqual(dirac["band_gap_ev"], 0.0, places=12)
 
+    def test_small_nonzero_energies_are_not_clipped(self) -> None:
+        for alpha in (1e-20, -1e-20):
+            result = bloch_ring_spectrum(4, on_site_ev=alpha, hopping_ev=0.0)
+            self.assertEqual(result["levels_by_k"], [alpha] * 4)
+            self.assertEqual(result["trace_ev"], 4 * alpha)
+            result = bloch_ring_spectrum(4, on_site_ev=alpha, hopping_ev=1e-20)
+            self.assertEqual(result["levels_by_k"][1::2], [alpha, alpha])
+        for lattice, factor in (("square", 4), ("triangular", 6)):
+            for hopping in (1e-20, -1e-20):
+                result = lattice_2d_dispersion(0.0, 0.0, lattice=lattice, hopping_ev=hopping)
+                self.assertAlmostEqual(result["energy_ev"] / hopping, factor, places=12)
+        self.assertEqual(bloch_ring_spectrum(1, on_site_ev=1.0, hopping_ev=-0.5)["trace_ev"], 0.0)
+
+    def test_honeycomb_resolves_small_nonzero_dirac_gap(self) -> None:
+        K = 4.0 * math.pi / (3.0 * math.sqrt(3.0))
+        for delta in (1e-12, -1e-12, 1e-9, -1e-9, 1e-7):
+            kx = K + delta
+            expected = abs(1.0 + 2.0 * math.cos(0.5 * math.sqrt(3.0) * kx))
+            result = lattice_2d_dispersion(kx, 0.0, lattice="honeycomb")
+            self.assertGreater(result["band_gap_ev"], 0.0)
+            self.assertAlmostEqual(result["band_gap_ev"] / (2.0 * expected), 1.0, places=12)
+        # Check the independent sine component as well as the real one.
+        result = lattice_2d_dispersion(K, 1e-9, lattice="honeycomb")
+        self.assertAlmostEqual(result["band_gap_ev"] / 3e-9, 1.0, places=6)
+
     def test_invalid_inputs_rejected(self) -> None:
         with self.assertRaises(ValueError):
             crystallographic_restriction_check(0)
