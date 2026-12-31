@@ -283,7 +283,7 @@ class TestExamScienceReferences(unittest.TestCase):
         with self.assertRaises(ValueError):
             logistic_growth_state(0.5, carrying_capacity=-10.0)
         with self.assertRaises(ValueError):
-            damped_driven_oscillator_steady(4.0, damping_c=0.0, spring_k=16.0, mass_kg=1.0)
+            damped_driven_oscillator_steady(4.0, damping_newtons_times_seconds_per_meter=0.0, stiffness_newtons_per_meter=16.0, mass_kg=1.0)
         with self.assertRaises(ValueError):
             charged_particle_cyclotron_drift(0.5, bz_tesla=0.0)
         with self.assertRaises(ValueError):
@@ -294,10 +294,18 @@ class TestExamScienceReferences(unittest.TestCase):
             two_body_thermal_state(1.0, conductance_w_per_k=0.0)
 
     def test_damped_driven_oscillator_steady(self) -> None:
-        res = damped_driven_oscillator_steady(4.0, mass_kg=1.0, damping_c=0.4, spring_k=16.0, drive_force_n=2.0)
+        res = damped_driven_oscillator_steady(4.0, mass_kg=1.0, damping_newtons_times_seconds_per_meter=0.4, stiffness_newtons_per_meter=16.0, drive_force_n=2.0)
         self.assertAlmostEqual(res["omega0_rad_s"], 4.0, places=12)
         self.assertAlmostEqual(res["amplitude_m"], 2.0 / (0.4 * 4.0), places=12)
         self.assertAlmostEqual(res["phase_lag_rad"], math.pi / 2.0, places=12)
+        self.assertAlmostEqual(res["q_factor"], 10.0, places=12)
+        for key in ("spring_k", "damping_c"):
+            with self.subTest(key=key), self.assertRaises(TypeError):
+                damped_driven_oscillator_steady(**{key: 1.0})
+        for key, value in (("stiffness_newtons_per_meter", 0.0),
+                           ("damping_newtons_times_seconds_per_meter", -1.0)):
+            with self.subTest(key=key), self.assertRaisesRegex(ValueError, key):
+                damped_driven_oscillator_steady(**{key: value})
 
     def test_charged_particle_cyclotron_drift_work_energy(self) -> None:
         res = charged_particle_cyclotron_drift(1.25)

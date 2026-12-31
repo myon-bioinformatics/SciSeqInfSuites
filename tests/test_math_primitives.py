@@ -415,7 +415,7 @@ class MathPrimitivesTests(unittest.TestCase):
         self.assertGreater(math.hypot(spin["mx"], spin["my"]), 0.0)
         self.assertAlmostEqual(spin["mx"] ** 2 + spin["my"] ** 2 + spin["mz"] ** 2, 1.0, places=14)
 
-        osc = damped_driven_oscillator_steady(4.0 + 1e-10, mass_kg=1.0, damping_c=0.4, spring_k=16.0)
+        osc = damped_driven_oscillator_steady(4.0 + 1e-10, mass_kg=1.0, damping_newtons_times_seconds_per_meter=0.4, stiffness_newtons_per_meter=16.0)
         self.assertGreater(osc["phase_lag_rad"], 0.0)
         self.assertGreater(foucault_pendulum_precession()["precession_period_s"], 0.0)
         self.assertGreater(geostrophic_equilibrium_state()["rossby_radius_m"], 0.0)

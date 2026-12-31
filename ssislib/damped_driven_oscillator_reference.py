@@ -10,15 +10,15 @@ def damped_driven_oscillator_steady(
     drive_omega_rad_s: float = 4.0,
     *,
     mass_kg: float = 1.0,
-    damping_c: float = 0.4,
-    spring_k: float = 16.0,
+    damping_newtons_times_seconds_per_meter: float = 0.4,
+    stiffness_newtons_per_meter: float = 16.0,
     drive_force_n: float = 2.0,
 ) -> dict[str, float]:
     """Return steady-state amplitude, phase lag, Q-factor, and peak resonance frequency."""
     wd = _finite(drive_omega_rad_s, "drive_omega_rad_s", positive=True)
     m = _finite(mass_kg, "mass_kg", positive=True)
-    c = _finite(damping_c, "damping_c", nonnegative=True)
-    k = _finite(spring_k, "spring_k", positive=True)
+    c = _finite(damping_newtons_times_seconds_per_meter, "damping_newtons_times_seconds_per_meter", nonnegative=True)
+    k = _finite(stiffness_newtons_per_meter, "stiffness_newtons_per_meter", positive=True)
     f0 = _finite(drive_force_n, "drive_force_n", nonnegative=True)
 
     omega0 = math.sqrt(k / m)
