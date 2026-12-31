@@ -1,6 +1,7 @@
 """Closed-form crystallographic restriction, C_N Bloch ring spectra, and 2D lattice dispersions.
 
 Pure analytic reference (stdlib only), reusing ``ssislib.vacuum_validation._finite``:
+- Periodic mass-spring ring: C_N normal frequencies and exact real standing-wave evolution.
 - Crystallographic restriction theorem: 2D rotation trace ``2 cos(2π/n)`` is an integer iff
   ``n in {1, 2, 3, 4, 6}`` (oblique, rectangular, hexagonal/Eisenstein Z[ω], square/Gaussian Z[i]).
 - Exact tight-binding Bloch ring spectrum for a C_N ring (e.g. N=4 square 90°, N=6 benzene 60°).
@@ -12,11 +13,14 @@ from __future__ import annotations
 
 import math
 
+from ssislib.math_primitives import harmonic_state
 from ssislib.vacuum_validation import _finite
 
 __all__ = (
     "crystallographic_restriction_check",
     "bloch_ring_spectrum",
+    "mass_spring_ring_spectrum",
+    "mass_spring_ring_mode_state",
     "lattice_2d_dispersion",
 )
 
@@ -89,6 +93,75 @@ def bloch_ring_spectrum(
         "sorted_levels_ev": sorted_levels,
         "trace_ev": trace,
         "bandwidth_ev": bandwidth,
+    }
+
+
+def mass_spring_ring_spectrum(
+    sites: int,
+    *,
+    mass_kg: float = 1.0,
+    spring_constant_newtons_per_meter: float = 1.0,
+) -> dict[str, object]:
+    """Normal frequencies of N identical scalar masses with nearest-neighbor ring springs.
+
+    The acceleration is (κ/m)(u[j-1] - 2u[j] + u[j+1]), with periodic indices.
+    The cyclic character exp(2πikj/N) has ω_k = 2 sqrt(κ/m) sin(πk/N).
+    The free translation k=0 is a zero-frequency mode; k and N-k are degenerate.
+    The N>=3 convention excludes rings with ambiguous duplicate bonds.
+    """
+    n = _check_int(sites, "sites", low=3, high=256)
+    mass = _finite(mass_kg, "mass_kg", positive=True)
+    spring = _finite(spring_constant_newtons_per_meter, "spring_constant_newtons_per_meter", nonnegative=True)
+    # Evaluate square roots before division: the ratio κ/m itself can overflow
+    # even when its square root is representable. Fold conjugate mode indices.
+    scale = math.sqrt(spring) / math.sqrt(mass)
+    frequencies = [0.0] + [scale * (2.0 * math.sin(math.pi * min(k, n-k) / n)) for k in range(1, n)]
+    if not all(math.isfinite(omega) for omega in frequencies):
+        raise ValueError("ring frequencies must stay finite")
+    return {
+        "schema": "ssis-mass-spring-ring/1",
+        "sites": n,
+        "mass_kg": mass,
+        "spring_constant_newtons_per_meter": spring,
+        "omega_by_k_rad_per_s": frequencies,
+    }
+
+
+def mass_spring_ring_mode_state(
+    sites: int,
+    mode: int,
+    time_s: float,
+    *,
+    mass_kg: float = 1.0,
+    spring_constant_newtons_per_meter: float = 1.0,
+    amplitude_m: float = 1.0,
+    initial_modal_velocity_mps: float = 0.0,
+    phase_rad: float = 0.0,
+) -> dict[str, object]:
+    """Evolve one real standing wave cos(2πkj/N + phase), including translation.
+
+    Amplitude and modal velocity multiply the same dimensionless site pattern.
+    This is one exact mode, not a solver for arbitrary initial conditions.
+    """
+    spectrum = mass_spring_ring_spectrum(
+        sites, mass_kg=mass_kg, spring_constant_newtons_per_meter=spring_constant_newtons_per_meter)
+    k = _check_int(mode, "mode", low=0, high=sites-1)
+    phase = math.remainder(_finite(phase_rad, "phase_rad"), math.tau)
+    omega = spectrum["omega_by_k_rad_per_s"][k]
+    position, velocity = harmonic_state(amplitude_m, initial_modal_velocity_mps, omega, time_s)
+    pattern = [math.cos(math.tau * ((k * j) % sites) / sites + phase) for j in range(sites)]
+    displacements = [position * value for value in pattern]
+    velocities = [velocity * value for value in pattern]
+    if not all(map(math.isfinite, (*displacements, *velocities))):
+        raise ValueError("ring mode state must stay finite")
+    return {
+        "schema": "ssis-mass-spring-ring-mode/1",
+        "sites": sites,
+        "mode": k,
+        "time_s": float(time_s),
+        "omega_rad_per_s": omega,
+        "displacements_m": displacements,
+        "velocities_mps": velocities,
     }
 
 
