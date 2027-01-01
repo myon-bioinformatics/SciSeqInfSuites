@@ -32,6 +32,55 @@ def hoop_zero_angle_rad() -> float:
     return math.acos((math.sqrt(5.0) - 1.0) / 2.0)
 
 
+def _polar_angle(phi_rad: float) -> float:
+    phi = _finite(phi_rad, "phi_rad", nonnegative=True)
+    if phi >= math.pi:
+        raise ValueError("phi_rad must be < pi (membrane formulas singular at the south pole)")
+    return phi
+
+
+def _surface_load_state(phi, radius, q, pressure, thickness=None) -> dict[str, float | str]:
+    """One force solution; stresses are defined only when thickness is known."""
+    cos_phi, sin_phi = math.cos(phi), math.sin(phi)
+    n_phi = -q * radius / (1.0 + cos_phi) + pressure * radius / 2.0
+    n_theta = q * radius * (1.0 / (1.0 + cos_phi) - cos_phi) + pressure * radius / 2.0
+    return {
+        "phi_rad": phi,
+        "parallel_radius_m": radius * sin_phi,
+        "surface_load_n_m2": q,
+        "n_phi_n_per_m": n_phi,
+        "n_theta_n_per_m": n_theta,
+        **({"sigma_phi_pa": n_phi / thickness, "sigma_theta_pa": n_theta / thickness}
+           if thickness is not None else {}),
+        "hoop_regime": "tensile" if n_theta > 0.0 else "compressive" if n_theta < 0.0 else "zero",
+        "ring_tension_n": -n_phi * cos_phi * radius * sin_phi,
+        "hoop_zero_angle_rad": hoop_zero_angle_rad(),
+    }
+
+
+def spherical_dome_membrane_from_surface_load(
+    phi_rad: float,
+    *,
+    radius_m: float,
+    surface_load_newtons_per_square_meter: float,
+    pressure_pa: float = 0.0,
+) -> dict[str, float | str]:
+    """Membrane and continuous ring forces for directly supplied self-weight per area.
+
+    The surface load is N/m² and may be zero. No material density, gravity
+    or thickness is inferred; stresses therefore are not returned. Pressure,
+    geometry, sign convention and ring tension use the same closed form as
+    spherical_dome_membrane_state. This is not a discrete masonry or chain
+    capacity model.
+    """
+    phi = _polar_angle(phi_rad)
+    radius = _finite(radius_m, "radius_m", positive=True)
+    q = _finite(surface_load_newtons_per_square_meter,
+                "surface_load_newtons_per_square_meter", nonnegative=True)
+    pressure = _finite(pressure_pa, "pressure_pa")
+    return _surface_load_state(phi, radius, q, pressure)
+
+
 def spherical_dome_membrane_state(
     phi_rad: float = 0.0,
     *,
@@ -48,9 +97,7 @@ def spherical_dome_membrane_state(
     ``T = -N_phi * cos(phi) * R * sin(phi)`` (positive = tension needed,
     i.e. outward thrust from a compressive meridian).
     """
-    phi = _finite(phi_rad, "phi_rad", nonnegative=True)
-    if phi >= math.pi:
-        raise ValueError("phi_rad must be < pi (membrane formulas singular at the south pole)")
+    phi = _polar_angle(phi_rad)
     radius = _finite(radius_m, "radius_m", positive=True)
     thickness = _finite(thickness_m, "thickness_m", positive=True)
     density = _finite(density_kg_m3, "density_kg_m3", nonnegative=True)
@@ -58,18 +105,4 @@ def spherical_dome_membrane_state(
     pressure = _finite(pressure_pa, "pressure_pa")
 
     q = density * gravity * thickness  # N/m^2 of shell surface
-    cos_phi, sin_phi = math.cos(phi), math.sin(phi)
-    n_phi = -q * radius / (1.0 + cos_phi) + pressure * radius / 2.0
-    n_theta = q * radius * (1.0 / (1.0 + cos_phi) - cos_phi) + pressure * radius / 2.0
-    return {
-        "phi_rad": phi,
-        "parallel_radius_m": radius * sin_phi,
-        "surface_load_n_m2": q,
-        "n_phi_n_per_m": n_phi,
-        "n_theta_n_per_m": n_theta,
-        "sigma_phi_pa": n_phi / thickness,
-        "sigma_theta_pa": n_theta / thickness,
-        "hoop_regime": "tensile" if n_theta > 0.0 else "compressive" if n_theta < 0.0 else "zero",
-        "ring_tension_n": -n_phi * cos_phi * radius * sin_phi,
-        "hoop_zero_angle_rad": hoop_zero_angle_rad(),
-    }
+    return _surface_load_state(phi, radius, q, pressure, thickness)
