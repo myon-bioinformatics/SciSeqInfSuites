@@ -10,7 +10,12 @@ dependencies = []
 ssis = "ssis:main"
 
 [dependency-groups]
-dev = ["pytest>=9.1.1"]
+dev = [
+    "pytest>=9.1.1",
+    # Opt-in local/PR-precheck test selection only: plain pytest is unchanged
+    # without --selective, and CI/main/weekly lanes always run the full suite.
+    "pytest-selective==1.13.0",
+]
 
 # Vendored/source runtime has no dependencies. uv manages contributor tools only.
 [tool.uv]
