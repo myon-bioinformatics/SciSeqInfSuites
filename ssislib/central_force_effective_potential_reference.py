@@ -147,11 +147,14 @@ def central_force_turning_points(
             disc = kk * kk + 2.0 * energy * h * h
             if disc >= 0.0:
                 root_disc = math.sqrt(disc)
-                for sign in (-1.0, 1.0):
-                    r = (-kk + sign * root_disc) / (2.0 * energy)
-                    if r > 0.0:
-                        roots.append(r)
-                roots.sort()
+                far = (-kk - root_disc) / (2.0 * energy)
+                # Rationalise the cancelling root (-k + sqrt(disc))/(2E).
+                # Close to E=0, the subtraction can round to zero and lose
+                # a real turning point. Divide before multiplying by h to
+                # avoid squaring h unnecessarily. Keep the repeated root
+                # identical at the circular limit (disc == 0).
+                near = far if root_disc == 0.0 else h * (h / (kk + root_disc))
+                roots = sorted(r for r in (far, near) if r > 0.0)
     else:
         coeff = 0.5 * (h * h - kk)
         if coeff != 0.0 and energy != 0.0 and (coeff > 0.0) == (energy > 0.0):
