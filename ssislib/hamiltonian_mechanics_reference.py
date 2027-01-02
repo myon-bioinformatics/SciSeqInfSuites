@@ -1,5 +1,7 @@
 """Closed-form Hamiltonian mechanics reference for 1-DOF / SHO physics.
 
+Spring stiffness is in newtons per metre (N/m).
+
 Provides H(q,p)=p²/(2m)+V(q), Hamilton equations, conserved phase-space
 orbits for the simple harmonic oscillator, and a Hamilton–Jacobi residual
 check for the known principal function. Optional thin-optics Snell identity
@@ -21,13 +23,13 @@ def sho_hamiltonian(
     p_kg_mps: float,
     *,
     mass_kg: float = 1.0,
-    spring_k: float = 4.0,
+    stiffness_newtons_per_meter: float = 4.0,
 ) -> dict[str, float]:
     """Return H, V, T and Hamilton RHS ḣq=∂H/∂p, ṗ=−∂H/∂q for a SHO."""
     q = _finite(q_m, "q_m")
     p = _finite(p_kg_mps, "p_kg_mps")
     m = _finite(mass_kg, "mass_kg", positive=True)
-    k = _finite(spring_k, "spring_k", positive=True)
+    k = _finite(stiffness_newtons_per_meter, "stiffness_newtons_per_meter", positive=True)
 
     kinetic = (p * p) / (2.0 * m)
     potential = 0.5 * k * q * q
@@ -51,13 +53,13 @@ def sho_phase_orbit(
     *,
     energy_j: float = 2.0,
     mass_kg: float = 1.0,
-    spring_k: float = 4.0,
+    stiffness_newtons_per_meter: float = 4.0,
     samples: int = 8,
 ) -> dict[str, float | list[dict[str, float]]]:
     """Sample the conserved-H ellipse q²/(2E/k) + p²/(2mE) = 1."""
     energy = _finite(energy_j, "energy_j", positive=True)
     m = _finite(mass_kg, "mass_kg", positive=True)
-    k = _finite(spring_k, "spring_k", positive=True)
+    k = _finite(stiffness_newtons_per_meter, "stiffness_newtons_per_meter", positive=True)
     if isinstance(samples, bool) or not isinstance(samples, int) or samples < 3:
         raise ValueError("samples must be an integer >= 3")
 
@@ -71,7 +73,7 @@ def sho_phase_orbit(
         theta = 2.0 * math.pi * i / samples
         q = a_q * math.cos(theta)
         p = a_p * math.sin(theta)
-        row = sho_hamiltonian(q, p, mass_kg=m, spring_k=k)
+        row = sho_hamiltonian(q, p, mass_kg=m, stiffness_newtons_per_meter=k)
         h_min = min(h_min, row["hamiltonian_j"])
         h_max = max(h_max, row["hamiltonian_j"])
         points.append(
@@ -100,7 +102,7 @@ def sho_hamilton_jacobi_residual(
     *,
     energy_j: float = 2.0,
     mass_kg: float = 1.0,
-    spring_k: float = 4.0,
+    stiffness_newtons_per_meter: float = 4.0,
 ) -> dict[str, float]:
     """Check ∂S/∂t + H(q, ∂S/∂q) = 0 for the SHO principal function.
 
@@ -112,7 +114,7 @@ def sho_hamilton_jacobi_residual(
     t = _finite(time_s, "time_s")
     energy = _finite(energy_j, "energy_j", positive=True)
     m = _finite(mass_kg, "mass_kg", positive=True)
-    k = _finite(spring_k, "spring_k", positive=True)
+    k = _finite(stiffness_newtons_per_meter, "stiffness_newtons_per_meter", positive=True)
 
     turning = math.sqrt(2.0 * energy / k)
     if abs(q) >= turning:
@@ -123,7 +125,7 @@ def sho_hamilton_jacobi_residual(
     # W = ∫ p dq' (indefinite not needed); HJ only uses ∂S/∂q = p and ∂S/∂t.
     dS_dq = p
     dS_dt = -energy
-    h_on_char = sho_hamiltonian(q, dS_dq, mass_kg=m, spring_k=k)["hamiltonian_j"]
+    h_on_char = sho_hamiltonian(q, dS_dq, mass_kg=m, stiffness_newtons_per_meter=k)["hamiltonian_j"]
     residual = dS_dt + h_on_char
     return {
         "q_m": q,
