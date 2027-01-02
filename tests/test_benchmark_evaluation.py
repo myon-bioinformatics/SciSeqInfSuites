@@ -6,6 +6,7 @@ from contextlib import redirect_stdout; from pathlib import Path; from types imp
 
 from tools import benchmark_evaluation as evaluation
 from scripts import benchmark_iupac_masks as iupac
+from ssislib import load_vendored
 
 
 class BenchmarkEvaluationTests(unittest.TestCase):
@@ -34,8 +35,9 @@ class BenchmarkEvaluationTests(unittest.TestCase):
                 self.assertNotIn(directory, json.dumps(denied))
 
     def test_historical_iupac_real_observations(self):
-        path = Path(__file__).resolve().parents[1] / "docs/iupac-mask-measurement.json"
-        source = json.loads(path.read_text(encoding="utf-8"))
+        path = Path(__file__).resolve().parents[1] / "docs/iupac-mask-measurement.toon"
+        codec = load_vendored("ssis_json_structure", "vendor/json_structure.py")
+        source = codec.parse_toon(path.read_text(encoding="utf-8"))
         result = iupac.replay_iupac(source)
         self.assertEqual(result["source_metadata"]["python"], "3.12.14")
         expected = {"whole": (-15939901, -16629191, -13851706, -6910419, 136666867),
@@ -57,7 +59,7 @@ class BenchmarkEvaluationTests(unittest.TestCase):
             self.assertEqual(plan["given_true"]["numerator"], 5)
             self.assertEqual(plan["given_false"]["numerator"], 4)
             self.assertEqual(row["order_evidence"], "documented_plan_only")
-        self.assertEqual(json.loads(path.read_text(encoding="utf-8")), source)
+        self.assertEqual(codec.parse_toon(path.read_text(encoding="utf-8")), source)
 
     def test_missing_ties_and_large_adverse_tail_are_not_hidden(self):
         rows = [
