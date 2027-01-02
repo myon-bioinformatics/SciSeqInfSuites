@@ -79,10 +79,12 @@ def replay_iupac(document):
 
 def main(argv=()):
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--replay", type=Path, help="re-evaluate stored historical measurement JSON")
+    parser.add_argument("--replay", type=Path, help="re-evaluate stored historical measurement TOON or JSON")
     args = parser.parse_args(argv)
     if args.replay is not None:
-        print(json.dumps(replay_iupac(json.loads(args.replay.read_text(encoding="utf-8"))),
+        structure = load_vendored("ssis_json_structure", "vendor/json_structure.py")
+        document = structure.parse_json_or_toon(args.replay.read_text(encoding="utf-8"))
+        print(json.dumps(replay_iupac(document),
                          indent=2, allow_nan=False))
         return
     facts = environment()

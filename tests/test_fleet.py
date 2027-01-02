@@ -367,3 +367,15 @@ class SharedFailureHandoffTests(unittest.TestCase):
                               return_value=SimpleNamespace(stdout=output)) as run:
                 self.assertEqual(helper.cmd_tracked_bytecode(), expected)
             self.assertEqual(run.call_args.args[0].argv[:4], ("git", "ls-files", "-z", "--"))
+
+
+class BrandManifestTests(unittest.TestCase):
+    def test_brand_manifest_retains_exact_provenance_and_prior_fields(self):
+        from hashlib import sha256
+        codec = load_vendored("ssis_json_structure", "vendor/json_structure.py")
+        data = codec.parse_toon((ROOT / "docs/brand/manifest.toon").read_text(encoding="utf-8"))
+        self.assertEqual(sha256(data.pop("provenance_markdown").encode("utf-8")).hexdigest(),
+                         "f0db5ffbeb3269084e357fcbc2a91a4822c85809b05073fd4b00ede8e56f3280")
+        prior = json.dumps(data, sort_keys=True, ensure_ascii=False, separators=(",", ":"), allow_nan=False).encode("utf-8")
+        self.assertEqual(sha256(prior).hexdigest(),
+                         "9dbc58b9332a209b4e08e8bc2b00f104a706c4dce3f2339c7bf12402649e3cf2")

@@ -27,7 +27,7 @@ net process-memory reduction is claimed.
 
 ## Local timing experiment
 
-Raw samples and environment are in [iupac-mask-measurement.json](iupac-mask-measurement.json).
+Raw samples and environment are in [iupac-mask-measurement.toon](iupac-mask-measurement.toon). The fixed historical TOON is the source record; the former JSON formatting is deterministically recoverable (two-space indentation, original key order, final LF), SHA-256 `a256f1906f76b5a14bcd841b85b7fe0511f0470fa312a2932b87882b1c3303b3`. The replay command accepts TOON or JSON and does not re-measure the historical samples.
 CPython 3.12.14 on Linux, seed 20261104, 20,000 synthetic concrete DNA bases,
 IUPAC anchors ACR/YGT, both strands, gap range 0–2 bases; output construction and
 normalization are included. Reference commit: `5ab1885919c52c46a255c7944ef475ae8061c46d`.
@@ -58,7 +58,7 @@ The reusable timing protocol is provided by locked `vendor/xprobe.py`;
 `tools/benchmark_evaluation.py` retains the evidence summary adapter, and the
 workload-specific command remains in `scripts/`.
 
-`python -S -m scripts.benchmark_iupac_masks --replay docs/iupac-mask-measurement.json`
+`python -S -m scripts.benchmark_iupac_masks --replay docs/iupac-mask-measurement.toon`
 replays the preserved original arrays by their explicit positions; unequal
 lengths are rejected, and null values represent missing observations. The
 historic document does not record actual per-sample execution order. Its
